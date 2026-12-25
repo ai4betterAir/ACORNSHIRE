@@ -1,0 +1,24 @@
+# Artwork origins and review notes
+
+## How the six images were made
+
+The images were AI-generated for this project's design exercise. The initial illustration established the helmeted pilot, coastal workshops, glider, lighthouse and colour palette. The project’s own illustration and subsequent menu and harbour studies served as visual references for the series. No external game screenshots, source code, character models, music or asset packs were supplied for these screens.
+
+The public entry screen replaces an earlier draft title with three islands connected by a gold ribbon. The other five images are the original design exports. All six are 1672 × 941 PNG files. The [checksums](design/screens/SHA256SUMS) identify these exact versions.
+
+## Design review
+
+Flying between islands, passing through rings and carrying parcels appear in other games. The [Cloudline Courier listing](https://play.google.com/store/apps/details?id=com.asdf.cloudlinecourier) illustrates this overlap. We make no claim to those ideas. The proposed focus here is a course assembled from friends’ individual builds, where a choice on one island changes how the next island plays. See the [handover example](DESIGN.md).
+
+The draft title has an [existing game listing](https://play.google.com/store/apps/details?id=com.g4studio.puzzle.kitewake). The repository identifier also appears in the description of a [creative writing app](https://www.takeoverbeirut.com/imagine-liberation). These references document a preliminary check and were not used as art inputs. Neither name is approved for release.
+
+## Before release
+
+- Check the proposed name, spelling variants and emblem in relevant markets. Start with [IP Australia’s trade mark search guidance](https://www.ipaustralia.gov.au/trade-marks/search-existing-trade-marks). A preliminary search cannot establish clearance.
+- Review the final character silhouette, interface, level layouts and sound independently for close similarities. Replace anything of uncertain origin.
+- Record the creator, source, date, licence or permission, modifications and attribution requirements for each production asset. Keep the underlying evidence with the project records.
+- Retain the source files and design decisions for the production artwork. These previews alone do not establish exclusive rights.
+
+## Reuse
+
+No standalone licence to redistribute these illustrations or use them in another product is offered here. Contact the repository owner about reuse.
