@@ -724,7 +724,7 @@ function act(a) {
     choose();
   } else if (a === "map") home();
   else if (a === "title") {
-    location.assign("index.html");
+    location.assign("spoolwing.html");
   } else if (a === "kit") {
     previous = phase;
     preview =

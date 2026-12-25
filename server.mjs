@@ -111,6 +111,7 @@ const types = {
   css: "text/css",
   js: "text/javascript",
   webp: "image/webp",
+  svg: "image/svg+xml",
   woff2: "font/woff2",
 };
 export function makeServer() {
@@ -149,7 +150,7 @@ export function makeServer() {
     const file = path === "/" ? "index.html" : path.slice(1);
     if (
       req.method === "GET" &&
-      /^((index|campaign|valley|coral|sky|canyon|pearl)\.html|(game|campaign|valley|coral|sky|canyon|pearl)\.(css|js)|art\/[\w-]+\.(webp|woff2))$/.test(file)
+      /^((index|play|spoolwing|campaign|valley|coral|sky|canyon|pearl)\.html|(game|campaign|valley|coral|sky|canyon|pearl)\.(css|js)|art\/[\w-]+\.(webp|woff2|svg)|assets\/(together\/(1|2|3|5|race)|k-games\/wood|acorn-and-shine-logo-display)\.webp|css\/(shire|together)\.css|js\/(home|library|together|four-worker|four-strategy|tic-strategy)\.js)$/.test(file)
     ) {
       try {
         return send(

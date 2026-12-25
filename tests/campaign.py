@@ -51,7 +51,7 @@ def run(b,name,w,h):
    const r=b.getBoundingClientRect();return r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1||b.scrollWidth>b.clientWidth+2}).map(b=>b.innerText)""")
  def state():
   return pg.evaluate("JSON.parse(localStorage.getItem('spoolwing.campaign.1'))")
- pg.goto(url,wait_until='domcontentloaded')
+ pg.goto(url+'spoolwing.html',wait_until='domcontentloaded')
  pg.locator('[data-do=campaign]').wait_for()
  pg.evaluate('document.fonts.ready')
  snap('start');assert not inside(),inside()

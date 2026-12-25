@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 const read = (path) => readFile(path, "utf8");
-const files = ["index.html", "game.css", "game.js"];
+const files = ["spoolwing.html", "game.css", "game.js"];
 let [page, styles, code] = await Promise.all(files.map(read));
 const notices = await Promise.all(
   ["three", "lucide", "nunito"].map(
@@ -11,9 +11,10 @@ const notices = await Promise.all(
 );
 // Inline resources need no preload hints or duplicate data URLs.
 page = page
+  .replace(/<a id="home-shire".*?<\/a>/, "")
   .replace(/<link rel="preload".*?\/>/g, "")
   .replace(
-    '<link rel="stylesheet" href="game.css?v=beacon2" />',
+    '<link rel="stylesheet" href="game.css?v=shire1" />',
     () => "<style>" + styles + "</style>",
   )
   .replace(

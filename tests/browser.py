@@ -12,7 +12,7 @@ def new(b, w, h, touch):
     pg = b.new_page(viewport={'width': w, 'height': h}, has_touch=touch)
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.set_default_timeout(14000)
-    pg.goto(url)
+    pg.goto(url+"spoolwing.html")
 
     def click(a):
         el = pg.locator('[data-do="' + a + '"]:visible').last

@@ -1388,3 +1388,34 @@ progress::-moz-progress-bar {
     font-size: clamp(21px, 3dvh, 35px);
   }
 }
+#home-shire {
+  display: none;
+}
+#game.start ~ #home-shire {
+  display: block;
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    900 15px Nunito,
+    system-ui,
+    sans-serif;
+  color: white;
+  background: #073c4be6;
+  text-decoration: none;
+  border-radius: 30px;
+  padding: 10px 17px;
+  border: 1px solid #fff8;
+  z-index: 5;
+}
+@media (max-aspect-ratio: 9/10) {
+  #game.start ~ #home-shire {
+    left: auto;
+    transform: none;
+    right: 3%;
+    top: calc(max(14px, env(safe-area-inset-top)) + clamp(49px, 11vw, 75px));
+    font-size: 13px;
+    padding: 8px 13px;
+  }
+}

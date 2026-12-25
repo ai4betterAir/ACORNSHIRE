@@ -62,3 +62,9 @@ Run `python tests/canyon.py` against `npm start`, or point `SPOOLWING_URL` at th
 Run `npm test` for all 81 submersible, thruster, ballast and sonar configurations, 24 checkpoint restarts, cargo state, wrong sonar input, manual depth and current response, surface and seabed limits, sprint expiry, replay and garage migration.
 
 With `npm start` running, use `python tests/pearl.py`. Pass `phone`, `tablet` or `desk` for one viewport. Set `SPOOLWING_URL` to the deployed site root with a trailing slash to test Pages. The script supports `CHROMIUM_PATH`, `SHOTS` and `DPR`. The Chromium test uses software WebGL, touch emulation on phone and tablet, an accelerated frame clock, and automated interactions with the visible buttons. It checks every gate, both sonar codes, the saved photograph, wallet, badge, purchases, persistence, free dive and replay. The tests check behaviour and layout, without measuring hardware frame rates.
+
+## Acorn Shire
+
+Run `npm test` for the shared catalogue, game logic and server checks. With `npm start` running, use `python tests/shire.py` for Chromium checks at 390 × 844, 1024 × 768 and 1366 × 768. Pass `phone`, `tablet` or `desk` to select one layout. Set `CHROMIUM_PATH` if using a local executable and `SHIRE_URL` to test the published site with a trailing slash.
+
+The browser checks cover favourites after a reload, SPOOLWING navigation, the eight-level map and Pearl Trench launch. They complete each board game in shared mode, restart it and exercise computer responses. A fixed memory deck and die sequence make results reproducible. The checks inspect external links without signing into Acorn & Shine.

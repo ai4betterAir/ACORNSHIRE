@@ -1,24 +1,45 @@
-# SPOOLWING
+# Acorn Shire
+
+[Open Acorn Shire](https://ai4betterair.github.io/ACORNSHIRE/) · [Saved games](https://ai4betterair.github.io/ACORNSHIRE/#saved) · [SPOOLWING](https://ai4betterair.github.io/ACORNSHIRE/spoolwing.html)
+
+Acorn Shire is a community games collection from Acorn & Shine. The home page features SPOOLWING and five Play Together games. Tap a heart to save a favourite in this browser. The hub and board games work without WebGL and without an account.
+
+| Game | How to play |
+| --- | --- |
+| [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
+| [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
+| [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
+| [Snakes and Ladders](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=race) | Take turns rolling the die to reach 100. |
+| [Maths Battle](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=maths) | Choose the number range and race to five correct sums. |
+
+Each board game supports two people on this device or one player against the computer. Rounds last until the page is closed or the player leaves. The online links open [Acorn & Shine Play Together](https://acornandshine.com/play-together.html), where existing student sign-in and permissions apply. No student account or linked family data is copied here.
+
+## Adding games
+
+The catalogue lives in `js/library.js`. For a new standalone game, add a unique ID, title, image, tag and local href. Add its page and assets to the local server allowlist in `server.mjs`. Use a separate browser storage key for each game. The first entry is the featured adventure. The five board games use `play.html` and `js/together.js`. Test with `npm start` over HTTP so the browser can load ES modules.
+
+## SPOOLWING
+
 
 **Build an island. Pass the wind.**
 
-A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build a route, then pass the wind to a friend. The release name is provisional. KITEVERSE is the repository identifier.
+A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build a route, then pass the wind to a friend. The release name is provisional.
 
 ![Spoolwing title design with its three islands linked by a golden ribbon](design/screens/spoolwing-home.png)
 
 ## Play
 
-[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries, Emerald Valley, Coral Harbour, Skyreach Peaks, Amber Canyon and Pearl Trench or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/ACORNSHIRE/spoolwing.html) on GitHub Pages. Choose **Play Campaign** for three deliveries, Emerald Valley, Coral Harbour, Skyreach Peaks, Amber Canyon and Pearl Trench or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
 
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
-- **Solo or pass and play** — download and extract this repository and open `index.html`. The checked-in game bundle includes its runtime dependencies. For a single self-contained file of the original harbour modes, run `node offline.mjs` and open `dist/Spoolwing.html`.
+- **Solo or pass and play** — download and extract this repository and open `spoolwing.html`. The checked-in game bundle includes its runtime dependencies. For a single self-contained file of the original harbour modes, run `node offline.mjs` and open `dist/Spoolwing.html`.
 - **Private room** — use Node.js 22 or newer. Run `npm start` and open [the local game](http://127.0.0.1:4173/). Try two browser profiles. Choose **Invite → Create room** on one and **Invite → Join room** on the other. Enter the host’s eight-character code before joining. The host can start a relay or a team treasure hunt.
 - **Local network play** — the server binds to loopback by default. For devices on a trusted private network, set the environment variable `HOST` to the computer’s LAN address before starting the server. Both players open the same address and port. Keep the room code private. Static file hosting alone supports solo and shared-device play.
 
 ## The Beacon Run
 
-[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley, Coral Harbour, Skyreach Peaks, Amber Canyon and Pearl Trench can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
+[Open the campaign](https://ai4betterair.github.io/ACORNSHIRE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley, Coral Harbour, Skyreach Peaks, Amber Canyon and Pearl Trench can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
 
 | Level | Route | Spools needed in each leg | Unlock |
 | --- | --- | --- | --- |
@@ -34,7 +55,7 @@ A delivery earns one star. Collect six or more spools on every leg for another. 
 
 ## Level 4 · Emerald Valley
 
-[Open Emerald Valley](https://ai4betterair.github.io/KITEVERSE/valley.html) or choose **04** on the campaign map. Take the jeep from the garage, deliver three parcels, cover three road surfaces and rebuild the river bridge. Visit the mountain lookout, board the skiff, find the cave blueprint, pass both flight hoops and land at the airfield. Finish the 95-second road challenge and bring the golden lens to the beacon. Ten missions award 2,350 spools in total.
+[Open Emerald Valley](https://ai4betterair.github.io/ACORNSHIRE/valley.html) or choose **04** on the campaign map. Take the jeep from the garage, deliver three parcels, cover three road surfaces and rebuild the river bridge. Visit the mountain lookout, board the skiff, find the cave blueprint, pass both flight hoops and land at the airfield. Finish the 95-second road challenge and bring the golden lens to the beacon. Ten missions award 2,350 spools in total.
 
 **Start with Guide** assists with steering and flight altitude. Hold Walk or Go to move, slow near each marker and tap the gold action. Steering manually overrides the guide. The guide points directly to the next marker. If you take a detour, steer around buildings yourself or select **Pause → Recover vehicle**.
 
@@ -53,7 +74,7 @@ The valley has a separate browser save under `spoolwing.valley.1`. It reads the 
 
 ## Garage and inventory
 
-[Visit the garage](https://ai4betterair.github.io/KITEVERSE/coral.html#garage) from the campaign map, Valley pause menu or the harbour. Choose a category and tap an item to see a 3D preview. Turn rotates the preview. **Buy & equip** spends earned spools once. Owned equipment is free to swap. Every mission is playable with the twenty starter items.
+[Visit the garage](https://ai4betterair.github.io/ACORNSHIRE/coral.html#garage) from the campaign map, Valley pause menu or the harbour. Choose a category and tap an item to see a 3D preview. Turn rotates the preview. **Buy & equip** spends earned spools once. Owned equipment is free to swap. Every mission is playable with the twenty starter items.
 
 - Boats, handling, rods and reels change Coral Harbour play. Try the launch for speed or the catamaran for stability. The keel reduces drift and the rudder sharpens turns.
 - The garage paint colours the valley jeep and boat and the harbour fleet. Trail tyres improve the jeep's off-road speed. Jackets and packs follow the courier through all eight campaign levels. The original Accessories screen still controls helmet, scarf, kite and route kits.
@@ -62,7 +83,7 @@ The valley has a separate browser save under `spoolwing.valley.1`. It reads the 
 
 ## Level 5 · Coral Harbour
 
-[Set sail](https://ai4betterair.github.io/KITEVERSE/coral.html) directly or select **05**. Follow the marina buoy, land a sand whiting, navigate the three channel gates and recover the reef net. Catch a silver trevally, load a floating parcel and deliver it to the lighthouse. Land a yellowtail kingfish, beat the 60-second sprint and dock at the marina. After docking, open Inventory to choose any of six fishing spots. Coral trout, bluefin tuna and golden snapper are available on free voyages.
+[Set sail](https://ai4betterair.github.io/ACORNSHIRE/coral.html) directly or select **05**. Follow the marina buoy, land a sand whiting, navigate the three channel gates and recover the reef net. Catch a silver trevally, load a floating parcel and deliver it to the lighthouse. Land a yellowtail kingfish, beat the 60-second sprint and dock at the marina. After docking, open Inventory to choose any of six fishing spots. Coral trout, bluefin tuna and golden snapper are available on free voyages.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -79,7 +100,7 @@ The single-player voyage and wallet use `spoolwing.coral.1` and `spoolwing.locke
 
 ## Level 6 · Skyreach Peaks
 
-[Start a flight](https://ai4betterair.github.io/KITEVERSE/sky.html) from the alpine runway or choose **06** on the map. Hold Power until you lift off. With Guide on you can then release Power to cruise. Watch for the three gold actions. Guide gives you extra time to tap them. Tap the mission title to open the flight log, including your most recent in-game survey photograph.
+[Start a flight](https://ai4betterair.github.io/ACORNSHIRE/sky.html) from the alpine runway or choose **06** on the map. Hold Power until you lift off. With Guide on you can then release Power to cruise. Watch for the three gold actions. Guide gives you extra time to tap them. Tap the mission title to open the flight log, including your most recent in-game survey photograph.
 
 | Mission | Task | First completion |
 | --- | --- | ---: |
@@ -94,7 +115,7 @@ The single-player voyage and wallet use `spoolwing.coral.1` and `spoolwing.locke
 | Line up | Descend, turn north and lower flaps | 400 |
 | Touch down | Land on the runway and brake to a stop | 560 |
 
-[Open the hangar](https://ai4betterair.github.io/KITEVERSE/coral.html#hangar) for three aircraft. The Sunlark is the free starter. The Bramble biplane turns and lifts off at lower speeds. The Kestrel twin has the highest top speed. Fit a propeller for acceleration or speed, try lift slats or sport ailerons, and choose a trail colour. Guide limits speed around gates. Switch it off to explore the aircraft's full performance.
+[Open the hangar](https://ai4betterair.github.io/ACORNSHIRE/coral.html#hangar) for three aircraft. The Sunlark is the free starter. The Bramble biplane turns and lifts off at lower speeds. The Kestrel twin has the highest top speed. Fit a propeller for acceleration or speed, try lift slats or sport ailerons, and choose a trail colour. Guide limits speed around gates. Switch it off to explore the aircraft's full performance.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -111,7 +132,7 @@ Flight progress, landing rate and best race time are stored under `spoolwing.sky
 
 ## Level 7 · Amber Canyon
 
-[Drive into Amber Canyon](https://ai4betterair.github.io/KITEVERSE/canyon.html) or select **07** on the map. You can complete all ten missions with the free Trail Scout. Hold Go with Guide on to stay on the mountain road. At a stop, tap the gold button. For a manual drive, turn Guide off and watch the distance, compass map and road surface. Use Recover if you miss a gate.
+[Drive into Amber Canyon](https://ai4betterair.github.io/ACORNSHIRE/canyon.html) or select **07** on the map. You can complete all ten missions with the free Trail Scout. Hold Go with Guide on to stay on the mountain road. At a stop, tap the gold button. For a manual drive, turn Guide off and watch the distance, compass map and road surface. Use Recover if you miss a gate.
 
 | Mission | Task | First completion |
 | --- | --- | ---: |
@@ -126,7 +147,7 @@ Flight progress, landing rate and best race time are stored under `spoolwing.sky
 | Sunset rally | Reach the finish via Ribbon Bridge in 55 seconds | 560 |
 | Homecoming | Return to the depot and park | 600 |
 
-[Visit the canyon garage](https://ai4betterair.github.io/KITEVERSE/coral.html#depot) to preview the faster Dune Viper and the six-wheel Ridge Hauler, which retains more speed while towing. Sand paddles and rock tyres improve grip on different surfaces. Long-travel suspension reduces vibration and roll. The rally kit sharpens steering and braking. The steel winch widens the green zone. The power winch needs just one successful pull.
+[Visit the canyon garage](https://ai4betterair.github.io/ACORNSHIRE/coral.html#depot) to preview the faster Dune Viper and the six-wheel Ridge Hauler, which retains more speed while towing. Sand paddles and rock tyres improve grip on different surfaces. Long-travel suspension reduces vibration and roll. The rally kit sharpens steering and braking. The steel winch widens the green zone. The power winch needs just one successful pull.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -140,7 +161,7 @@ Use the mission title to review the log. The game saves each checkpoint under `s
 
 ## Level 8 · Pearl Trench
 
-[Start a dive](https://ai4betterair.github.io/KITEVERSE/pearl.html) or select **08** on the campaign map. Hold Go with Guide enabled to steer and change depth automatically. Guide slows at each station. Use the gold action to interact. On a scan, tap the digits in the order shown. A wrong digit restarts only that code. The Sun Sprat and free starter equipment can complete all 24 checkpoints.
+[Start a dive](https://ai4betterair.github.io/ACORNSHIRE/pearl.html) or select **08** on the campaign map. Hold Go with Guide enabled to steer and change depth automatically. Guide slows at each station. Use the gold action to interact. On a scan, tap the digits in the order shown. A wrong digit restarts only that code. The Sun Sprat and free starter equipment can complete all 24 checkpoints.
 
 | Mission | Task | First completion |
 | --- | --- | ---: |
@@ -155,7 +176,7 @@ Use the mission title to review the log. The game saves each checkpoint under `s
 | Current sprint | Complete the four-ring sprint in 40 seconds | 580 |
 | Safe harbour | Follow the docking lights back to the moonpool | 610 |
 
-[Visit the dive garage](https://ai4betterair.github.io/KITEVERSE/coral.html#dock). Choose the Swiftfin for speed or the Reef Keeper for steadier manual dives. Sprint drive adds speed, while stabiliser jets resist currents. Rapid ballast changes depth faster and trim ballast stops vertical motion more quickly. The wide receiver increases the detection radius of the rings. The signal reader shortens each code by one digit.
+[Visit the dive garage](https://ai4betterair.github.io/ACORNSHIRE/coral.html#dock). Choose the Swiftfin for speed or the Reef Keeper for steadier manual dives. Sprint drive adds speed, while stabiliser jets resist currents. Rapid ballast changes depth faster and trim ballast stops vertical motion more quickly. The wide receiver increases the detection radius of the rings. The signal reader shortens each code by one digit.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |

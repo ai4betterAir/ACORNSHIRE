@@ -57,7 +57,7 @@ def check(browser, name):
         hit("return")
 
     try:
-        assert page.goto(URL, timeout=90000).status == 200
+        assert page.goto(URL+"spoolwing.html", timeout=90000).status == 200
         screen("start")
         hit("guest")
         screen("harbour")
