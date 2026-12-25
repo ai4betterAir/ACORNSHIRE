@@ -69,4 +69,4 @@ The five Play Together games are adapted from the [Acorn & Shine public deployme
 
 ## Coastline GP
 
-The three cars, Lighthouse Loop, lighthouse, palm trees, sky, terrain, track graphics and race interface were built for Acorn Shire. The catalogue image is a WebGL render of the in-game model. The game uses the project's existing Three.js and Nunito resources.
+The cars, Lighthouse Loop, lighthouse, bridge geometry, boats, race interface and signs were built for Acorn Shire. The catalogue image is a WebGL render of the in-game model. The original bay and harbour panoramas, palm, hibiscus shrub and asphalt textures were generated for this project with OpenAI image generation and encoded as WebP. The game uses the existing Three.js and Nunito resources.

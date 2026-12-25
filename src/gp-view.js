@@ -1,3 +1,12 @@
+import {
+  lightStation,
+  loadCoast,
+  atmosphere,
+  asphalt,
+  landscaping,
+  raceDetails,
+  ocean,
+} from "./gp-coast.js";
 import * as T from "three";
 import { vehicle, V, part, box, batch, rod } from "./gp-cars.js";
 import { lap, pads, clamp } from "./gp-model.js";
@@ -60,48 +69,7 @@ export function bend(d) {
     b = sample(d + 4).t;
   return (a.x * b.z - a.z * b.x) / 8;
 }
-function sky() {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 512;
-  const g = c.getContext("2d"),
-    grad = g.createLinearGradient(0, 0, 0, 512);
-  for (const [f, color] of [
-    [0, "#0559bd"],
-    [0.29, "#339fed"],
-    [0.445, "#94ddff"],
-    [0.5, "#fff4ce"],
-    [0.508, "#83b0ce"],
-    [0.57, "#47566a"],
-    [1, "#192434"],
-  ])
-    grad.addColorStop(f, color);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 26; i++) {
-    const x = (347 * i) % 1024,
-      y = 162 + Math.sin(i * 129) * 44;
-    for (let j = 0; j < 9; j++) {
-      g.beginPath();
-      g.fillStyle = "rgba(255,253,244,.36)";
-      g.ellipse(
-        x + j * 7,
-        y + Math.sin(j * i) * 5,
-        9 + (j % 4) * 5,
-        3 + Math.abs(Math.cos(j * 1.3)) * 9,
-        0,
-        0,
-        7,
-      );
-      g.fill();
-    }
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.mapping = T.EquirectangularReflectionMapping;
-  return tex;
-}
-function terrain(scene) {
+function terrain(scene, assets, renderer) {
   const root = new T.Group();
   scene.add(root);
   const cache = new Map(),
@@ -117,29 +85,9 @@ function terrain(scene) {
     red = mat(0xf03a28),
     dark = mat(0x132641),
     gold = mat(0xffbe19),
-    metal = mat(0x849bad);
-  const road = new T.MeshLambertMaterial({
-    color: 0x505866,
-    side: T.DoubleSide,
-  });
-  road.onBeforeCompile = (s) => {
-    s.vertexShader =
-      "varying vec3 p;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\np=position;",
-      );
-    s.fragmentShader =
-      "varying vec3 p;\n" +
-      s.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-   vec3 q=fract(floor(p*22.)*vec3(.1031,.1030,.0973));
-   q+=dot(q,q.yzx+33.33);
-   diffuseColor.rgb*=.86+.29*fract((q.x+q.y)*q.z);
-   `,
-      );
-  };
+    metal = mat(0x88949c);
+  const road = asphalt(assets.track, renderer);
+  const roadUV = [];
   // All ribbons share distance samples with physics and the minimap.
   const strips = new Map();
   function strip(m, d, e, x, y, h = 0, k = h) {
@@ -153,14 +101,32 @@ function terrain(scene) {
   }
   for (let d = 0; d < lap; d += 2) {
     strip(road, d, d + 2, -7, 7);
+    roadUV.push(-7, d, 7, d, -7, d + 2, 7, d, 7, d + 2, -7, d + 2);
     if (d % 8 < 4) strip(white, d, d + 2, -0.069, 0.069, 0.018);
     for (const s of [-1, 1]) {
       strip(white, d, d + 2, 6.06 * s, 6.21 * s, 0.019);
       strip(d % 4 ? red : white, d, d + 2, 6.21 * s, 7 * s, 0.018, 0.09);
-      strip(mat(0x87b444), d, d + 2, s * 7, s * 13, 0.05, -0.44);
-      strip(mat(0xb3926c), d, d + 2, s * 13, s * 16, -0.44, -9);
+      strip(mat(0x698440), d, d + 2, s * 7, s * 13, 0.05, -0.44);
+      strip(mat(0xa49d89), d, d + 2, s * 13, s * 13, -0.44, -1.2);
+      strip(mat(0x645f56), d, d + 2, s * 12.87, s * 12.87, -1.2, -1.53);
+      strip(mat(0x898477), d, d + 2, s * 12.7, s * 12.7, -1.53, -1.95);
+      if (d % 14 === 0) {
+        const p = point(d, s * 11.43, -1.2);
+        rod(root, mat(0x837f74), V(p.x, -5, p.z), p, 1.07, 10, 1.42);
+        rod(
+          root,
+          mat(0x524e44),
+          V(p.x, -4.9, p.z),
+          V(p.x, -3.88, p.z),
+          1.4,
+          10,
+        );
+      }
       strip(metal, d, d + 2, s * 7.48, s * 7.48, 0.36, 0.72);
       strip(white, d, d + 2, s * 7.44, s * 7.56, 0.73);
+      strip(mat(0x4e5961), d, d + 2, s * 7.45, s * 7.45, 0.5, 0.58);
+      strip(mat(0xbac6ca), d, d + 2, s * 7.43, s * 7.43, 0.37, 0.41);
+      if (d % 12 === 0) strip(red, d, d + 1, s * 7.4, s * 7.4, 0.51, 0.69);
       if (d % 6 === 0) {
         const v = point(d, s * 7.5, 0.4);
         box(root, d % 18 ? dark : gold, ...v.toArray(), 0.12, 1.06, 0.12);
@@ -190,90 +156,18 @@ function terrain(scene) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(arr, 3));
     g.computeVertexNormals();
-    part(root, g, m);
+    if (m === road) {
+      g.setAttribute("uv", new T.Float32BufferAttribute(roadUV, 2));
+      part(scene, g, m).receiveShadow = true;
+    } else part(root, g, m);
   }
-  const sea = new T.MeshBasicMaterial({ color: 0x04adc6 });
-  sea.onBeforeCompile = (s) => {
-    s.vertexShader =
-      "varying vec2 water;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nwater=position.xz;",
-      );
-    s.fragmentShader =
-      "varying vec2 water;\n" +
-      s.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-  float wave=sin(water.x*.57+sin(water.y*.81))*sin(water.y*3.8+water.x*.27);
-  diffuseColor.rgb+=vec3(.025*wave+smoothstep(.965,1.,wave)*.38);`,
-      );
-  };
-  box(root, sea, 130, -6.3, 0, 1550, 0.14, 1550);
+  const water = ocean(scene);
+  landscaping(scene, assets, point);
+  raceDetails(root, point, mat);
   function hill(x, z, w, h, color) {
     const g = new T.SphereGeometry(1, 12, 7);
     g.scale(w, h, w * 0.81);
     part(root, g, mat(color), x, -7, z);
-  }
-  for (let i = 0; i < 38; i++) {
-    const a = i * 0.165;
-    hill(
-      155 + Math.cos(a) * 455,
-      Math.sin(a) * 405,
-      34 + 22 * (i % 3),
-      14 + 10 * (i % 4),
-      i % 2 ? 0x468771 : 0x317b7d,
-    );
-  }
-  for (let i = 0; i < 18; i++) {
-    const a = i * 0.35;
-    hill(
-      147 + Math.cos(a) * 69,
-      Math.sin(a) * 45,
-      37,
-      16 + 19 * (i % 3),
-      [0x709c45, 0x4b8545, 0x3b7751][i % 3],
-    );
-  }
-  function palm(base, n) {
-    const tip = base.clone().add(V(Math.sin(n) * 1.2, 5.6 + (n % 4), 0.36));
-    rod(root, mat(0x94623d), base, tip, 0.245, 8, 0.12);
-    for (let j = 0; j < 10; j++) {
-      const a = j * 2.4 + n,
-        r = V(Math.cos(a), 0, Math.sin(a)),
-        side = V(-r.z, 0, r.x);
-      const mid = tip
-          .clone()
-          .addScaledVector(r, 1.63)
-          .add(V(0, 1.26 - j * 0.098, 0)),
-        end = tip
-          .clone()
-          .addScaledVector(r, 3 + (j % 3) * 0.39)
-          .add(V(0, 0.76 - j * 0.245, 0));
-      const b = mid.clone().addScaledVector(side, 0.59),
-        c = mid.clone().addScaledVector(side, -0.59);
-      mid.y += 0.28;
-      const geo = new T.BufferGeometry().setFromPoints([
-        tip,
-        b,
-        mid,
-        tip,
-        mid,
-        c,
-        b,
-        end,
-        mid,
-        mid,
-        end,
-        c,
-      ]);
-      geo.computeVertexNormals();
-      part(root, geo, mat([0x467e29, 0x7bac2d, 0x16804d][j % 3]));
-    }
-  }
-  for (let d = 16; d < lap; d += 22) {
-    palm(point(d, d % 3 ? 10.9 : -11, -0.7), d);
-    if (d % 4 === 0) palm(point(d + 8, -10.8, -0.7), d + 1);
   }
   for (const d of [51, 602, 1090]) {
     const base = point(d, -31, -7);
@@ -281,6 +175,7 @@ function terrain(scene) {
     const h = base.y + 8.6,
       x = base.x,
       z = base.z;
+    lightStation(root, mat, x, h, z);
     for (let i = 0; i < 5; i++)
       rod(
         root,
@@ -354,8 +249,18 @@ function terrain(scene) {
     0.33,
   );
   batch(root);
+  root.traverse((mesh) => {
+    if (mesh.isMesh) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
+  });
+  gate.traverse((mesh) => {
+    if (mesh.isMesh) mesh.castShadow = true;
+  });
+  return water;
 }
-export function circuit(canvas) {
+export async function circuit(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -363,38 +268,82 @@ export function circuit(canvas) {
   });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.12, 850);
-  scene.background = scene.environment = sky();
-  scene.environmentIntensity = 1.25;
-  scene.fog = new T.FogExp2(0xbadeec, 0.0037);
-  const sun = new T.DirectionalLight(0xffecd2, 2.23);
-  sun.position.set(-42, 55, -23);
-  scene.add(sun, new T.HemisphereLight(0xdff6ff, 0xe8c4a8, 1.15));
-  terrain(scene);
-  let fleet = [];
+  const assets = await loadCoast();
+  const dome = atmosphere(scene, assets);
+  scene.fog = new T.FogExp2(0xb7d6e2, 0.0035);
+  const sun = new T.DirectionalLight(0xffe2b1, 2.7);
+  sun.position.set(450, 226, -122);
+  sun.target.position.set(180, 0, -4);
+  scene.add(sun, sun.target, new T.HemisphereLight(0xe5f4ff, 0xbdad9c, 1.05));
+  const side = Math.min(
+    renderer.capabilities.maxTextureSize,
+    innerWidth < 750 ? 2048 : 3072,
+  );
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(side, side);
+  Object.assign(sun.shadow.camera, {
+    left: -282,
+    right: 282,
+    bottom: -216,
+    top: 216,
+    near: 55,
+    far: 710,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.061;
+  sun.shadow.bias = -0.00022;
+  sun.shadow.radius = 1.5;
+  const water = terrain(scene, assets, renderer);
+  let fleet = [],
+    angle = 0;
   function reset(players) {
     for (const car of fleet) {
       scene.remove(car.root);
       car.root.traverse((m) => {
         if (m.isMesh) {
           m.geometry.dispose();
+          if (m.material.map && !m.material.transparent)
+            m.material.map.dispose();
           m.material.dispose();
         }
       });
     }
     fleet = players.map((p) => {
-      const car = vehicle(p.car, p.color);
+      const car = vehicle(p.car, p.color, dome.material.map);
       scene.add(car.root);
       return car;
     });
   }
+  let factor = 1,
+    slowFrames = 0;
   function resize() {
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.6, 1550 / innerWidth, 1200 / innerHeight),
+      Math.min(devicePixelRatio, 1.7, 1800 / innerWidth, 1250 / innerHeight) *
+        factor,
     );
     renderer.setSize(innerWidth, innerHeight, false);
   }
   resize();
-  function draw(players, menu, split) {
+  function draw(players, menu, split, dt = 0) {
+    // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
+    if (menu) {
+      slowFrames = 0;
+      if (factor !== 1) {
+        factor = 1;
+        resize();
+      }
+    } else if (dt > 0) {
+      slowFrames = Math.max(0, slowFrames + (dt > 0.043 ? 1 : -2));
+      if (slowFrames > 22 && factor > 0.7) {
+        slowFrames = 0;
+        factor -= 0.16;
+        resize();
+      }
+    }
     const W = innerWidth,
       H = innerHeight,
       stack = split && W / H < 1.38;
@@ -405,11 +354,16 @@ export function circuit(canvas) {
       const car = fleet[i];
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
-      car.root.rotateY(-p.dx * 0.019);
+      car.root.rotateY(menu ? angle : -p.dx * 0.019);
+      car.glow(p.brake, p.boost);
       car.body.rotation.z = p.turn * 0.044;
       car.body.rotation.x = p.brake ? 0.024 : -0.006;
       car.red.color.set(p.brake ? 0xff9170 : 0xff1021);
-      for (const wheel of car.wheels) wheel.rotation.x = -p.d / 0.366;
+      for (const wheel of car.wheels) {
+        wheel.rotation.order = "YXZ";
+        wheel.rotation.y = wheel.position.z < 0 ? -p.turn * 0.18 : 0;
+        wheel.rotation.x = -p.d / 0.366;
+      }
     });
     renderer.setScissorTest(true);
     for (let i = 0; i < (split ? 2 : 1); i++) {
@@ -425,22 +379,22 @@ export function circuit(canvas) {
         const narrow = (W <= 740 || W < H) && H > 525;
         camera.fov = 36;
         const dist = narrow
-          ? Math.max(1.47, 1.11 / a)
-          : Math.max(0.91, 2.06 / a);
-        camera.position.copy(v).add(V(4.18, 1.71, -5.63).multiplyScalar(dist));
-        camera.lookAt(v.clone().add(V(0, 0.66, 0)));
+          ? Math.max(1.46, 1.15 / a)
+          : Math.max(1.02, 2.07 / a);
+        camera.position.copy(v).add(V(4.55, 1.27, -5.28).multiplyScalar(dist));
+        camera.lookAt(v.clone().add(V(0, 0.75, 0)));
         camera.setViewOffset(
           w,
           h,
-          narrow ? w * 0.026 : -w * 0.165,
+          narrow ? w * 0.018 : -w * 0.165,
           narrow ? h * (H < 660 ? 0.242 : H > 960 ? 0.18 : 0.199) : 0,
           w,
           h,
         );
       } else {
         camera.fov = clamp(Math.max(48, 64 / a) + p.v * 0.14, 48, 84);
-        camera.position.copy(point(p.d - 8.95, p.x * 0.86, 3.56));
-        camera.lookAt(point(p.d + 7, p.x * 0.64, 0.43));
+        camera.position.copy(point(p.d - 8.7, p.x * 0.91, 2.93));
+        camera.lookAt(point(p.d + 7.5, p.x * 0.8, 0.13));
       }
       // A passing ghost must never obscure the local driver's view.
       players.forEach((other, index) => {
@@ -448,9 +402,18 @@ export function circuit(canvas) {
         fleet[index].root.visible =
           i === index || gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
       });
+      dome.position.copy(camera.position);
+      water.value = performance.now() / 1000;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     }
   }
-  return { reset, draw, resize };
+  return {
+    reset,
+    draw,
+    resize,
+    turn(r) {
+      angle = r;
+    },
+  };
 }

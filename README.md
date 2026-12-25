@@ -219,7 +219,7 @@ The Node server uses only built-in modules. To rebuild after changing `src/`, ru
 
 ## Coastline GP
 
-Choose a car and paint colour, then race with arrow keys or touch controls. For split screen, select both cars in turn. Player 1 uses the arrows and Player 2 uses WASD. Hold up to accelerate, steer towards the gold strips for extra speed and use down to brake. Automatic cruise and cornering assistance help beginners. Cars pass through each other. Use P to pause. Solo best times stay in this browser.
+Choose a car and paint colour. Drag across the garage or use Rotate car to inspect the model, then race with arrow keys or touch controls. For split screen, select both cars in turn. Player 1 uses the arrows and Player 2 uses WASD. Hold up to accelerate, steer towards the gold strips for extra speed and use down to brake. Automatic cruise and cornering assistance help beginners. Cars pass through each other. Use P to pause. Solo best times stay in this browser.
 
 The game requires WebGL 2. The published menu offers computer opponents and local split screen. Online student racing is staged separately and remains disabled. The optional embedded mode exchanges only race commands with the Acorn & Shine host. No Acorn account credentials are read by the game.
 

@@ -724,3 +724,99 @@ dialog::backdrop {
     padding: 4px 9px;
   }
 }
+#load {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 18px;
+  background:
+    linear-gradient(#0217306e, #071831ec),
+    url(art/gp-bay.webp) center/cover;
+}
+#load span {
+  font:
+    italic 1000 clamp(32px, 7vw, 80px) Arial,
+    sans-serif;
+  letter-spacing: -0.065em;
+}
+#load b {
+  color: #ffd33b;
+}
+#turnCar {
+  position: absolute;
+  bottom: 12%;
+  left: 68%;
+  transform: translateX(-50%);
+  background: #071831db;
+  border: 1px solid #ffffff5c;
+  border-radius: 30px;
+  padding: 8px 18px;
+  font-size: 14px;
+}
+#garage {
+  touch-action: pan-y;
+}
+#panel,
+#title,
+header {
+  z-index: 2;
+}
+#views.two ~ #count {
+  top: 50%;
+  font-size: clamp(38px, 7vw, 77px);
+}
+@media (max-width: 740px) and (min-height: 526px),
+  (max-aspect-ratio: 999/1000) and (min-height: 526px) {
+  #turnCar {
+    bottom: auto;
+    top: 44%;
+    left: 50%;
+    font-size: 12px;
+    padding: 6px 13px;
+  }
+}
+@media (max-height: 780px) and (max-width: 740px),
+  (max-height: 620px) and (max-aspect-ratio: 1/1) {
+  #turnCar {
+    display: none;
+  }
+}
+@media (max-height: 525px) and (min-width: 741px) {
+  #turnCar {
+    bottom: 5%;
+    font-size: 12px;
+    padding: 5px 12px;
+  }
+}
+.hud,
+.speed {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.speed::before,
+.hud::after {
+  content: "";
+  display: block;
+  position: absolute;
+  height: 4px;
+  left: 0;
+}
+.speed::before {
+  width: var(--power);
+  top: 0;
+  background: var(--yellow);
+}
+.speed.turbo::before {
+  background: #74ffff;
+}
+.speed.turbo {
+  border-color: #84ffff;
+  box-shadow: 0 0 12px #44eeffad;
+}
+.hud::after {
+  width: var(--progress);
+  bottom: 0;
+  background: #59dad4;
+}

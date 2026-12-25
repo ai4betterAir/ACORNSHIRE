@@ -8,15 +8,19 @@
     />
     <title>Coastline GP · Acorn Shire</title>
     <link rel="icon" href="art/shire.svg" />
-    <link rel="stylesheet" href="gp.css?v=1" />
-    <script defer src="gp.js?v=1"></script>
+    <link rel="stylesheet" href="gp.css?v=2" />
+    <script defer src="gp.js?v=2"></script>
   </head>
   <body>
     <canvas
       id="road"
       aria-label="Three-dimensional race on the Lighthouse Loop"
     ></canvas>
-    <main id="garage">
+    <div id="load" role="status">
+      <span>COASTLINE <b>GP</b></span
+      >Loading Lighthouse Loop…
+    </div>
+    <main id="garage" hidden>
       <header>
         <a href="./" target="_top"
           ><img src="art/shire.svg" width="34" height="34" alt="" />Acorn
@@ -28,6 +32,9 @@
         <div class="over"><i></i> LIGHTHOUSE LOOP &nbsp; / &nbsp; 2 LAPS</div>
         <h1>COASTLINE <span>GP</span></h1>
       </section>
+      <button id="turnCar" aria-label="Rotate car 45 degrees">
+        ↻ &nbsp; Rotate car
+      </button>
       <section id="panel">
         <div class="tabs" id="modes">
           <button id="solo" aria-pressed="true">Vs computer</button

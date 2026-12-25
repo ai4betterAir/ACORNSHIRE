@@ -204,7 +204,11 @@ function hud(i) {
     outline.lineTo(40 + v.x * 0.59, 113 + v.z * 0.52);
   }
   outline.closePath();
-  const ref = (s) => wrap.querySelector(s);
+  const elements = new Map();
+  const ref = (s) => {
+    if (!elements.has(s)) elements.set(s, wrap.querySelector(s));
+    return elements.get(s);
+  };
   return (p) => {
     const place =
       1 +
@@ -217,6 +221,12 @@ function hud(i) {
       "LAP " + Math.min(2, 1 + Math.floor(p.d / lap)) + "/2";
     ref("time").textContent = format(p.done || Math.max(0, elapsed));
     ref(".speed b").textContent = Math.round(p.v * 3.6);
+    ref(".speed").style.setProperty("--power", (p.v / 65) * 100 + "%");
+    ref(".speed").classList.toggle("turbo", p.boost > 0);
+    ref(".hud").style.setProperty(
+      "--progress",
+      Math.max(0, (p.d / finish) * 100) + "%",
+    );
     ref(".note").textContent = p.done
       ? "Finished · " + format(p.done)
       : p.hit
@@ -386,7 +396,7 @@ function frame(now) {
     o.x += (peer.x - o.x) * Math.min(1, delta * 5);
     o.done = peer.peerTime / 1000;
   }
-  view.draw(players, false, split);
+  view.draw(players, false, split, delta);
   update.forEach((fn, i) => fn(players[i]));
   $("count").textContent =
     elapsed < 0 ? Math.ceil(-elapsed) : elapsed < 0.8 ? "GO!" : "";
@@ -580,27 +590,63 @@ async function exchange(req, token) {
   netTimer = setTimeout(sendTick, msg.state === "waiting" ? 1600 : 550);
 }
 addEventListener("pagehide", () => closeRace());
-try {
-  view = circuit($("road"));
-  if (online) {
-    $("modes").hidden = true;
-    $("online").hidden = false;
-    $("pause").textContent = "⋯";
-    $("pause").setAttribute("aria-label", "Race options");
-  }
-  menu();
-} catch (error) {
-  console.error(error);
-  popup(
-    "3D graphics unavailable",
-    "Open the game in a browser with WebGL 2 enabled.",
-    [
+async function init() {
+  try {
+    view = await circuit($("road"));
+    $("load").hidden = true;
+    $("garage").hidden = false;
+    if (online) {
+      $("modes").hidden = true;
+      $("online").hidden = false;
+      $("pause").textContent = "⋯";
+      $("pause").setAttribute("aria-label", "Race options");
+    }
+    menu();
+  } catch (error) {
+    $("load").hidden = true;
+    console.error(error);
+    popup(
+      "3D graphics unavailable",
+      "Open the game in a browser with WebGL 2 enabled.",
       [
-        "Acorn Shire",
-        () => {
-          location.href = "./";
-        },
+        [
+          "Acorn Shire",
+          () => {
+            location.href = "./";
+          },
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
+init();
+
+// Rotate the same 3D model used during the race.
+let rotation = 0,
+  drag;
+function spin(delta) {
+  if (phase !== "garage" || !view) return;
+  rotation = (rotation + delta) % (2 * Math.PI);
+  view.turn(rotation);
+  view.draw(players, true, false);
+}
+$("turnCar").onclick = () => spin(Math.PI / 4);
+$("garage").addEventListener("pointerdown", (e) => {
+  if (e.target !== $("garage") || !e.isPrimary) return;
+  drag = e.clientX;
+  $("garage").setPointerCapture(e.pointerId);
+});
+$("garage").addEventListener("pointermove", (e) => {
+  if (
+    drag == null ||
+    !e.isPrimary ||
+    !$("garage").hasPointerCapture(e.pointerId)
+  )
+    return;
+  const dx = e.clientX - drag;
+  drag = e.clientX;
+  spin((dx * 6) / Math.min(innerWidth, 950));
+});
+$("garage").addEventListener("lostpointercapture", () => {
+  drag = null;
+});

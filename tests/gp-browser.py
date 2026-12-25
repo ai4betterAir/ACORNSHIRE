@@ -48,6 +48,11 @@ def run(b,name,w,h):
  checkfit()
  assert read('#name')=='Marlin GT'
  click('#help');click('#actions button')
+ assert p.evaluate('''()=>document.getElementById("load").hidden &&
+   !!document.getElementById("road").getContext("webgl2") &&
+   performance.getEntriesByType("resource").filter(e=>e.name.includes('/art/gp-')&&e.name.endsWith('.webp')).length>=5''')
+ click('#turnCar')
+ assert p.evaluate('''()=>{const r=document.getElementById("turnCar").getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).id==="turnCar"}''')
  click('#next');assert read('#name')=='Kestrel R'
  click('#next');assert read('#name')=='Skyrill S'
  click('#paint button:nth-child(4)');click('#go')
