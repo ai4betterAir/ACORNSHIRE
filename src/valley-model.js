@@ -428,7 +428,7 @@ export function step(s, input, dt) {
       ? 7
       : boat
         ? 19
-        : 31 * (complete(s) && off ? 0.83 : traction);
+        : 31 * ((complete(s) || s.grip) && off ? 0.83 : traction);
   const brake = input.thrust < 0;
   let target = brake ? -max * 0.3 : input.thrust * max;
   if (guided && input.thrust > 0) {

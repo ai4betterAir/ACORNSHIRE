@@ -1,3 +1,4 @@
+import { syncLocker, dressed, totals } from "./locker.js";
 import { goalsFor, advanceVehicle, hitGate } from "./motion.js";
 import { loadLeg, renderLeg, resize, kitPicture } from "./world.js";
 const ui = document.querySelector("#ui"),
@@ -126,7 +127,7 @@ function home() {
   game.dataset.land = "home";
   ui.className = "";
   ui.innerHTML =
-    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Four adventures · One golden ribbon</p>' +
+    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Five adventures · One golden ribbon</p>' +
     stages
       .map((s, i) =>
         button(
@@ -156,7 +157,20 @@ function home() {
       '<span class="number">04</span><span>Emerald Valley<small>Open world · 10 missions</small></span><b>Play ›</b>',
       "level teal",
     ) +
-    row(button("title", "Main menu"), button("kit", "Accessories", "teal")) +
+    button(
+      "coral",
+      '<span class="number">05</span><span>Coral Harbour<small>Boating · Fishing · 10 missions</small></span><b>Play ›</b>',
+      "level teal",
+    ) +
+    row(
+      button("title", "Main menu"),
+      button("kit", "Accessories", "teal"),
+      button(
+        "garage",
+        "Garage<small>" + totals(syncLocker()).balance + " spools</small>",
+        "primary",
+      ),
+    ) +
     '<p style="font-size:13px">' +
     (persistent
       ? "Saved on this browser"
@@ -164,13 +178,11 @@ function home() {
     "</p></div>";
   ui.scrollTop = 0;
 }
-const lookFor = () => [
-  dyes[state.kit[0]],
-  dyes[state.kit[1]],
-  1,
-  0,
-  dyes[state.kit[2]],
-];
+const lookFor = () =>
+  dressed(
+    [dyes[state.kit[0]], dyes[state.kit[1]], 1, 0, dyes[state.kit[2]]],
+    syncLocker().wear,
+  );
 const kits = ["Classic", "Coastal", "Alpine"];
 const descriptions = [
   "Standard handling",
@@ -683,6 +695,8 @@ function pause() {
 }
 function act(a) {
   if (a === "valley") location.assign("valley.html");
+  else if (a === "coral" || a === "garage")
+    location.assign("coral.html" + (a === "garage" ? "#garage" : ""));
   else if (a.startsWith("level")) {
     stage = +a.at(-1);
     if (stage > state.cleared) return;

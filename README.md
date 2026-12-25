@@ -8,7 +8,7 @@ A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build 
 
 ## Play
 
-[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries and an open-world adventure or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries, Emerald Valley and Coral Harbour or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
 
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
@@ -18,7 +18,7 @@ Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape g
 
 ## The Beacon Run
 
-[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
+[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley and Coral Harbour can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
 
 | Level | Route | Spools needed in each leg | Unlock |
 | --- | --- | --- | --- |
@@ -50,6 +50,32 @@ A delivery earns one star. Collect six or more spools on every leg for another. 
 Open **Free explore** to visit the garage, marina, island, runway or lookout via the map. Before completion this is a separate excursion. Use **Pause → Return to missions** to resume. Completing the journey retains the jeep and station access, adds the explorer pack trim and improves off-road traction.
 
 The valley has a separate browser save under `spoolwing.valley.1`. It reads the campaign's chosen colours. Completed tasks persist, and reloading during the timed challenge sends the player to the starting line. The valley is a single-player experience. The portable original harbour file does not include it.
+
+## Garage and inventory
+
+[Visit the garage](https://ai4betterair.github.io/KITEVERSE/coral.html#garage) from the campaign map, Valley pause menu or the harbour. Choose a category and tap an item to see a 3D preview. Turn rotates the preview. **Buy & equip** spends earned spools once. Owned equipment is free to swap. Every mission is playable with the eight starter items.
+
+- Boats, handling, rods and reels change Coral Harbour play. Try the launch for speed or the catamaran for stability. The keel reduces drift and the rudder sharpens turns.
+- The garage paint colours the valley jeep and boat and the harbour fleet. Trail tyres improve the jeep's off-road speed. Jackets and packs follow the courier through all five campaign levels. The original Accessories screen still controls helmet, scarf, kite and route kits.
+- Inventory shows the 25-item collection, equipped items, cargo, catch counts and longest fish. Rewards shows earnings, spending, XP, five ranks and four badges.
+- Each new campaign star adds 100 spools. Emerald Valley and Coral Harbour each award 2,350 spools for ten missions. Each new fish species adds 80. The maximum is 6,080 spools, enough to buy all 17 upgrades for 5,010. Previous progress is credited on first use. Previously earned rewards survive a replay and cannot be collected twice.
+
+## Level 5 · Coral Harbour
+
+[Set sail](https://ai4betterair.github.io/KITEVERSE/coral.html) directly or select **05**. Follow the marina buoy, land a sand whiting, navigate the three channel gates and recover the reef net. Catch a silver trevally, load a floating parcel and deliver it to the lighthouse. Land a yellowtail kingfish, beat the 60-second sprint and dock at the marina. After docking, open Inventory to choose any of six fishing spots. Coral trout, bluefin tuna and golden snapper are available on free voyages.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Accelerate or brake and reverse | W / S or up / down | Hold Go or Brake |
+| Steer | A / D or left / right | Left / right arrows |
+| Toggle steering help | G | Guide |
+| Interact at a slow stop | E | Gold action button |
+| Cast, hook, reel or release | Space | Fishing button |
+| Pause or recover | Escape or R | Pause, then Recover boat |
+
+Guide starts enabled. Hold Go and it follows a safe course, slowing as you approach a stop. Turn Guide off to steer freely. Tap the mission title for the log. At a fishing mark, slow down until **Fish** appears. Hold to cast, release in the green zone and wait for the float to dip. Tap to hook. Alternate holding and releasing to keep tension in the green. Release your catch to resume sailing.
+
+The single-player voyage and wallet use `spoolwing.coral.1` and `spoolwing.locker.1` in local browser storage. Continue on the same site in the same browser profile. Clearing site data removes progress. Reloading during a cast resets that cast, and reloading a sprint returns you to its start. A landed catch is recorded immediately. The original portable single-file harbour build remains separate.
 
 ## Controls
 

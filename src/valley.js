@@ -1,3 +1,4 @@
+import { syncLocker, dressed, items } from "./locker.js";
 import { valleyView } from "./valley-view.js";
 import * as M from "./valley-model.js";
 const $ = (id) => document.getElementById(id),
@@ -14,7 +15,13 @@ try {
 const s = M.restore(profile),
   palette = [1, 5, 2, 3, 0],
   kit = campaign.kit || [0, 1, 0];
-let look = [palette[kit[0]], palette[kit[1]], 1, 0, palette[kit[2]]];
+const locker = syncLocker(),
+  wear = locker.wear;
+s.grip = wear.tyres === "grip";
+let look = dressed(
+  [palette[kit[0]], palette[kit[1]], 1, 0, palette[kit[2]]],
+  wear,
+);
 const input = { turn: 0, thrust: 0, lift: 0, guide: false },
   keys = new Set(),
   pointers = new Map();
@@ -67,6 +74,8 @@ const btn = (name, title, primary = false) =>
   title +
   "</button>";
 const row = (...items) => '<div class="row">' + items.join("") + "</div>";
+const garage = '<a href="coral.html#garage">Garage</a>',
+  port = '<a href="coral.html">05 · Coral Harbour</a>';
 const exit = '<a href="campaign.html">All levels</a>';
 function card(title, content) {
   paused = true;
@@ -122,6 +131,7 @@ function pause() {
       (!M.complete(s)
         ? btn("explore", s.free ? "Return to missions" : "Free explore")
         : btn("replay", "Replay missions")) +
+      row(garage, port) +
       exit,
   );
 }
@@ -212,7 +222,7 @@ function handle(a) {
     case "replay":
       card(
         "Replay the journey?",
-        "<p>Restart all ten missions and the spool count. Your best race time is kept.</p>" +
+        "<p>Restart all ten missions. Your wallet, equipment and best time stay saved. Completed missions earn spools once.</p>" +
           row(btn("resume", "Cancel"), btn("restart", "Restart", true)),
       );
       break;
@@ -403,9 +413,16 @@ function changes() {
   }
   if (s.award) {
     const a = s.award;
+    const paid = a.id >= locker.valley;
+    locker.valley = syncLocker().valley;
     if (M.complete(s)) renderer.draw(s, time, 0, view, lights);
     s.award = null;
-    say("✓ " + M.missions[a.id][0] + "  +" + a.value + " spools", 2.5);
+    say(
+      "✓ " +
+        M.missions[a.id][0] +
+        (paid ? "  +" + a.value + " spools" : " · Replay"),
+      2.5,
+    );
     if (M.complete(s)) {
       input.guide = false;
       card(
@@ -414,6 +431,7 @@ function changes() {
           s.best.toFixed(1) +
           " seconds<br>Explorer jeep, mountain tyres, backpack, garage and boat dock unlocked for free exploration.</article>" +
           btn("resume", "Explore the valley", true) +
+          row(garage, port) +
           row(btn("log", "Mission log"), exit),
       );
     }
@@ -531,7 +549,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 try {
-  renderer = valleyView($("world"), look);
+  renderer = valleyView(
+    $("world"),
+    look,
+    wear.paint === "classic" ? null : items[wear.paint].color,
+    s.grip,
+  );
   renderer.draw(s, 0, 0, 0, false);
   if (M.complete(s)) resume();
   else briefing();

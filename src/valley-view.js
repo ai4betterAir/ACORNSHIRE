@@ -41,7 +41,7 @@ const gold = "#ffc229",
 const sides = [-1, 1],
   tau = 2 * PI;
 const paint = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.86 });
-function jeep(scene, color) {
+export function jeep(scene, color, grip = false) {
   const root = group(scene),
     body = group(root),
     wheels = [];
@@ -98,6 +98,7 @@ function jeep(scene, color) {
           0.056,
           0.056,
         );
+      if (grip) wheel.scale.set(1.24, 1.07, 1.07);
       bake(wheel);
       wheels.push({ wheel, hub, a, b });
     }
@@ -721,7 +722,7 @@ function marker(scene) {
   ring.rotation.y = PI / 2;
   return { diamond: group1, base, ring };
 }
-export function valleyView(canvas, look) {
+export function valleyView(canvas, look, paintColor, grip) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: devicePixelRatio >= 0.75,
@@ -768,9 +769,9 @@ export function valleyView(canvas, look) {
   const road = paving(scene);
   const person = courier(scene, look, false),
     wing = courier(scene, look, true);
-  const car = jeep(scene, "#07938e"),
+  const car = jeep(scene, paintColor || "#07938e", grip),
     boat = group(scene);
-  skiff(boat, "#f15b2a", false);
+  skiff(boat, paintColor || "#f15b2a", false);
   const rewardGear = [];
   for (const owner of [person, wing]) {
     const bag = group(owner.root, 0, 1.07, 0.9);

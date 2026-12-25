@@ -46,3 +46,7 @@ The fourteen route thumbnails in `art/path*.webp` were rendered from this game u
 ## Emerald Valley
 
 The landscape, roads, buildings, jeep, terrain, water, markers, bridge and beacon are generated in code in `src/valley-view.js`. The courier, glider and skiff use the existing project models in `src/world.js`. The minimap uses the same road and landmark coordinates as gameplay. The implementation uses the project's bundled Three.js and Nunito resources.
+
+## Coral Harbour
+
+The islands, palm trees, docks, lighthouse, fishing tackle, fish, navigation markers, surface shader and boat modifications are built in code in `src/coral-view.js`. The garage uses the existing workshop illustration, jeep, faceless courier and skiff. The shared Three.js, Lucide and Nunito licences remain in `licences/`.

@@ -36,3 +36,9 @@ Run `python tests/campaign.py` against the local server after `npm run build`. O
 Run `npm test` to check routing, rewards, checks after a reload, vehicle handling, bridge restrictions and race recovery. Run `python tests/valley.py` with the Node server running to play Level 4 from the campaign menu at 390 × 844, 1024 × 768 and 1366 × 768. To check one size, append `phone`, `tablet` or `desk`.
 
 This Chromium test selects Guide, holds touch or keyboard acceleration, and presses the on-screen mission buttons automatically. It checks all 27 objectives in order, rewards, the timed race, saved completion, map travel and the log. `DPR` sets the renderer sampling ratio. The test advances the clock and uses software WebGL, so its results measure behaviour and layout rather than hardware frame rate.
+
+## Garage and Coral Harbour
+
+Run `npm test` for migration, spending, replay protection, vessel handling, the three complete boat routes, fishing failures, guide routing and race recovery. With `npm start` running, use `python tests/coral.py` for Chromium at 390 × 844, 1024 × 768 and 1366 × 768. Append `phone`, `tablet` or `desk` for one viewport. Set `SPOOLWING_URL` to the published site root with a trailing slash to check Pages. The script accepts `CHROMIUM_PATH`, `DPR` and `SHOTS`.
+
+Each isolated browser profile starts with an empty wallet. The test checks unaffordable gear, handles all sixteen objectives, lands three species, finishes the sprint, buys equipment, selects a free fishing spot, reloads and replays. It drives the visible interface with touch or desktop input, automated action clicks and Space events. The accelerated clock and optional reduced render sampling are for software WebGL. These runs do not measure mobile hardware performance.
