@@ -25,7 +25,7 @@ def run(b,name,w,h):
  do('pick-swift')
  assert page.locator('[data-do=equip]').is_disabled()
  do('slot-coat');do('pick-plum');do('rotate');do('inventory')
- assert '16 of 49' in page.locator('#screen').inner_text()
+ assert '20 of 61' in page.locator('#screen').inner_text()
  do('rewards');assert '0 XP' in page.locator('#screen').inner_text()
  press('header a')
  press('[data-a=coral]')

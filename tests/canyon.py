@@ -25,7 +25,7 @@ def run(b,name,w,h):
  outside=page.evaluate("""()=>[...document.querySelectorAll('button')].filter(b=>{
   const r=b.getBoundingClientRect();return r.top<-1||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||b.scrollWidth>b.clientWidth+2}).map(b=>b.innerText)""")
  assert not outside,outside
- assert page.locator(".map .level").count()==7
+ assert page.locator(".map .level").count()==8
  for control in ("garage","kit","title"):assert page.locator(f"[data-a={control}]").is_visible()
  press('[data-a=canyon]')
  def do(a):press(f'[data-do="{a}"]:visible')
@@ -90,7 +90,7 @@ def run(b,name,w,h):
  do('rewards');save('rewards')
  assert 'Canyon ranger' in page.locator('.inventory').inner_text()
  assert '1,690 spools' in page.locator('header').inner_text(),page.locator('header').inner_text()
- do('inventory');assert '20 of 49' in page.locator('.inventory').inner_text()
+ do('inventory');assert '24 of 61' in page.locator('.inventory').inner_text()
  do('back');page.wait_for_selector('[data-do=drive]');page.reload()
  assert 'Ridge Hauler' in page.locator('.strip').inner_text()
  do('drive');assert page.locator('#guide').is_hidden()

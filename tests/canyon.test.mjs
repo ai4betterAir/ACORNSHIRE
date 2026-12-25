@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as C from "../src/canyon-model.js";
-import { catalog, defaultWear, equip, ledger, totals } from "../src/locker.js";
+import {
+  diveSlots,
+  catalog,
+  defaultWear,
+  equip,
+  ledger,
+  totals,
+} from "../src/locker.js";
 const go = { turn: 0, guide: true, thrust: 1 };
 function drive(s, w = defaultWear, until = C.route.length) {
   const prizes = [],
@@ -118,8 +125,9 @@ test("Existing garage gear migrates. All upgrades are affordable with full compl
   assert.equal(migrated.wear.rig, "scout");
   assert.equal(totals(migrated).balance, totals(l).balance);
   const all = ledger(migrated, {}, {}, {}, {}, { cleared: 10 });
-  for (const item of catalog) assert.ok(equip(all, item.id));
-  assert.equal(all.owned.length, 49);
+  for (const item of catalog.filter((i) => !diveSlots.includes(i.slot)))
+    assert.ok(equip(all, item.id));
+  assert.equal(all.owned.length, 53);
   const { earned, spent, balance } = totals(all);
   assert.deepEqual([earned, spent, balance], [12880, 11720, 1160]);
   assert.deepEqual(totals(ledger(all)), totals(all));

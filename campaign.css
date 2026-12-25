@@ -953,3 +953,45 @@ progress {
     height: clamp(40px, 13dvh, 52px);
   }
 }
+.map .pearl {
+  background: linear-gradient(#007dac, #13418c);
+  border-color: #7afaff;
+  color: white;
+  box-shadow: 0 3px #0a3154;
+}
+.map .pearl small,
+.map .pearl b {
+  color: #ecffff;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .map .canyon {
+    grid-column: auto;
+  }
+}
+@media (min-height: 511px) and (max-height: 760px) {
+  .map .logo,
+  .map > p {
+    display: none;
+  }
+  .map .level {
+    height: clamp(43px, 7.7dvh, 55px);
+  }
+  .map {
+    gap: 5px;
+  }
+}
+@media (min-height: 761px) and (max-height: 940px) {
+  .map {
+    gap: 6px;
+  }
+  .map .logo {
+    height: 9dvh;
+  }
+  .map .level {
+    padding: 4px 10px;
+  }
+  .map .number {
+    width: 38px;
+    height: 38px;
+  }
+}

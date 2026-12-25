@@ -56,3 +56,9 @@ The player starts with an empty wallet and the Sunlark. The test switches camera
 Run `npm test` for 27 combinations of chassis, tyres and springs across the three winches, all 26 checkpoint starts, surfaces, towing, pull timing, manual driving, blocked terrain, race timeout, replay credit and locker migration.
 
 Run `python tests/canyon.py` against `npm start`, or point `SPOOLWING_URL` at the Pages root with a trailing slash. The optional selectors are `phone`, `tablet` and `desk`. Set `CHROMIUM_PATH`, `SHOTS` and `DPR` to change the browser binary, output folder and rendering scale. The test uses Chromium and software WebGL with an accelerated frame clock. Phone and tablet use touch emulation. The test holds Go or W, uses the visible action buttons and tension gauge, then checks all 26 checkpoints, rally results, the badge, purchases, inventory, persistence, free drive, lighting and replay. Hardware performance and native operating systems require separate device tests.
+
+## Pearl Trench
+
+Run `npm test` for all 81 submersible, thruster, ballast and sonar configurations, 24 checkpoint restarts, cargo state, wrong sonar input, manual depth and current response, surface and seabed limits, sprint expiry, replay and garage migration.
+
+With `npm start` running, use `python tests/pearl.py`. Pass `phone`, `tablet` or `desk` for one viewport. Set `SPOOLWING_URL` to the deployed site root with a trailing slash to test Pages. The script supports `CHROMIUM_PATH`, `SHOTS` and `DPR`. The Chromium test uses software WebGL, touch emulation on phone and tablet, an accelerated frame clock, and automated interactions with the visible buttons. It checks every gate, both sonar codes, the saved photograph, wallet, badge, purchases, persistence, free dive and replay. The tests check behaviour and layout, without measuring hardware frame rates.

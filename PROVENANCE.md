@@ -58,3 +58,7 @@ The aircraft, propellers, airfoils, cockpit, wheels and tails are original proce
 ## Amber Canyon
 
 The route, terrain, cliff layers, water, clouds, workshops, vegetation, bridge structures, vehicles, trailer and recovery equipment are generated from code in the canyon and truck modules. The level uses the existing courier, logo, fonts, garage background, Three.js and Lucide icons. No external vehicle models or new texture downloads are required.
+
+## Pearl Trench
+
+The submersibles, reef, terrain, wreck, laboratory, kelp, fish and equipment are original procedural meshes. Water light patterns, particles, surface shading and depth haze use code in the Pearl Trench renderer. The survey image is captured directly from the 3D game. Existing assets include the courier, garage background, logo, typefaces and Lucide icons. No third-party game assets were added.

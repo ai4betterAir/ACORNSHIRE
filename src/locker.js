@@ -1,5 +1,8 @@
 // Earnings are milestones. A replay cannot remove credit or pay twice.
 import { missions as valleyAwards, route } from "./valley-model.js";
+export const pearlKey = "spoolwing.pearl.1";
+export const pearlAwards = [160, 260, 320, 350, 410, 390, 430, 490, 580, 610];
+export const diveSlots = ["sub", "jet", "tank", "sonar"];
 export const canyonKey = "spoolwing.canyon.1";
 export const canyonAwards = [140, 220, 260, 350, 300, 260, 470, 440, 560, 600];
 export const offroadSlots = ["rig", "tread", "shocks", "cable"];
@@ -101,6 +104,36 @@ export const catalog = [
   ["wire", "cable", "Utility winch", 0, "Two pulls to clear the track"],
   ["steel", "cable", "Steel winch", 240, "Wider green band during recovery"],
   ["auto", "cable", "Power winch", 370, "Clear a rockfall in one pull"],
+  ["sprat", "sub", "Sun Sprat", 0, "Compact survey sub · 47 km/h"],
+  ["swiftfin", "sub", "Swiftfin", 790, "Streamlined racer · 65 km/h"],
+  [
+    "limpet",
+    "sub",
+    "Reef Keeper",
+    940,
+    "Twin drives · steady in currents · 42 km/h",
+  ],
+  ["cruiseJet", "jet", "Cruise drive", 0, "Balanced forward thrust"],
+  ["turboJet", "jet", "Sprint drive", 440, "18% higher top speed"],
+  [
+    "anchorJet",
+    "jet",
+    "Stabiliser jets",
+    360,
+    "68% less drift while steering manually",
+  ],
+  ["airTank", "tank", "Cruise ballast", 0, "Standard vertical movement"],
+  ["fastTank", "tank", "Rapid ballast", 390, "43% faster ascent and descent"],
+  [
+    "trimTank",
+    "tank",
+    "Trim ballast",
+    340,
+    "Quicker stops when changing depth",
+  ],
+  ["pinger", "sonar", "Echo sonar", 0, "Standard gate and signal detection"],
+  ["broad", "sonar", "Wide receiver", 330, "Detect rings from a wider angle"],
+  ["decoder", "sonar", "Signal reader", 410, "One fewer pulse per code"],
 ].map(([id, slot, name, cost, description, color]) => ({
   id,
   slot,
@@ -129,6 +162,7 @@ export function ledger(
   coral = {},
   sky = {},
   canyon = {},
+  pearl = {},
 ) {
   const val = num(valley.index, route.length);
   const stars = Array.isArray(campaign.marks)
@@ -150,6 +184,7 @@ export function ledger(
     wear,
     stars: Math.max(num(data.stars, 9), stars),
     valley: Math.max(num(data.valley, 10), route[val]?.id ?? 10),
+    pearl: Math.max(num(data.pearl, 10), num(pearl.cleared, 10)),
     canyon: Math.max(num(data.canyon, 10), num(canyon.cleared, 10)),
     sky: Math.max(num(data.sky, 10), num(sky.cleared, 10)),
     port: Math.max(num(data.port, 10), num(coral.cleared, 10)),
@@ -165,14 +200,16 @@ export function totals(l) {
   const campaign = l.stars * 100,
     valley = valleyAwards.slice(0, l.valley).reduce((s, m) => s + m[1], 0),
     harbour = awards.slice(0, l.port).reduce((a, b) => a + b, 0),
+    pearl = pearlAwards.slice(0, l.pearl).reduce((a, b) => a + b, 0),
     canyon = canyonAwards.slice(0, l.canyon).reduce((a, b) => a + b, 0),
     flight = flightAwards.slice(0, l.sky).reduce((a, b) => a + b, 0),
     research = l.species * 80;
-  const earned = campaign + valley + harbour + research + flight + canyon;
+  const earned =
+    campaign + valley + harbour + research + flight + canyon + pearl;
   const spent = l.owned.reduce((n, id) => n + items[id].cost, 0);
   const xp =
     l.stars * 60 +
-    (l.port + l.valley + l.sky + l.canyon) * 125 +
+    (l.port + l.valley + l.sky + l.canyon + l.pearl) * 125 +
     l.species * 50;
   const rank = ["Beginner", "Courier", "Explorer", "Navigator", "Master Pilot"][
     [500, 1200, 2000, 3000].filter((t) => xp >= t).length
@@ -183,6 +220,7 @@ export function totals(l) {
     harbour,
     flight,
     canyon,
+    pearl,
     research,
     spent,
     earned,
@@ -210,6 +248,7 @@ export function syncLocker() {
     read(portKey),
     read(skyKey),
     read(canyonKey),
+    read(pearlKey),
   );
   storeLocker(l);
   return l;

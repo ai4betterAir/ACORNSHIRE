@@ -150,7 +150,7 @@ function finish() {
     `<small>Amber Canyon · 10/10 missions</small><h2>Canyon ranger!</h2>
  <div class="strip">${icon(Trophy)} Best rally · ${s.best.toFixed(1)} s</div>
  <p>The relay is back online. Explore the canyon in daylight or at sunset.</p><p>Wallet · ${totals(locker).balance.toLocaleString("en-AU")} spools</p>
- ${btn("free", "Free drive", "gold")}${row(btn("log", "Mission log"), depot)}${btn("replay", "Replay missions")}${exit}`,
+ ${btn("free", "Free drive", "gold")}${row(btn("log", "Mission log"), depot)}${btn("replay", "Replay missions")}<a href="pearl.html">08 · Pearl Trench →</a>${exit}`,
   );
 }
 function changes() {

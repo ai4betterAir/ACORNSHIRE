@@ -28,6 +28,7 @@ import {
 } from "lucide";
 import * as C from "./coral-model.js";
 import {
+  diveSlots,
   offroadSlots,
   airSlots,
   catalog,
@@ -57,6 +58,7 @@ function icon([, attrs, nodes]) {
 }
 const button = (a, label, cls = "", disabled = false) =>
   `<button data-do="${a}" class="${cls}" ${disabled ? "disabled" : ""}>${label}</button>`;
+const dock = location.hash === "#dock";
 const depot = location.hash === "#depot";
 const hangar = location.hash === "#hangar";
 const levels = '<a href="campaign.html">All levels</a>';
@@ -80,7 +82,7 @@ let s = C.fresh(read(portKey)),
   view,
   started = false;
 let tab = "garage",
-  slot = depot ? "rig" : hangar ? "aircraft" : "boat",
+  slot = dock ? "sub" : depot ? "rig" : hangar ? "aircraft" : "boat",
   chosen = l.wear[slot],
   angle = 0.78;
 function save() {
@@ -175,6 +177,10 @@ function journal() {
   );
 }
 const labels = {
+  sub: "Subs",
+  jet: "Drives",
+  tank: "Ballast",
+  sonar: "Sonar",
   rig: "Trucks",
   tread: "Treads",
   shocks: "Springs",
@@ -193,6 +199,10 @@ const labels = {
   tyres: "Tyres",
 };
 const icons = {
+  sub: Waves,
+  jet: Settings,
+  tank: Gauge,
+  sonar: Circle,
   rig: Truck,
   tread: Circle,
   shocks: Gauge,
@@ -223,7 +233,7 @@ function garage() {
   return `<div class="shop">
  <div class="show">
  <div id="stage">${button("rotate", icon(RotateCw) + " Turn", "rotate")}</div>
- <div class="caption"><small>${offroadSlots.includes(i.slot) ? "Amber Canyon" : airSlots.includes(i.slot) ? "Skyreach Peaks" : i.slot === "tyres" ? "Emerald Valley" : i.slot === "paint" ? "Valley & harbour" : i.slot === "coat" || i.slot === "pack" ? "All adventures" : "Coral Harbour"}</small>
+ <div class="caption"><small>${diveSlots.includes(i.slot) ? "Pearl Trench" : offroadSlots.includes(i.slot) ? "Amber Canyon" : airSlots.includes(i.slot) ? "Skyreach Peaks" : i.slot === "tyres" ? "Emerald Valley" : i.slot === "paint" ? "Valley & harbour" : i.slot === "coat" || i.slot === "pack" ? "All adventures" : "Coral Harbour"}</small>
  <h2>${i.name}</h2><p>${i.description}</p>
  ${button("equip", equipped ? icon(Check) + "Equipped" : owned ? "Equip" : short > 0 ? "Need " + gold(short) + " more spools" : "Buy & equip · " + i.cost + " spools", "gold", equipped || (!owned && short > 0))}</div>
  </div>
@@ -280,6 +290,7 @@ function rewards(v) {
     ["Fish species", l.species, 6, v.research],
     ["Skyreach Peaks", l.sky, 10, v.flight],
     ["Amber Canyon", l.canyon, 10, v.canyon],
+    ["Pearl Trench", l.pearl, 10, v.pearl],
   ];
   const badges = [
     ["Star collector", l.stars === 9],
@@ -288,6 +299,7 @@ function rewards(v) {
     ["Reef naturalist", l.species === 6],
     ["Alpine ace", l.sky === 10],
     ["Canyon ranger", l.canyon === 10],
+    ["Reef guardian", l.pearl === 10],
   ];
   return `<div class="inventory"><div><small>Current rank · ${gold(v.xp)} XP</small><h2>${v.rank}</h2>
  <p>Each new star earns 100 spools. Complete missions and discover species for more. Rewards count once.</p><div class="list">
@@ -295,14 +307,14 @@ function rewards(v) {
  <article>Garage purchases<b>−${gold(v.spent)}</b></article><article class="now">Available spools<b>${gold(v.balance)}</b></article></div></div>
  <div><h2>Badges</h2><p>Finish each collection to earn its badge.</p><div class="list">
  ${badges.map(([name, got], i) => `<article class="${got ? "now" : ""}">${icon(got ? Trophy : LockKeyhole)}${name}<b>${sources[i][1]}/${sources[i][2]}</b></article>`).join("")}</div>
- <p>Best tide sprint · ${s.best ? s.best.toFixed(1) + " s" : "No time yet"}</p>${depot ? button("back", "Return to canyon", "gold") : hangar ? button("back", "Return to flight", "gold") : button("journal", "See missions", "gold")}</div></div>`;
+ <p>Best tide sprint · ${s.best ? s.best.toFixed(1) + " s" : "No time yet"}</p>${dock ? button("back", "Return to dive", "gold") : depot ? button("back", "Return to canyon", "gold") : hangar ? button("back", "Return to flight", "gold") : button("journal", "See missions", "gold")}</div></div>`;
 }
 function store(which) {
   setMode("store");
   tab = which;
   const v = totals(l);
   $("screen").innerHTML = `<section class="panel warehouse">
- <header>${button("back", icon(ChevronLeft) + (depot ? "Canyon" : hangar ? "Flight" : started ? "Resume" : "Harbour"))}<strong>${icon(Shell)} ${gold(v.balance)} spools</strong>${levels}</header>
+ <header>${button("back", icon(ChevronLeft) + (dock ? "Dive" : depot ? "Canyon" : hangar ? "Flight" : started ? "Resume" : "Harbour"))}<strong>${icon(Shell)} ${gold(v.balance)} spools</strong>${levels}</header>
  <nav>${[
    ["garage", Warehouse, "Garage"],
    ["inventory", Backpack, "Inventory"],
@@ -319,7 +331,8 @@ function store(which) {
 function action(a) {
   switch (a) {
     case "back":
-      if (depot) location.assign("canyon.html");
+      if (dock) location.assign("pearl.html");
+      else if (depot) location.assign("canyon.html");
       else if (hangar) location.assign("sky.html");
       else started ? resume() : welcome();
       break;
@@ -651,7 +664,7 @@ window.addEventListener("resize", () => {
 });
 try {
   view = harbourView($("world"), look);
-  if (location.hash === "#garage" || hangar || depot) store("garage");
+  if (location.hash === "#garage" || hangar || depot || dock) store("garage");
   else welcome();
   requestAnimationFrame(frame);
 } catch (err) {

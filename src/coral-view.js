@@ -1,5 +1,6 @@
 import { truck } from "./truck.js";
-import { offroadSlots } from "./locker.js";
+import { submersible } from "./submersible.js";
+import { diveSlots, offroadSlots } from "./locker.js";
 import { aircraft } from "./aircraft.js";
 import { airSlots } from "./locker.js";
 import * as T from "three";
@@ -422,11 +423,13 @@ export function harbourView(canvas, look) {
     size(w, h, 36);
     dispose(previewGroup);
     const g = (previewGroup = group(studio)),
+      subView = diveSlots.includes(slot),
       truckView = offroadSlots.includes(slot),
       air = airSlots.includes(slot),
       person = ["coat", "pack"].includes(slot),
       car = ["paint", "tyres"].includes(slot);
-    if (truckView) truck(g, wear, look);
+    if (subView) submersible(g, wear, look);
+    else if (truckView) truck(g, wear, look);
     else if (air) aircraft(g, wear, look, true);
     else if (person) courier(g, dressed(look, wear), false);
     else if (car) jeep(g, items[wear.paint].color, wear.tyres === "grip");
@@ -435,22 +438,34 @@ export function harbourView(canvas, look) {
       m.rod.rotation.x = -0.93;
       m.cargo.visible = false;
     }
-    const radius = truckView
-      ? 4.3
-      : air
-        ? 6.4
-        : person
-          ? 1.23
-          : car
-            ? 2.95
-            : 3.51;
+    const radius = subView
+      ? 3.7
+      : truckView
+        ? 4.3
+        : air
+          ? 6.4
+          : person
+            ? 1.23
+            : car
+              ? 2.95
+              : 3.51;
     const d = Math.max(
-      truckView ? 10.2 : air ? 14 : person ? 4.68 : car ? 7.45 : 7.96,
+      subView
+        ? 9.8
+        : truckView
+          ? 10.2
+          : air
+            ? 14
+            : person
+              ? 4.68
+              : car
+                ? 7.45
+                : 7.96,
       (radius * 3.4) / camera.aspect,
     );
     shadow(g, person || car || truckView ? -0.06 : -0.35, radius * 0.58);
     g.rotation.y = angle + (slot === "pack" ? 0 : PI);
-    const y = air ? 1.76 : person ? 1.14 : 1.25;
+    const y = subView ? 1.52 : air ? 1.76 : person ? 1.14 : 1.25;
     camera.position.set(0, y + d * 0.28, d);
     camera.lookAt(0, y, 0);
     r.render(studio, camera);
