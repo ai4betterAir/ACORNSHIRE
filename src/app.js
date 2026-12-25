@@ -311,12 +311,16 @@ function render() {
     h =
       header(
         "Spool Harbour",
-        btn(
-          "room",
-          'Private <span id="crew">' + (room ? room.count : 1) + "/4</span>",
-          "Lock",
-          "teal",
-        ) + btn("room", "Invite", "Plus", "gold"),
+        online
+          ? btn(
+              "room",
+              'Private <span id="crew">' +
+                (room ? room.count : 1) +
+                "/4</span>",
+              "Lock",
+              "teal",
+            ) + btn("room", "Invite", "Plus", "gold")
+          : btn("room", "Relay", "Play", "gold"),
       ) +
       '<div id="names"></div><div class="stick" role="group" aria-label="Move courier"><i></i></div>' +
       round("jump", "ArrowUp", "Jump", "gold jump") +
@@ -388,7 +392,9 @@ function render() {
         "</div><h2>" +
         name +
         "</h2><p>" +
-        ["Solo", "2–4 players", "1–4 players"][i] +
+        (online
+          ? ["Solo", "2–4 players", "1–4 players"]
+          : ["Solo", "Pass and play", "Solo"])[i] +
         "</p>" +
         btn("game" + i, "Play", "Play", "gold", "Play " + name) +
         "</article>";
@@ -401,7 +407,12 @@ function render() {
     h += "</div>";
   } else if (screen === "island") {
     h =
-      header("My Island", btn("room", "Private", "Lock", "teal")) +
+      header(
+        "My Island",
+        online
+          ? btn("room", "Private", "Lock", "teal")
+          : btn("room", "Relay", "Play", "gold"),
+      ) +
       btn("house", "Enter House", "House", "house") +
       '<div class="dock">' +
       btn("storage", "Storage", "Box") +
@@ -476,7 +487,7 @@ function names() {
   const field = $("#names");
   if (!field) return;
   const crew = $("#crew");
-  crew.textContent = (room ? room.count : 1) + "/4";
+  if (crew) crew.textContent = (room ? room.count : 1) + "/4";
   field.innerHTML = state.peers
     .map(viewPeer)
     .map(
@@ -680,7 +691,7 @@ function relay() {
     "Island Relay",
     "<p>Fly your course, then pass the next leg to a friend on this device. You can also play both legs yourself.</p>" +
       btn("local", "Pass and play", "Play", "gold") +
-      btn("room", "Private room", "Lock", "teal"),
+      (online ? btn("room", "Private room", "Lock", "teal") : ""),
   );
 }
 const decorations = [
@@ -751,9 +762,11 @@ function action(a) {
     else if (i === 2)
       modal(
         "Treasure Hunt",
-        "<p>Find three chests on a solo run, or take turns in a private room.</p>" +
+        (online
+          ? "<p>Find three chests on a solo run, or take turns in a private room.</p>"
+          : "<p>Collect three treasure chests before you reach the lighthouse.</p>") +
           btn("treasure", "Solo flight", "Play", "gold") +
-          btn("room", "Private room", "Lock"),
+          (online ? btn("room", "Private room", "Lock") : ""),
       );
     else fly(i);
   } else if (a === "treasure") fly(2);
@@ -863,7 +876,7 @@ function action(a) {
     sheet.close();
     back();
   } else if (a === "test") fly(3, { course: state.course });
-  else if (a === "room") roomDialog();
+  else if (a === "room") online ? roomDialog() : relay();
   else if (a === "join" || a === "host") connect(a);
   else if (a === "leave") {
     leave();
@@ -1005,11 +1018,15 @@ window.addEventListener("resize", () => {
 
 // Room codes are temporary capabilities. All identity and course data stay
 // in memory on the server. No arbitrary names or chat are accepted.
-const online = location.protocol.startsWith("http");
+// GitHub Pages serves static files only. Keep the relay on this device.
+const online =
+  location.protocol.startsWith("http") &&
+  !location.hostname.endsWith(".github.io");
 let pending = null,
   queued = null,
   lastDone = "";
 function roomDialog() {
+  if (!online) return relay();
   if (room) {
     modal(
       "Private room",
@@ -1028,12 +1045,10 @@ function roomDialog() {
       "Fly together",
       "<p>Take turns on this device. Your first flight can pass wind to the next pilot.</p>" +
         btn("local", "Pass and play", "Play", "gold") +
-        (online
-          ? "<p>Use a private server room for 2–4 pilots.</p>" +
-            btn("host", "Create room", "Lock", "teal") +
-            '<input id="code" aria-label="Room code" autocomplete="off" maxlength="8" placeholder="Room code">' +
-            btn("join", "Join room", "Plus")
-          : "<p>For separate devices, run the included Spoolwing server. This offline edition supports pass and play.</p>") +
+        "<p>Use a private server room for 2–4 pilots.</p>" +
+        btn("host", "Create room", "Lock", "teal") +
+        '<input id="code" aria-label="Room code" autocomplete="off" maxlength="8" placeholder="Room code">' +
+        btn("join", "Join room", "Plus") +
         '<p id="roomerror" role="alert"></p>',
     );
 }

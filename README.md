@@ -8,6 +8,8 @@ A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build 
 
 ## Play
 
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play as Guest** to start. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
 - **Solo or pass and play** — download and extract this repository and open `index.html`. The checked-in game bundle includes its runtime dependencies. For a single self-contained file, run `node offline.mjs` and open `dist/Spoolwing.html`.
@@ -33,7 +35,7 @@ In a relay, the pilot flies their island while the rest of the group waits. A hi
 
 - Profiles are local saves in this browser. Anyone using the same browser can select them. There is no password, cloud account, recovery service or cross-device sync. Clearing site data removes progress. Local file storage varies by browser.
 - Rooms use an in-memory Node service. A code admits its holder until the room closes or fills. Positions update periodically. Flight results come from each player's browser. A departing pilot cancels an active relay. Inactive sessions expire after a minute. There is no public directory, free text, voice or upload feature.
-- Intended for supervised private testing. Public hosting, moderation, guardian controls, production identity and authoritative score verification remain outside this build. No third-party game service is required.
+- Intended for supervised private testing. Public multiplayer hosting, moderation, guardian controls, production identity and authoritative score verification remain outside this build. No third-party game service is required.
 - Artwork combines illustrated backgrounds with real-time 3D couriers, a grid editor and flight scenes. The approved [screen studies](design/screens) are visual references. See [asset origins](PROVENANCE.md) and [test coverage](TESTING.md).
 
 ## Development

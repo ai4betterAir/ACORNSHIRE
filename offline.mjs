@@ -15,7 +15,7 @@ page = page
     () => "<style>" + styles + "</style>",
   )
   .replace(
-    '<script defer src="game.js"></script>',
+    '<script defer src="game.js?v=pages1"></script>',
     () => "<script>" + code.replace(/<\/script/gi, "<\\/script") + "</script>",
   );
 for (const asset of new Set(page.match(/art\/[a-z0-9]+\.(?:webp|woff2)/g))) {
