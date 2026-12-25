@@ -1,5 +1,8 @@
 // Earnings are milestones. A replay cannot remove credit or pay twice.
 import { missions as valleyAwards, route } from "./valley-model.js";
+export const canyonKey = "spoolwing.canyon.1";
+export const canyonAwards = [140, 220, 260, 350, 300, 260, 470, 440, 560, 600];
+export const offroadSlots = ["rig", "tread", "shocks", "cable"];
 export const skyKey = "spoolwing.sky.1";
 export const flightAwards = [130, 180, 220, 250, 300, 340, 360, 460, 400, 560];
 export const airSlots = ["aircraft", "engine", "foil", "trail"];
@@ -74,6 +77,30 @@ export const catalog = [
   ["clear", "trail", "Clean tips", 0, "Fly without smoke trails"],
   ["amber", "trail", "Gold ribbons", 190, "Twin golden aerobatic trails"],
   ["frost", "trail", "Ice ribbons", 200, "Twin blue aerobatic trails"],
+  ["scout", "rig", "Trail Scout", 0, "Open 4×4 · 94 km/h · balanced handling"],
+  ["viper", "rig", "Dune Viper", 690, "Light buggy · 126 km/h · quick turns"],
+  [
+    "hauler",
+    "rig",
+    "Ridge Hauler",
+    850,
+    "Six wheels · 83 km/h · strong towing",
+  ],
+  [
+    "street",
+    "tread",
+    "All-terrain tyres",
+    0,
+    "Standard grip on mixed surfaces",
+  ],
+  ["paddle", "tread", "Sand paddles", 360, "Maintain speed in soft sand"],
+  ["stone", "tread", "Rock tyres", 350, "Full traction on gravel"],
+  ["basic", "shocks", "Standard springs", 0, "Balanced damping and braking"],
+  ["comfort", "shocks", "Long travel", 330, "Less body roll and vibration"],
+  ["raceKit", "shocks", "Rally kit", 410, "Sharper turn-in and harder braking"],
+  ["wire", "cable", "Utility winch", 0, "Two pulls to clear the track"],
+  ["steel", "cable", "Steel winch", 240, "Wider green band during recovery"],
+  ["auto", "cable", "Power winch", 370, "Clear a rockfall in one pull"],
 ].map(([id, slot, name, cost, description, color]) => ({
   id,
   slot,
@@ -101,6 +128,7 @@ export function ledger(
   valley = {},
   coral = {},
   sky = {},
+  canyon = {},
 ) {
   const val = num(valley.index, route.length);
   const stars = Array.isArray(campaign.marks)
@@ -122,6 +150,7 @@ export function ledger(
     wear,
     stars: Math.max(num(data.stars, 9), stars),
     valley: Math.max(num(data.valley, 10), route[val]?.id ?? 10),
+    canyon: Math.max(num(data.canyon, 10), num(canyon.cleared, 10)),
     sky: Math.max(num(data.sky, 10), num(sky.cleared, 10)),
     port: Math.max(num(data.port, 10), num(coral.cleared, 10)),
     species: Math.max(
@@ -136,11 +165,15 @@ export function totals(l) {
   const campaign = l.stars * 100,
     valley = valleyAwards.slice(0, l.valley).reduce((s, m) => s + m[1], 0),
     harbour = awards.slice(0, l.port).reduce((a, b) => a + b, 0),
+    canyon = canyonAwards.slice(0, l.canyon).reduce((a, b) => a + b, 0),
     flight = flightAwards.slice(0, l.sky).reduce((a, b) => a + b, 0),
     research = l.species * 80;
-  const earned = campaign + valley + harbour + research + flight;
+  const earned = campaign + valley + harbour + research + flight + canyon;
   const spent = l.owned.reduce((n, id) => n + items[id].cost, 0);
-  const xp = l.stars * 60 + (l.port + l.valley + l.sky) * 125 + l.species * 50;
+  const xp =
+    l.stars * 60 +
+    (l.port + l.valley + l.sky + l.canyon) * 125 +
+    l.species * 50;
   const rank = ["Beginner", "Courier", "Explorer", "Navigator", "Master Pilot"][
     [500, 1200, 2000, 3000].filter((t) => xp >= t).length
   ];
@@ -149,6 +182,7 @@ export function totals(l) {
     valley,
     harbour,
     flight,
+    canyon,
     research,
     spent,
     earned,
@@ -175,6 +209,7 @@ export function syncLocker() {
     read("spoolwing.valley.1"),
     read(portKey),
     read(skyKey),
+    read(canyonKey),
   );
   storeLocker(l);
   return l;

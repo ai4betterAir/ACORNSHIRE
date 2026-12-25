@@ -159,7 +159,7 @@ function finish() {
     `<small>Skyreach Peaks · 10/10 missions</small><h2>Alpine ace!</h2>
  <div class="strip">${icon(Trophy)} Best race · ${s.best.toFixed(1)} s</div>
  <p>Touchdown · ${s.landingRate.toFixed(1)} m/s<br>Wallet · ${totals(locker).balance.toLocaleString("en-AU")} spools</p>
- ${btn("free", "Free flight", "gold")}${row(btn("log", "Flight log"), hangar)}${btn("replay", "Replay missions")}${exit}`,
+ ${btn("free", "Free flight", "gold")}${row(btn("log", "Flight log"), hangar)}${btn("replay", "Replay missions")}<a href="canyon.html">07 · Amber Canyon →</a>${exit}`,
   );
 }
 function changes() {

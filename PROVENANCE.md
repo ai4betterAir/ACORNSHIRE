@@ -54,3 +54,7 @@ The islands, palm trees, docks, lighthouse, fishing tackle, fish, navigation mar
 ## Skyreach Peaks
 
 The aircraft, propellers, airfoils, cockpit, wheels and tails are original procedural geometry in `src/aircraft.js`. The same models appear in the hangar and in flight. The terrain, clouds, runway, airport, balloons, observatory, arch, gates and parachute are built in `src/sky-view.js`. The level uses the project's existing faceless courier and local Three.js, Lucide and Nunito resources. The photograph in the flight log comes from the rendered game canvas.
+
+## Amber Canyon
+
+The route, terrain, cliff layers, water, clouds, workshops, vegetation, bridge structures, vehicles, trailer and recovery equipment are generated from code in the canyon and truck modules. The level uses the existing courier, logo, fonts, garage background, Three.js and Lucide icons. No external vehicle models or new texture downloads are required.

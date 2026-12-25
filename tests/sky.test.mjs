@@ -130,7 +130,10 @@ test("Previous wallets gain the free plane, retain equipped gear and can cover e
     totals(earn).balance,
     bank + flightAwards.reduce((a, b) => a + b),
   );
-  for (const i of catalog) assert.ok(equip(earn, i.id));
-  assert.equal(earn.owned.length, 37);
+  for (const i of catalog.filter(
+    (i) => !["rig", "tread", "shocks", "cable"].includes(i.slot),
+  ))
+    assert.ok(equip(earn, i.id));
+  assert.equal(earn.owned.length, 41);
   assert.equal(totals(earn).balance, 1160);
 });

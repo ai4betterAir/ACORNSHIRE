@@ -50,3 +50,9 @@ Run `npm test` for all 27 aircraft, wing and propeller combinations, all gate re
 With the local server running, run `python tests/sky.py` or append `phone`, `tablet` or `desk`. Set `SPOOLWING_URL` to the deployed site root with a trailing slash to check GitHub Pages. The test supports `CHROMIUM_PATH`, `DPR` and `SHOTS`. Isolated Chromium contexts use 390 × 844, 1024 × 768 and 1366 × 768 CSS pixels. The phone and tablet emulate touch. Software WebGL with an accelerated frame clock and reduced render sampling tests behaviour and layout. It does not benchmark physical hardware.
 
 The player starts with an empty wallet and the Sunlark. The test switches cameras and Guide, holds Power for take-off, lets Guide fly the route and taps the three actions. It checks all 22 objectives without a recovery, the race time, landing rate, survey image and badge. It buys the Kestrel, speed prop, lift slats and gold trails, verifies spending and balance separately, then checks the inventory, reload, free flight and replay.
+
+## Amber Canyon
+
+Run `npm test` for 27 combinations of chassis, tyres and springs across the three winches, all 26 checkpoint starts, surfaces, towing, pull timing, manual driving, blocked terrain, race timeout, replay credit and locker migration.
+
+Run `python tests/canyon.py` against `npm start`, or point `SPOOLWING_URL` at the Pages root with a trailing slash. The optional selectors are `phone`, `tablet` and `desk`. Set `CHROMIUM_PATH`, `SHOTS` and `DPR` to change the browser binary, output folder and rendering scale. The test uses Chromium and software WebGL with an accelerated frame clock. Phone and tablet use touch emulation. The test holds Go or W, uses the visible action buttons and tension gauge, then checks all 26 checkpoints, rally results, the badge, purchases, inventory, persistence, free drive, lighting and replay. Hardware performance and native operating systems require separate device tests.

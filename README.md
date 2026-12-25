@@ -8,7 +8,7 @@ A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build 
 
 ## Play
 
-[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries, Emerald Valley, Coral Harbour and Skyreach Peaks or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries, Emerald Valley, Coral Harbour, Skyreach Peaks and Amber Canyon or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
 
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
@@ -18,7 +18,7 @@ Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape g
 
 ## The Beacon Run
 
-[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley, Coral Harbour and Skyreach Peaks can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
+[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley, Coral Harbour, Skyreach Peaks and Amber Canyon can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
 
 | Level | Route | Spools needed in each leg | Unlock |
 | --- | --- | --- | --- |
@@ -53,12 +53,12 @@ The valley has a separate browser save under `spoolwing.valley.1`. It reads the 
 
 ## Garage and inventory
 
-[Visit the garage](https://ai4betterair.github.io/KITEVERSE/coral.html#garage) from the campaign map, Valley pause menu or the harbour. Choose a category and tap an item to see a 3D preview. Turn rotates the preview. **Buy & equip** spends earned spools once. Owned equipment is free to swap. Every mission is playable with the twelve starter items.
+[Visit the garage](https://ai4betterair.github.io/KITEVERSE/coral.html#garage) from the campaign map, Valley pause menu or the harbour. Choose a category and tap an item to see a 3D preview. Turn rotates the preview. **Buy & equip** spends earned spools once. Owned equipment is free to swap. Every mission is playable with the sixteen starter items.
 
 - Boats, handling, rods and reels change Coral Harbour play. Try the launch for speed or the catamaran for stability. The keel reduces drift and the rudder sharpens turns.
-- The garage paint colours the valley jeep and boat and the harbour fleet. Trail tyres improve the jeep's off-road speed. Jackets and packs follow the courier through all six campaign levels. The original Accessories screen still controls helmet, scarf, kite and route kits.
-- Inventory shows the 37-item collection, equipped items, cargo, catch counts and longest fish. Rewards shows earnings, spending, XP, five ranks and five badges.
-- Each new campaign star adds 100 spools. Emerald Valley and Coral Harbour each award 2,350 spools for ten missions. Each new fish species adds 80. Skyreach Peaks awards 3,200. The maximum is 9,280 spools, enough to buy all 25 upgrades for 8,120. Previous progress is credited on first use. Previously earned rewards survive a replay and cannot be collected twice.
+- The garage paint colours the valley jeep and boat and the harbour fleet. Trail tyres improve the jeep's off-road speed. Jackets and packs follow the courier through all seven campaign levels. The original Accessories screen still controls helmet, scarf, kite and route kits.
+- Inventory shows the 49-item collection, equipped items, cargo, catch counts and longest fish. Rewards shows earnings, spending, XP, five ranks and six badges.
+- Each new campaign star adds 100 spools. Emerald Valley and Coral Harbour each award 2,350 spools for ten missions. Each new fish species adds 80. Skyreach Peaks awards 3,200. Amber Canyon awards 3,600. The maximum is 12,880 spools, enough to buy all 33 upgrades for 11,720. Previous progress is credited on first use. Previously earned rewards survive a replay and cannot be collected twice.
 
 ## Level 5 · Coral Harbour
 
@@ -108,6 +108,35 @@ The single-player voyage and wallet use `spoolwing.coral.1` and `spoolwing.locke
 **Free flight** gives you manual control. Hold Power and pitch up as the aircraft accelerates. A steep turn raises the stall speed. Lower the nose and apply power to recover. For a manual landing, slow below 112 km/h, line up with the runway heading north, level the wings and keep descent below 5 m/s.
 
 Flight progress, landing rate and best race time are stored under `spoolwing.sky.1`. The survey photograph is a frame of the game saved as `spoolwing.survey.1`. Returning from the hangar or reloading resumes at the last gate. During a race it resets to the start line. Free flight preserves mission progress. A replay retains the wallet, equipment, photograph and fastest race.
+
+## Level 7 · Amber Canyon
+
+[Drive into Amber Canyon](https://ai4betterair.github.io/KITEVERSE/canyon.html) or select **07** on the map. You can complete all ten missions with the free Trail Scout. Hold Go with Guide on to stay on the mountain road. At a stop, tap the gold button. For a manual drive, turn Guide off and watch the distance, compass map and road surface. Use Recover if you miss a gate.
+
+| Mission | Task | First completion |
+| --- | --- | ---: |
+| Out of the depot | Pass the first flags | 140 |
+| Field supplies | Stop at the station and load the repair kit | 220 |
+| Sandstone climb | Follow the gravel hairpins to the rim | 260 |
+| Rockfall rescue | Attach the winch and press Pull in the green zone | 350 |
+| High crossing | Descend to Copper Bridge and cross the river | 300 |
+| Generator pickup | Hitch the generator trailer | 260 |
+| Restore power | Tow the generator over sand and connect it at the pump station | 470 |
+| Signal ridge | Climb to the radio mast and light the beacon | 440 |
+| Sunset rally | Reach the finish via Ribbon Bridge in 55 seconds | 560 |
+| Homecoming | Return to the depot and park | 600 |
+
+[Visit the canyon garage](https://ai4betterair.github.io/KITEVERSE/coral.html#depot) to preview the faster Dune Viper and the six-wheel Ridge Hauler, which retains more speed while towing. Sand paddles and rock tyres improve grip on different surfaces. Long-travel suspension reduces vibration and roll. The rally kit sharpens steering and braking. The steel winch widens the green zone. The power winch needs just one successful pull.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Accelerate or brake and reverse | W / S or up / down | Hold Go or Brake |
+| Steer | A / D or left / right | Turn arrows |
+| Interact or pull | E or Space | Gold action |
+| Toggle steering help or camera | G or C | Guide or camera |
+| Pause or recover | Escape or R | Pause, then Recover |
+
+Use the mission title to review the log. The game saves each checkpoint under `spoolwing.canyon.1` in this browser. Reloading during a rally sends you back to the start line. Free drive preserves your missions and lets you switch between sunlight and sunset from the pause menu. Replay keeps your best rally time, equipment and rewards.
 
 ## Controls
 

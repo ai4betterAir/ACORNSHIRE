@@ -910,3 +910,46 @@ progress {
     font-size: 10px;
   }
 }
+.map .canyon {
+  background: linear-gradient(#dd602a, #b23718);
+  border-color: #ffcc76;
+  color: #fff;
+  box-shadow: 0 3px #763613;
+}
+.map .canyon small,
+.map .canyon b {
+  color: #fff9df;
+}
+@media (max-height: 800px) {
+  .map {
+    gap: 6px;
+  }
+  .map .number {
+    width: 38px;
+    height: 38px;
+  }
+  .map .level {
+    padding: 4px 10px;
+  }
+}
+@media (max-height: 650px) {
+  .map .logo,
+  .map > p {
+    display: none;
+  }
+  .map .level {
+    height: 49px;
+  }
+  .map .number {
+    width: 33px;
+    height: 33px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .map .canyon {
+    grid-column: 1/-1;
+  }
+  .map .level {
+    height: clamp(40px, 13dvh, 52px);
+  }
+}
