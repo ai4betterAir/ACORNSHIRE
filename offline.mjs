@@ -9,7 +9,9 @@ const notices = await Promise.all(
     async (name) => name + "\n" + (await read("licences/" + name + ".txt")),
   ),
 );
+// Inline resources need no preload hints or duplicate data URLs.
 page = page
+  .replace(/<link rel="preload"[^>]*>/g, "")
   .replace(
     '<link rel="stylesheet" href="game.css" />',
     () => "<style>" + styles + "</style>",
