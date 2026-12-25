@@ -1,4 +1,4 @@
-# A relay built by its players
+# Spoolwing · A relay built by its players
 
 A group of friends can make a flight together. Each person builds a short section on their own floating island, flies it to prove it works, then brings it to a private room. The islands join in the order the group chooses. A solo player can add a sample island.
 
@@ -19,7 +19,7 @@ For example, a windmill island followed by a cottage island lets the windmill pi
 - Can a beginner finish each course without a bonus, even if another player leaves?
 - Do players voluntarily swap the order or edit an island to help someone else?
 
-The ribbon and wind handover are proposals for review. The illustrations show the visual direction. No playable build has been released.
+The prototype turns a successful high gate into a starting speed boost for the next pilot. The visible ribbon transformation, fan activation, automatic course certification and personalised stitched designs remain proposals. See the README for the controls and current room rules.
 
 ## Art direction
 

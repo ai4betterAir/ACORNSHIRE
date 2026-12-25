@@ -1,6 +1,18 @@
 # Artwork origins and review notes
 
-## How the six images were made
+## Spoolwing prototype
+
+The approved Spoolwing wordmark and title study are in [art/spoolwing.png](art/spoolwing.png) and [design/screens/spoolwing-home.png](design/screens/spoolwing-home.png). Both were generated for this project. The game uses WebP versions of the mark, four AI-edited background plates from this project and three UI art sheets from the original studies. The 3D models and course geometry are constructed in the game source. Sound effects use synthesised tones. No third-party game assets are included.
+
+The earlier names below describe design history. Spoolwing is the chosen working name pending any further release checks.
+
+| Included resource | Source | Licence |
+| --- | --- | --- |
+| Three.js, including geometry utilities | [three.js](https://github.com/mrdoob/three.js) | [MIT](licences/three.txt) |
+| Interface icons | [Lucide](https://lucide.dev/) | [ISC and MIT notices](licences/lucide.txt) |
+| Nunito Latin 900 | [Fontsource](https://fontsource.org/fonts/nunito) | [SIL OFL](licences/nunito.txt) |
+
+## How the six original images were made
 
 The images were AI-generated for this project's design exercise. The initial illustration established the helmeted pilot, coastal workshops, glider, lighthouse and colour palette. The project’s own illustration and subsequent menu and harbour studies served as visual references for the series. No external game screenshots, source code, character models, music or asset packs were supplied for these screens.
 
