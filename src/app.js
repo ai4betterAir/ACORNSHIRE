@@ -590,6 +590,7 @@ function persist() {
     storeOk ? "Course saved on this device" : "Course saved for this session",
   );
 }
+const routes = ["beacon", "relay", "treasure", "beacon"];
 function fly(mode, options = {}) {
   sheet.close();
   resetInput();
@@ -601,6 +602,7 @@ function fly(mode, options = {}) {
   state.f.intro = 1.3;
   screen = "flight";
   game.className = "flight";
+  game.dataset.route = routes[mode];
   render();
   setup("flight", state);
   notify(
@@ -1189,6 +1191,7 @@ async function sync(action = "poll") {
         if (screen !== "flight") {
           screen = "flight";
           game.className = "flight";
+          game.dataset.route = routes[g.mode];
           ui.innerHTML = "";
           state.f = { online: true, finished: true };
         }

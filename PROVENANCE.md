@@ -12,6 +12,10 @@ The earlier names below describe design history. Spoolwing is the chosen working
 | Interface icons | [Lucide](https://lucide.dev/) | [ISC and MIT notices](licences/lucide.txt) |
 | Nunito Latin 900 | [Fontsource](https://fontsource.org/fonts/nunito) | [SIL OFL](licences/nunito.txt) |
 
+## Flight scenery
+
+The lighthouse coast, alpine lake and tropical lagoon are original AI-generated background art made for this project. Each has a landscape and portrait composition. The browser uses the WebP versions in `art/`. No location photography or assets from another game were used as source images. The moving glider, courier, balloons, piers, course objects, clouds and landing beacon use procedural geometry or textures in `src/world.js`. The cliffs and distant water are scenery and cannot be explored separately.
+
 ## How the six original images were made
 
 The images were AI-generated for this project's design exercise. The initial illustration established the helmeted pilot, coastal workshops, glider, lighthouse and colour palette. The project’s own illustration and subsequent menu and harbour studies served as visual references for the series. No external game screenshots, source code, character models, music or asset packs were supplied for these screens.

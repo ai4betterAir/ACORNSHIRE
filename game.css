@@ -1312,3 +1312,48 @@ header h1 {
     width: 7vw;
   }
 }
+
+/* The sky stays beyond the playable geometry. */
+#game.flight[data-route="beacon"] #backdrop,
+#game.studio #backdrop {
+  background: url(art/beacon.webp) center center / cover;
+}
+#game.flight[data-route="relay"] #backdrop {
+  background: url(art/relay.webp) center / cover;
+}
+#game.flight[data-route="treasure"] #backdrop {
+  background: url(art/treasure.webp) center / cover;
+}
+#game.studio #backdrop {
+  filter: blur(3px);
+  transform: scale(1.025);
+}
+.flightbar progress {
+  border: 2px solid #fff7d3;
+  height: 13px;
+  background: #09304ddd;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px #04112255;
+}
+progress::-webkit-progress-bar {
+  background: #09304dbb;
+}
+progress::-webkit-progress-value {
+  background: linear-gradient(#fff195, #ffad00);
+}
+progress::-moz-progress-bar {
+  background: #ffbe0f;
+}
+@media (max-aspect-ratio: 9/10) {
+  #game.flight[data-route="beacon"] #backdrop,
+  #game.studio #backdrop {
+    background-image: url(art/beacontall.webp);
+  }
+  #game.flight[data-route="relay"] #backdrop {
+    background-image: url(art/relaytall.webp);
+  }
+  #game.flight[data-route="treasure"] #backdrop {
+    background-image: url(art/treasuretall.webp);
+  }
+}

@@ -22,11 +22,9 @@ function init() {
 const scene = new T.Scene();
 let camera,
   hero,
-  ground,
   mode,
   frustum,
   props,
-  sky,
   peerModels = new Map();
 let width = 0,
   height = 0;
@@ -40,7 +38,7 @@ export function resize() {
   const a = width / height;
   if (camera.isPerspectiveCamera) {
     camera.aspect = a;
-    camera.fov = a < 0.85 ? 72 : 56;
+    camera.fov = a < 0.9 ? 72 : 56;
   } else {
     frustum = mode === "studio" ? Math.max(15, 17.5 / a) : 10;
     camera.left = (-frustum * a) / 2;
@@ -89,11 +87,86 @@ const cyl = (p, c, x, y, z, r, b, h, s = 18) =>
   mesh(p, new T.CylinderGeometry(r, b, h, s), c, x, y, z);
 const hoop = (p, c, x, y, z, r, t) =>
   mesh(p, new T.TorusGeometry(r, t, 9, 40), c, x, y, z);
+// Small-scale material variations on baked parts, in model space.
+function finishSurface(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 localPoint;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n localPoint=position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 localPoint;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+      #include <color_fragment>
+      vec3 q=fract(floor(localPoint*195.)*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yxz+33.33);
+      float grain=fract((q.x+q.y)*q.z);
+      float glow=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),3.);
+      diffuseColor.rgb*=.94+.12*grain;
+      diffuseColor.rgb+=.04*glow;
+    `,
+      );
+  };
+}
+function randomFor(seed) {
+  let n = seed;
+  return () => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+    return n / 4294967296;
+  };
+}
+const materials = new Map();
+function paint(id, size, draw) {
+  if (materials.has(id)) return materials.get(id);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext("2d"), size, randomFor(8235));
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  materials.set(id, map);
+  return map;
+}
+function halo() {
+  return paint("glow", 128, (c, n) => {
+    const a = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [v, o] of [
+      [0, 1],
+      [0.22, 0.81],
+      [0.55, 0.28],
+      [1, 0],
+    ])
+      a.addColorStop(v, "rgba(255,255,255," + o + ")");
+    c.fillStyle = a;
+    c.fillRect(0, 0, n, n);
+  });
+}
+function glow(p, x, y, z, size, color, opacity) {
+  const m = new T.Sprite(
+    new T.SpriteMaterial({
+      map: halo(),
+      color,
+      transparent: true,
+      opacity,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  p.add(m);
+  m.position.set(x, y, z);
+  m.scale.setScalar(size);
+  return m;
+}
 function shadow(p, y, size) {
   const s = mesh(p, new T.CircleGeometry(size, 32), brown, 0, y, 0);
   s.rotation.x = -Math.PI / 2;
   s.material.transparent = true;
-  s.material.opacity = 0.26;
+  s.material.map = halo();
+  s.scale.set(1.95, 1.32, 1);
+  s.material.opacity = 0.76;
   s.material.depthWrite = false;
   return s;
 }
@@ -127,47 +200,123 @@ function bake(g) {
   list.forEach((a) => a.dispose());
   const m = mesh(g, all, "white", 0, 0, 0);
   m.material.vertexColors = true;
+  m.material.roughness = 0.47;
+  finishSurface(m.material);
+  return m;
+}
+// Curved ribs and raised hems share one surface, so the seams follow the billow.
+const tau = 2 * Math.PI;
+const sides = [-1, 1];
+const V = (x, y, z) => new T.Vector3(x, y, z);
+function line(g, c, points, r, steps = 8) {
+  const path = new T.CatmullRomCurve3(points);
+  return mesh(g, new T.TubeGeometry(path, steps, r, 6, false), c, 0, 0, 0);
+}
+function bar(g, c, a, b, r) {
+  const mid = a.clone().lerp(b, 0.5);
+  const m = cyl(g, c, mid.x, mid.y, mid.z, r, r, a.distanceTo(b), 8);
+  m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
+  return m;
+}
+function fabric(g, c, fn, nu, nv) {
+  const pos = [],
+    idx = [];
+  for (let i = 0; i <= nu; i++)
+    for (let j = 0; j <= nv; j++) {
+      const k = pos.length / 3,
+        n = k + nv + 1;
+      pos.push(...fn(i / nu, j / nv).toArray());
+      if (i < nu && j < nv) idx.push(k, n, n + 1, k, n + 1, k + 1);
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return mesh(g, geo, c, 0, 0, 0);
 }
 function kite(p, tint) {
-  const g = group(p, 0, 2.62, -0.03);
-  for (const side of [-1, 1]) {
-    const edge = [
-      [0, 0, -1.38],
-      [side * 0.85, -0.1, -0.73],
-      [side * 1.67, -0.21, -0.08],
-      [side * 2.6, -0.38, 0.72],
-    ];
-    for (let i = 0; i < 3; i++) {
-      const geo = new T.BufferGeometry();
-      geo.setAttribute(
-        "position",
-        new T.Float32BufferAttribute(
-          [...edge[i], ...edge[i + 1], 0, -0.04, 0.5],
-          3,
-        ),
+  const wing = group(p);
+  const colour = new T.Color(tint);
+  const highlight = colour.clone().lerp(new T.Color("#ffd089"), 0.12);
+  const border = colour.clone().multiplyScalar(0.53);
+  for (const s of sides) {
+    const point = (u, v) => {
+      const rib = Math.sin(Math.PI * 5 * u) ** 2;
+      return V(
+        s * 2.87 * u,
+        3.14 -
+          0.54 * u * u +
+          0.22 * Math.sin(Math.PI * v) * (1 - u * 0.77) +
+          0.065 * rib * Math.sin(Math.PI * v) -
+          0.23 * v,
+        -1.48 + 2.28 * u + v * (2.21 - 1.86 * u - 0.135 * rib),
       );
-      geo.computeVertexNormals();
-      mesh(g, geo, i === 1 ? white : tint, 0, 0, 0);
-      const strip = box(
-        g,
+    };
+    for (let i = 0; i < 5; i++) {
+      const panel = (u, v) => point((i + u) / 5, v);
+      fabric(
+        wing,
+        [highlight, colour, white, colour, highlight][i],
+        (u, v) => panel(u, v * 0.9),
+        6,
+        8,
+      );
+      fabric(wing, white, (u, v) => panel(u, 0.9 + v * 0.025), 6, 1);
+      fabric(wing, border, (u, v) => panel(u, 0.925 + v * 0.075), 6, 2);
+      const stitch = Array.from({ length: 9 }, (_, j) => panel(0, j / 8));
+      line(wing, i === 0 ? gold : tan, stitch, i === 0 ? 0.027 : 0.012);
+      line(
+        wing,
         gold,
-        side * (i + 0.5) * 0.86,
-        -0.04 - 0.125 * i,
-        -1.06 + 0.7 * i,
-        1.17,
-        0.065,
-        0.08,
+        Array.from({ length: 7 }, (_, j) => panel(j / 6, 1)),
+        0.017,
       );
-      strip.rotation.y = -side * 0.68;
-      strip.rotation.z = -side * 0.13;
     }
-    box(g, gold, side * 0.45, -0.32, 0, 0.055, 0.75, 0.055).rotation.z =
-      side * 0.38;
+    line(wing, brown, [point(0, 0), point(0.55, 0), point(1, 0)], 0.05, 14);
+    line(
+      wing,
+      gold,
+      [point(0, 0), point(0.55, 0), point(1, 0)].map((v) =>
+        v.add(V(0, 0.029, 0)),
+      ),
+      0.035,
+      14,
+    );
+    bar(wing, wood, point(1, 0), point(1, 1), 0.045);
+    const grip = V(s * 0.55, 2.08, -0.17);
+    bar(wing, brown, grip, point(0.23, 0.6), 0.035);
+    bar(wing, tan, grip, point(0.8, 0.18), 0.014);
+    bar(wing, white, grip, point(0.93, 0.91), 0.009);
+    bar(wing, gold, grip, point(0.47, 0.04), 0.018);
+    for (const i of [0.2, 0.4, 0.6, 0.8, 1]) {
+      const v = point(i, 1);
+      oval(wing, gold, v.x, v.y, v.z, 0.033);
+    }
+    const tip = point(1, 1);
+    for (const j of [0, 1]) {
+      fabric(
+        wing,
+        j === 0 ? gold : tint,
+        (u, v) =>
+          tip
+            .clone()
+            .add(
+              V(
+                s * (0.09 * u + v * 0.09 + 0.085 * Math.sin(6 * u + j)),
+                0.04 - 0.13 * u - 0.15 * j * u + 0.055 * Math.sin(9 * u),
+                u * (0.87 - j * 0.25),
+              ),
+            ),
+        12,
+        1,
+      );
+    }
   }
-  box(g, brown, 0, -0.66, 0, 1.3, 0.08, 0.08);
-  box(g, gold, 0, 0, -0.45, 0.08, 0.08, 1.96);
-  bake(g);
-  return g;
+  bar(wing, brown, V(-0.85, 2.08, -0.17), V(0.85, 2.08, -0.17), 0.052);
+  for (const s of sides)
+    bar(wing, gold, V(s * 0.75, 2.08, -0.17), V(s * 0.83, 2.08, -0.17), 0.065);
+  bake(wing);
+  return wing;
 }
 function courier(parent, look, fly = false) {
   const [hat, scarf, coat, bag, sail] = look.map((i) => dyes[i]);
@@ -184,10 +333,11 @@ function courier(parent, look, fly = false) {
     cyl(l, gold, 0, -0.404, 0, 0.205, 0.205, 0.028);
     box(l, wood, 0, -0.62, -0.06, 0.36, 0.24, 0.52, 0.075);
     box(l, brown, 0, -0.73, -0.06, 0.38, 0.08, 0.54, 0.035);
-    bake(l);
+
     const arm = group(root, 0.414 * side, 1.33, 0);
     arms.push(arm);
-    arm.rotation.z = side * (fly ? 3.08 : 0.23);
+    arm.rotation.z = side * (fly ? 2.92 : 0.23);
+    if (fly) arm.rotation.x = -0.295;
     oval(arm, white, 0, -0.22, 0, 0.155, 0.345, 0.162);
     cyl(arm, wood, 0, -0.482, 0, 0.143, 0.127, 0.119);
     cyl(arm, gold, 0, -0.44, 0, 0.15, 0.15, 0.033);
@@ -211,10 +361,13 @@ function courier(parent, look, fly = false) {
     ).rotation.y = a;
   }
   for (const l of legs) {
+    for (let i = 0; i < 5; i++)
+      box(l, "#3e241b", 0, -0.777, 0.125 - i * 0.095, 0.3, 0.025, 0.055, 0.01);
     for (let y of [-0.44, -0.584]) {
       cyl(l, "#5d2911", 0, y, 0, 0.189, 0.19, 0.044);
       box(l, gold, 0, y, 0.189, 0.081, 0.047, 0.018);
     }
+    bake(l);
   }
   cyl(body, gold, 0, 0.563, 0, 0.525, 0.53, 0.017, 28);
   cyl(body, brown, 0, 1.016, 0, 0.454, 0.457, 0.13);
@@ -250,28 +403,87 @@ function courier(parent, look, fly = false) {
   }
   for (let i = 0; i < 3; i++)
     cyl(body, scarf, 0, 1.495 + 0.061 * i, 0, 0.43, 0.46, 0.102, 32);
+  // Stitched pack flap, journal, rolled canvas and brass clasp.
+  for (const s of sides) {
+    for (let i = 0; i < 7; i++)
+      box(
+        body,
+        "#ffdf91",
+        s * (0.051 + i * 0.043),
+        1.189,
+        0.799,
+        0.026,
+        0.009,
+        0.008,
+      );
+    for (let i = 0; i < 3; i++) {
+      const a = s * (0.2 + 0.12 * i);
+      line(
+        body,
+        "#7c4a2e",
+        [
+          V(a * 0.13, 2.486, 0.055),
+          V(a * 0.76, 2.315, 0.35),
+          V(a, 1.961, Math.sqrt(0.544 ** 2 - a * a)),
+          V(a * 0.86, 1.72, Math.sqrt(0.505 ** 2 - (a * 0.86) ** 2)),
+        ],
+        0.006,
+        14,
+      );
+    }
+    box(body, "#612f16", s * 0.226, 0.993, 0.825, 0.068, 0.146, 0.014, 0.006);
+    box(body, gold, s * 0.226, 1.057, 0.838, 0.027, 0.068, 0.014);
+    for (let i = 0; i < 4; i++)
+      box(body, white, s * 0.226, 0.926 + 0.023 * i, 0.84, 0.015, 0.008, 0.007);
+  }
+  cyl(body, "#e6b96f", -0.46, 1.22, 0.515, 0.068, 0.068, 0.55, 14).rotation.z =
+    0.15;
+  for (let y of [1.04, 1.365])
+    cyl(
+      body,
+      brown,
+      -0.46 + (1.22 - y) * 0.15,
+      y,
+      0.516,
+      0.075,
+      0.075,
+      0.046,
+      14,
+    );
+  for (let i = 0; i < 3; i++)
+    cyl(
+      body,
+      [brown, wood, gold][i],
+      0,
+      1.76 + 0.025 * i,
+      0,
+      0.546,
+      0.546,
+      0.028,
+      38,
+    );
   bake(body);
   const ribbon = group(root, -0.28, 1.57, 0.33);
   for (let i = 0; i < 2; i++) {
-    const curve = new T.CatmullRomCurve3([
-      new T.Vector3(0, 0, 0),
-      new T.Vector3(-0.42, 0.085, 0.25),
-      new T.Vector3(-0.85, -0.08 + 0.2 * i, 0.4),
-      new T.Vector3(-1.19, -0.18 + 0.22 * i, 0.57),
-    ]);
-    const cloth = mesh(
-      ribbon,
-      new T.TubeGeometry(curve, 18, 0.077, 8, false),
-      scarf,
-      0,
-      0,
-      0,
-    );
-    cloth.scale.y = 1.29;
+    const edge = (u, v) =>
+      V(
+        -1.24 * u + 0.18 * u * v,
+        0.04 + (0.16 - i * 0.205) * u + Math.sin(u * 6 + i) * 0.077 - v * 0.132,
+        0.32 * u + Math.sin(5 * u) * 0.08 + 0.09 * i,
+      );
+    fabric(ribbon, scarf, edge, 18, 4);
+    for (let j of [0, 1])
+      line(
+        ribbon,
+        tan,
+        Array.from({ length: 14 }, (_, k) => edge(k / 13, j)),
+        0.009,
+        16,
+      );
   }
   bake(ribbon);
-  if (fly) kite(root, sail);
-  return { root, legs, arms, ribbon };
+  const wing = fly ? kite(root, sail) : null;
+  return { root, legs, arms, ribbon, wing };
 }
 function piece(p, type) {
   const g = group(p);
@@ -293,67 +505,96 @@ function piece(p, type) {
     for (const x of [-0.437, 0.437]) box(g, gold, x, 0.21, 0, 0.068, 0.144, 1);
     for (const x of [-0.433, 0.433])
       for (const z of [-0.37, 0.37]) oval(g, brown, x, 0.29, z, 0.028);
+    for (let j = 0; j < 5; j++) {
+      for (let i = 0; i < 3; i++)
+        box(
+          g,
+          j % 2 ? "#b87844" : "#9c5422",
+          Math.cos(j * 7 + i) * 0.125,
+          0.258,
+          -0.456 + j * 0.2 + i * 0.046,
+          0.22 + (i % 3) * 0.092,
+          0.005,
+          0.009,
+        );
+    }
     if (type === 1) {
+      for (let j = 0; j < 3; j++)
+        for (const side of sides) {
+          box(
+            g,
+            white,
+            side * 0.114,
+            0.27,
+            -0.205 + 0.244 * j,
+            0.29,
+            0.014,
+            0.063,
+          ).rotation.y = -side * 0.48;
+        }
       g.rotation.x = 0.42;
       g.position.y = 0.17;
     }
   } else if (type === 2) {
     cyl(g, "#016771", 0, 0.142, 0, 0.485, 0.485, 0.25);
     hoop(g, gold, 0, 0.27, 0, 0.454, 0.055).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 4; i++)
-      box(g, "#37d9ed", 0, 0.29, 0, 0.12, 0.052, 0.773).rotation.y = i * 0.785;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const blade = mesh(
+        g,
+        new T.SphereGeometry(1, 10, 6),
+        "#3df1fb",
+        Math.sin(a) * 0.248,
+        0.29,
+        Math.cos(a) * 0.248,
+      );
+      blade.scale.set(0.066, 0.04, 0.151);
+      blade.rotation.y = a + 0.216;
+    }
+    cyl(g, "#8c5621", 0, 0.122, 0, 0.496, 0.496, 0.054);
     cyl(g, gold, 0, 0.31, 0, 0.135, 0.12, 0.12);
   } else if (type === 3) {
     cyl(g, wood, 0.416, 0.66, 0, 0.06, 0.061, 1.32);
     box(g, wood, 0.172, 1.31, 0, 0.68, 0.105, 0.137);
     cyl(g, gold, 0, 1.21, 0, 0.05, 0.05, 0.172);
     hoop(g, gold, 0, 0.78, 0, 0.41, 0.07);
+    hoop(g, "#fff386", 0, 0.78, 0.052, 0.382, 0.016);
+    for (const y of [0.19, 1.22, 1.36])
+      cyl(g, gold, 0.416, y, 0, 0.074, 0.074, 0.052, 8);
+    for (const s of sides)
+      box(g, "#36e6f1", s * 0.407, 0.78, 0.058, 0.073, 0.073, 0.04).rotation.z =
+        0.785;
   } else if (type === 4) {
     cyl(g, wood, 0, 0.58, 0, 0.043, 0.04, 1.16);
-    box(g, coral, 0.25, 0.93, 0, 0.515, 0.331, 0.031);
+    fabric(
+      g,
+      coral,
+      (u, v) =>
+        V(u * 0.56, 1.11 - 0.35 * v - 0.05 * u, 0.056 * Math.sin(u * 7)),
+      9,
+      2,
+    );
+    oval(g, gold, 0, 1.19, 0, 0.068);
+    cyl(g, gold, 0, 0.07, 0, 0.084, 0.14, 0.14);
+    box(g, white, 0.25, 0.91, 0.064, 0.112, 0.112, 0.02).rotation.z = 0.785;
   } else {
     for (let x of [-0.46, 0.46]) cyl(g, wood, x, 0.56, 0, 0.071, 0.072, 1.12);
-    for (let i = 0; i < 8; i++)
-      box(
-        g,
-        i % 2 ? white : coral,
-        -0.46 + 0.132 * i,
-        1.16,
-        0,
-        0.132,
-        0.265,
-        0.17,
-      );
+    for (const x of sides)
+      for (const y of [0.13, 1.04, 1.32])
+        cyl(g, gold, x * 0.46, y, 0, 0.092, 0.092, 0.067);
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 8; i++)
+        box(
+          g,
+          (i + j) % 2 ? white : coral,
+          -0.46 + 0.132 * i,
+          1.092 + j * 0.133,
+          0,
+          0.132,
+          0.133,
+          0.17,
+        );
   }
-  return g;
-}
-function island(p, r, seed, home = false) {
-  const g = group(p);
-  cyl(g, "#728596", 0, -r * 0.43, 0, r, 0.29 * r, 0.83 * r, 10);
-  cyl(g, grass, 0, 0, 0, r, r * 1.025, r * 0.13, 12);
-  for (let i = 0; i < 6; i++) {
-    const x = Math.sin(i * 4 + seed) * r * 0.74,
-      z = Math.cos(i * 4 + seed) * r * 0.74;
-    cyl(g, wood, x, r * 0.17, z, 0.03 * r, 0.042 * r, r * 0.29, 6);
-    mesh(g, new T.DodecahedronGeometry(r * 0.184), "#60ab29", x, r * 0.36, z);
-  }
-  if (home) {
-    for (let i = 0; i < 5; i++)
-      cyl(
-        g,
-        i % 2 ? coral : white,
-        0,
-        r * (0.2 + i * 0.31),
-        0,
-        r * (0.24 - i * 0.027),
-        r * (0.267 - i * 0.027),
-        r * 0.314,
-      );
-    cyl(g, "#0c4756", 0, 1.77 * r, 0, 0.19 * r, 0.19 * r, 0.28 * r);
-    cyl(g, gold, 0, 1.77 * r, 0, 0.195 * r, 0.195 * r, 0.2 * r);
-    cyl(g, coral, 0, 2 * r, 0, 0, r * 0.291, 0.23 * r);
-  }
-  bake(g);
   return g;
 }
 export function viewPeer(p) {
@@ -369,26 +610,117 @@ export function viewPeer(p) {
     size: (1.8 - 1.31 * p.z) * (narrow ? 0.61 : 0.9),
   };
 }
-function landscape() {
-  sky = group(scene);
-  for (let i = 0; i < 30; i++) {
-    const c = group(
-      sky,
-      (i % 2 ? 1 : -1) * (11 + ((i * 8) % 31)),
-      -7 - (i % 5) * 1.7,
-      8 - ((i * 17) % 201),
-    );
-    for (let j = -2; j <= 2; j++)
-      mesh(
-        c,
-        new T.IcosahedronGeometry(3 + ((i + j * 2 + 5) % 4), 1),
-        "#fffefa",
-        j * 3,
-        Math.cos(j) * 1.5,
-        0,
+// Draw turf once, preserving a flat twelve-cell surface for accurate picking.
+function lawn(base) {
+  const map = paint("turf", 1024, (c, n, rnd) => {
+    const pitch = n / 12;
+    const light = c.createLinearGradient(0, 0, n, n);
+    light.addColorStop(0, "#8eb835");
+    light.addColorStop(0.44, "#8bb431");
+    light.addColorStop(1, "#51922b");
+    c.fillStyle = light;
+    c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 480; i++) {
+      const x = n * rnd(),
+        y = n * rnd(),
+        r = 55 + 75 * rnd(),
+        g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, i % 2 ? "#cee15536" : "#21561c24");
+      g.addColorStop(1, "#78972600");
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    for (let i = 0; i < 62000; i++) {
+      c.fillStyle = ["#193d2960", "#b3dd4266", "#ecf45984", "#31771780"][i % 4];
+      c.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 2, rnd() * 8);
+    }
+    for (let i = 0; i < 12; i++) {
+      for (let j = 0; j < 12; j++) {
+        const x = i * pitch,
+          y = j * pitch;
+        if ((i + j) % 2 === 0) {
+          c.fillStyle = "#fff3871a";
+          c.fillRect(x, y, pitch, pitch);
+        }
+        c.lineWidth = 2;
+        c.strokeStyle = "#ecffb78c";
+        c.strokeRect(x + 1, y + 1, pitch - 2, pitch - 2);
+        c.fillStyle = "#fff7b0";
+        c.fillRect(x - 3, y - 3, 6, 6);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const edge = c.createLinearGradient(0, 0, 0, 38);
+      edge.addColorStop(0, "#21451488");
+      edge.addColorStop(1, "#30481000");
+      c.fillStyle = edge;
+      c.fillRect(0, 0, n, 38);
+      c.translate(n, 0);
+      c.rotate(Math.PI / 2);
+    }
+  });
+  const surface = mesh(scene, new T.PlaneGeometry(12, 12), "#efffd6", 0, 0, 0);
+  surface.rotation.x = -Math.PI / 2;
+  surface.material.map = map;
+  const rnd = randomFor(78);
+  for (let i = 0; i < 4; i++) {
+    const side = group(base);
+    side.rotation.y = (i * Math.PI) / 2;
+    for (let j = 0; j < 30; j++) {
+      const x = (j - 14.5) * 0.41;
+      const r = 0.23 + 0.28 * rnd();
+      const stone = mesh(
+        side,
+        new T.DodecahedronGeometry(r, 0),
+        ["#545358", "#706254", "#987551", "#5a6e50"][j % 4],
+        x,
+        -0.83,
+        6.25,
       );
+      stone.scale.y = 1.5 + rnd() * 1.85;
+      stone.rotation.y = rnd() * 4;
+      for (let k = 0; k < 5; k++) {
+        const b = mesh(
+          side,
+          new T.IcosahedronGeometry(0.09 + rnd() * 0.11, 0),
+          ["#477d16", "#29783e", "#82a424", "#8fb62c"][k % 4],
+          x + rnd() * 0.3,
+          0.49,
+          6.26 + rnd() * 0.15,
+        );
+        b.scale.y = 0.45 + rnd();
+      }
+      if (j % 3 === 0) {
+        for (let k = 0; k < 6; k++) {
+          const v = mesh(
+            side,
+            new T.IcosahedronGeometry(0.1 - k * 0.009, 0),
+            k % 2 ? "#65a822" : "#46791d",
+            x + Math.sin(k * 3) * 0.094,
+            0.34 - 0.144 * k,
+            6.53,
+          );
+          v.scale.y = 1.44;
+        }
+      }
+    }
+    for (let j = 0; j < 4; j++) {
+      const post = group(side, (j - 1.5) * 3.8, 0.47, 6.19);
+      cyl(post, brown, 0, 0.28, 0, 0.076, 0.093, 0.61, 9);
+      for (const y of [0.12, 0.42, 0.56])
+        cyl(post, gold, 0, y, 0, 0.093, 0.093, 0.047, 10);
+      oval(post, "#ffcf56", 0, 0.64, 0, 0.096);
+      if (j !== 3)
+        line(
+          post,
+          "#9f6935",
+          [V(0, 0.46, 0), V(1.9, 0.16, 0), V(3.8, 0.46, 0)],
+          0.022,
+          10,
+        );
+    }
   }
-  bake(sky);
+  bake(base);
 }
 function studio(course, sel) {
   const base = group(scene, 0, -0.5, 0);
@@ -404,10 +736,10 @@ function studio(course, sel) {
         new T.DodecahedronGeometry(0.69 + (i % 4) * 0.093),
         ["#886043", "#ac815e", "#8c7054"][i % 3],
         x,
-        -0.61,
+        -0.91,
         5.97,
       );
-      rock.scale.y = 1 + (i % 3) * 0.45;
+      rock.scale.y = 0.88 + (i % 3) * 0.32;
       rock.rotation.z = i;
       mesh(
         row,
@@ -439,22 +771,7 @@ function studio(course, sel) {
       }
     }
   }
-  for (let i = 0; i < 144; i++)
-    box(
-      base,
-      ["#83b729", "#82bb29", "#91c434", "#80b928"][
-        (i * 11 + Math.floor(i / 12)) % 4
-      ],
-      (i % 12) - 5.5,
-      0.489,
-      Math.floor(i / 12) - 5.5,
-      0.987,
-      0.018,
-      0.987,
-    );
-  bake(base);
-  ground = new T.GridHelper(12, 12, "#fff9ce", "#fff9ce");
-  scene.add(ground);
+  lawn(base);
   scene.fog = null;
   updatePlot(course, sel);
 }
@@ -463,7 +780,10 @@ export function updatePlot(course, sel) {
   props = group(scene);
   course.forEach(([x, z, t, r], i) => {
     const g = group(props, x - 5.5, 0, z - 5.5);
-    shadow(g, 0.016, 0.52);
+    shadow(g, 0.016, 0.48);
+    const shade = shadow(g, 0.013, 0.34);
+    shade.position.x = 0.28;
+    shade.position.z = -0.16;
     piece(g, t);
     g.rotation.y = (r * Math.PI) / 2;
     if (i === sel) box(g, "#07eafa", 0, 0.035, 0, 1, 0.06, 1);
@@ -483,35 +803,344 @@ export function cell(e) {
   if (v && Math.max(Math.abs(v.x), Math.abs(v.z)) < 6)
     return [Math.floor(v.x + 6), Math.floor(v.z + 6)];
 }
-function race(f, look) {
-  scene.fog = new T.FogExp2("#b7edff", 0.014);
-  landscape();
-  for (let i = 0; i < 10; i++)
-    island(scene, 3 + (i % 4), i).position.set(
-      (i % 2 ? 1 : -1) * (17 + (i % 3) * 4),
-      -3 + (i % 5),
-      4 - i * 18,
+let balloons = [],
+  drifts = [],
+  sparkles,
+  beacon,
+  backdrop;
+function balloon(p, tint, x, y, z, r) {
+  const b = group(p, x, y, z);
+  b.scale.setScalar(r);
+  const shape = (u, v) => {
+    const a = u * tau,
+      w =
+        Math.sin(0.18 + v * 2.93) *
+        (0.65 + 0.64 * v) *
+        (1 + 0.019 * Math.cos(16 * a));
+    return V(w * Math.sin(a), v * 2.27 - 1, w * Math.cos(a));
+  };
+  for (let i = 0; i < 16; i++) {
+    fabric(b, i % 2 ? white : tint, (u, v) => shape((i + u) / 16, v), 3, 14);
+    if (i % 2)
+      bar(
+        b,
+        wood,
+        shape(i / 16, 0.2),
+        V(
+          0.13 * Math.sin((i * tau) / 16),
+          -1.57,
+          0.13 * Math.cos((i * tau) / 16),
+        ),
+        0.012,
+      );
+  }
+  cyl(b, tan, 0, -1.61, 0, 0.17, 0.145, 0.21, 10);
+  for (const y of [-1.7, -1.53, -1.02, 1.27])
+    cyl(b, brown, 0, y, 0, 0.169, 0.17, 0.05);
+  bake(b);
+  balloons.push([b, y]);
+}
+function clouds() {
+  const puff = paint("mist", 256, (c, n, rnd) => {
+    for (let j = 0; j < 300; j++) {
+      let x = 20 + rnd() * 216,
+        y = 125 + (rnd() - 0.5) * (80 - Math.abs(x - 128) * 0.53);
+      const radius = 5 + rnd() * 26,
+        gr = c.createRadialGradient(x, y, 0, x, y, radius);
+      gr.addColorStop(0, "rgba(255,255,252,.3)");
+      gr.addColorStop(1, "rgba(230,251,255,0)");
+      c.fillStyle = gr;
+      c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+    }
+  });
+  for (let i = 0; i < 24; i++) {
+    const c = new T.Sprite(
+      new T.SpriteMaterial({
+        map: puff,
+        opacity: 0.63,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
     );
-  island(scene, 8, 1, true).position.set(0, -4, -exitDistance(f.mode) - 14);
+    c.position.set(
+      (i % 2 ? 1 : -1) * (8 + ((i * 11) % 22)),
+      -5 - (i % 5),
+      -i * 8 + 4,
+    );
+    c.scale.set(13 + (i % 6) * 2.8, 6 + (i % 3), 1);
+    scene.add(c);
+    drifts.push([c, c.position.x]);
+  }
+}
+function tower(d) {
+  const g = group(scene, 0, -3, -d - 20);
+  cyl(g, "#713e20", 0, -1, 0, 7, 6.5, 1.5, 32);
+  cyl(g, tan, 0, -0.17, 0, 7.1, 7.1, 0.34, 32);
+  for (let i = 0; i < 20; i++) {
+    const a = (tau * i) / 20;
+    cyl(g, brown, 6.9 * Math.sin(a), -2.6, 6.9 * Math.cos(a), 0.24, 0.28, 7);
+    cyl(g, gold, 6.9 * Math.sin(a), 0.65, 6.9 * Math.cos(a), 0.26, 0.26, 0.16);
+  }
+  for (let i = 0; i < 5; i++)
+    cyl(
+      g,
+      i % 2 ? coral : white,
+      0,
+      1.24 + i * 2.46,
+      0,
+      3.13 - i * 0.32,
+      3.46 - i * 0.32,
+      2.47,
+      32,
+    );
+  for (let y of [4, 7, 10]) {
+    const z = 3.46 - y * 0.13;
+    oval(g, "#0f5062", 0, y, z, 0.36, 0.53, 0.12);
+    hoop(g, gold, 0, y, z + 0.06, 0.38, 0.06).scale.y = 1.42;
+  }
+  for (const y of [12.3, 14.6]) cyl(g, "#124453", 0, y, 0, 2.5, 2.23, 0.35, 28);
+  cyl(g, "#ffdb58", 0, 13.5, 0, 1.58, 1.58, 2.2);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16;
+    cyl(
+      g,
+      "#074352",
+      2.35 * Math.sin(a),
+      12.94,
+      2.35 * Math.cos(a),
+      0.05,
+      0.05,
+      0.93,
+      6,
+    );
+    if (i % 2 === 0)
+      cyl(
+        g,
+        "#0b4552",
+        1.65 * Math.sin(a),
+        13.45,
+        1.65 * Math.cos(a),
+        0.1,
+        0.12,
+        2.2,
+        8,
+      );
+  }
+  hoop(g, "#124453", 0, 13.41, 0, 2.35, 0.072).rotation.x = Math.PI / 2;
+  cyl(g, coral, 0, 15.39, 0, 0.29, 2.48, 1.5, 32);
+  oval(g, gold, 0, 16.23, 0, 0.26);
+  bake(g);
+  beacon = glow(g, 0, 13.54, 2.24, 9, "#ffda72", 0.83);
+}
+// The rail posts and cables give a close reference for speed on launch.
+function pontoon(z, launch) {
+  const pier = group(scene, 0, launch ? -1.2 : -2.75, z);
+  const rand = randomFor(319);
+  const boards = launch ? 12 : 24;
+  for (let i = 0; i < boards; i++) {
+    const t = i * 0.61;
+    box(
+      pier,
+      ["#a9663c", "#bb7545", "#d88e59", "#c6804a"][i % 4],
+      0,
+      0,
+      t,
+      8.24,
+      0.24,
+      0.595,
+    );
+    for (const x of [-3.43, -2.93, 2.93, 3.43])
+      cyl(pier, brown, x, 0.127, t, 0.042, 0.042, 0.019, 7);
+    for (let j = 0; j < 10; j++) {
+      const x = 6 * rand() - 3;
+      box(
+        pier,
+        j % 2 ? "#a55d32" : "#e5935a",
+        x,
+        0.128,
+        t + rand() * 0.5 - 0.25,
+        0.15 + rand() * 1.37,
+        0.005,
+        0.013,
+      );
+    }
+  }
+  for (const s of sides) {
+    box(
+      pier,
+      brown,
+      3.65 * s,
+      -0.36,
+      (boards - 1) * 0.305,
+      0.47,
+      0.55,
+      boards * 0.62,
+    );
+    box(
+      pier,
+      gold,
+      3.73 * s,
+      0.13,
+      (boards - 1) * 0.305,
+      0.09,
+      0.02,
+      boards * 0.61,
+    );
+    for (let i = 0; i < boards; i += 6) {
+      const post = group(pier, 3.93 * s, 0, i * 0.61);
+      cyl(post, wood, 0, -0.24, 0, 0.201, 0.262, 3.55, 12);
+      for (let j = 0; j < 5; j++)
+        cyl(
+          post,
+          j === 4 ? gold : "#ffdc91",
+          0,
+          1 + j * 0.091,
+          0,
+          0.226,
+          0.226,
+          0.08,
+          14,
+        );
+      cyl(post, brown, 0, 1.56, 0, 0.196, 0.257, 0.18, 12);
+      if (i + 6 < boards)
+        line(
+          post,
+          "#efc478",
+          [V(0, 1.22, 0), V(0, 0.69, 1.83), V(0, 1.22, 3.66)],
+          0.066,
+          12,
+        );
+      if (i === 0 || (!launch && i === 18)) {
+        cyl(post, brown, 0, 2.7, 0, 0.054, 0.078, 2.25, 10);
+        oval(post, gold, 0, 3.87, 0, 0.13);
+        fabric(
+          post,
+          s > 0 ? "#008185" : coral,
+          (u, v) =>
+            V(
+              s * u * 1.61,
+              3.62 - v * 0.86 * (1 - u) - 0.15 * u,
+              0.16 * Math.sin(7 * u),
+            ),
+          10,
+          1,
+        );
+        fabric(
+          post,
+          white,
+          (u, v) =>
+            V(
+              s * (0.21 + 0.13 * u),
+              3.62 -
+                v * 0.86 * (1 - (0.21 + 0.13 * u) / 1.61) -
+                (0.15 * (0.21 + 0.13 * u)) / 1.61,
+              0.16 * Math.sin((7 * (0.21 + 0.13 * u)) / 1.61) + 0.014,
+            ),
+          4,
+          1,
+        );
+      }
+    }
+  }
+  bake(pier);
+  if (launch) shadow(pier, 0.146, 1.18).position.z = 1.55;
+}
+function race(f, look) {
+  pontoon(-1.75, true);
+  pontoon(-exitDistance(f.mode) - 14, false);
+  const dusk = f.mode === 1;
+  scene.fog = new T.FogExp2(dusk ? "#f6d1a4" : "#9adaff", 0.0078);
+  balloons = [];
+  drifts = [];
+  clouds();
+  for (let i = 0; i < 6; i++)
+    balloon(
+      scene,
+      [coral, "#007c88", "#f6a112", "#b52630"][(i + f.mode) % 4],
+      (i % 2 ? 1 : -1) * (18 + ((i * 17 + f.mode * 11) % 13)),
+      [7, 12, 8, 5, 14, 8][i],
+      -22 - 25 * i,
+      1.89 + ((i * 11) % 6) * 0.25,
+    );
+  tower(exitDistance(f.mode));
   hero = courier(scene, look, true);
+  backdrop = document.querySelector("#backdrop");
+  const rnd = randomFor(32);
+  const points = new T.BufferGeometry(),
+    dots = [];
+  for (let i = 0; i < 420; i++)
+    dots.push((rnd() - 0.5) * 47, -3 + rnd() * 12, -rnd() * 170);
+  points.setAttribute("position", new T.Float32BufferAttribute(dots, 3));
+  sparkles = new T.Points(
+    points,
+    new T.PointsMaterial({
+      color: "#fffad3",
+      map: halo(),
+      size: 0.14,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  scene.add(sparkles);
   f.route.forEach((o) => {
     const m = group(scene, o.x, 0, -o.d);
-    if (o.type === 3 && f.mode !== 2) {
-      hoop(m, gold, 0, 1.6, 0, 2.38, 0.18);
-      hoop(m, white, 0, 1.6, 0, 2.28, 0.06);
-      for (let i = 0; i < 8; i++)
-        oval(
-          m,
-          white,
-          2.38 * Math.sin(0.785 * i),
-          1.6 + 2.38 * Math.cos(0.785 * i),
+    if (f.mode === 2) {
+      const chest = group(m, 0, 1.34, 0);
+      box(chest, "#602707", 0, -0.2, 0, 2.18, 1.26, 1.36, 0.09);
+      for (let i = 0; i < 4; i++)
+        box(
+          chest,
+          i % 2 ? tan : wood,
           0,
-          0.196,
+          -0.61 + i * 0.27,
+          0,
+          2.16,
+          0.255,
+          1.42,
+          0.024,
         );
-    } else if (f.mode === 2) {
-      box(m, wood, 0, 1.15, 0, 2.15, 1.6, 1.3, 0.15);
-      for (let x of [-0.8, 0.8]) box(m, gold, x, 1.15, 0, 0.175, 1.7, 1.39);
-      box(m, gold, 0, 1.3, 0.68, 0.51, 0.47, 0.1);
+      cyl(chest, "#884421", 0, 0.34, 0, 0.67, 0.67, 2.13, 24).rotation.z =
+        Math.PI / 2;
+      for (const side of sides) {
+        const x = 0.85 * side;
+        box(chest, gold, x, -0.19, 0, 0.18, 1.3, 1.49, 0.033);
+        cyl(chest, gold, x, 0.35, 0, 0.72, 0.72, 0.18, 24).rotation.z =
+          Math.PI / 2;
+        for (const y of [-0.55, -0.05, 0.34])
+          oval(chest, white, x, y, 0.751, 0.053);
+      }
+      for (const y of [-0.74, 0.315])
+        box(chest, gold, 0, y, 0, 2.22, 0.11, 1.47, 0.03);
+      box(chest, gold, 0, 0.25, 0.756, 0.58, 0.55, 0.11, 0.06);
+      oval(chest, brown, 0, 0.3, 0.816, 0.083);
+      box(chest, brown, 0, 0.21, 0.823, 0.093, 0.16, 0.013);
+      hoop(chest, gold, 0, -1.04, 0, 1.21, 0.044).rotation.x = Math.PI / 2;
+      glow(m, 0, 1.6, -0.9, 5, "#ffe88b", 0.56);
+      glow(m, -0.7, 2.35, 0.71, 1.54, white, 0.95);
+    } else if (o.type === 3) {
+      const g = group(m, 0, 1.6, 0);
+      hoop(g, "#a75107", 0, 0, 0, 2.4, 0.211);
+      hoop(g, "#ffb109", 0, 0, 0.052, 2.4, 0.182);
+      hoop(g, "#fff5a5", 0, 0, 0.177, 2.32, 0.065);
+      hoop(g, "#ffdf55", 0, 0, 0.118, 2.55, 0.04);
+      for (let i = 0; i < 12; i++) {
+        const a = (tau * i) / 12,
+          x = 2.4 * Math.sin(a),
+          y = 2.4 * Math.cos(a);
+        const cap = group(g, x, y, 0.17);
+        cap.rotation.z = -a;
+        box(cap, gold, 0, 0, 0, 0.18, 0.49, 0.18, 0.045);
+        if (i % 3 === 0) {
+          box(cap, "#0a8991", 0, 0, 0.1, 0.28, 0.28, 0.13, 0.02).rotation.z =
+            Math.PI / 4;
+          box(cap, white, 0, 0, 0.18, 0.12, 0.12, 0.04).rotation.z =
+            Math.PI / 4;
+        }
+      }
+      glow(m, -1.72, 3.28, 0.32, 1.85, "#fff9af", 1);
+      glow(m, 1.74, -0.09, 0.35, 1.03, "#ffe27d", 1);
     } else {
       const prop = piece(m, o.type);
       prop.scale.setScalar(4);
@@ -520,7 +1149,85 @@ function race(f, look) {
     }
     bake(m);
     o.model = m;
+    if (o.type === 3) {
+      const pulse = new T.Mesh(
+        new T.TorusGeometry(f.mode === 2 ? 1.4 : 2.36, 0.052, 5, 48),
+        new T.MeshBasicMaterial({
+          color: "#fff397",
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      pulse.position.set(o.x, 1.6, -o.d);
+      scene.add(pulse);
+      pulse.visible = false;
+      o.pulse = pulse;
+    }
   });
+}
+function flightPose(f, time, narrow) {
+  const g = hero.root,
+    v = f.velocity / 8;
+  const bob = 0.049 * Math.sin(time * 2.4);
+  const bank = -0.32 * v + 0.02 * Math.sin(time * 1.8);
+  g.position.set(f.x, 0.06 + f.y + bob, -f.d);
+  g.rotation.set(-0.32, -v * 0.24, bank, "YXZ");
+  hero.wing.rotation.x = 0.37 + 0.022 * Math.sin(time * 3.5);
+  // Keep the control frame attached to the pilot as the canopy pitches.
+  const pitch = hero.wing.rotation.x;
+  hero.wing.position.set(
+    0,
+    1.965 - (2.08 * Math.cos(pitch) + 0.17 * Math.sin(pitch)),
+    -0.18 - 2.08 * Math.sin(pitch) + 0.17 * Math.cos(pitch),
+  );
+  hero.legs.forEach((l, i) => {
+    l.rotation.x = -0.67 + 0.09 * Math.sin(4 * time + i * Math.PI);
+    l.rotation.z = (i ? 1 : -1) * 0.1;
+  });
+  hero.ribbon.rotation.z = 0.13 * Math.sin(time * 8);
+  hero.ribbon.rotation.y = 0.64 + Math.sin(5 * time) * 0.12;
+  for (const o of f.route) {
+    const distance = o.d - f.d;
+    // Let the hit flare take over from the gate as the camera flies through it.
+    o.model.visible = !o.hit && distance > -3 && distance < 130;
+    if (o.pulse) {
+      const t = -distance / 5;
+      o.pulse.visible = !!o.hit && t >= 0 && t < 1;
+      if (o.pulse.visible) {
+        o.pulse.scale.setScalar(1 + 0.85 * t);
+        o.pulse.material.opacity = 1 - t;
+      }
+    }
+    if (f.mode === 2 && o.model.visible) {
+      o.model.position.y = Math.sin(o.d + time * 2.5) * 0.16;
+      o.model.rotation.y = 0.32 * Math.sin(time * 0.85 + o.d);
+    }
+  }
+  for (const [b, y] of balloons)
+    b.position.y = y + 0.55 * Math.sin(time * 0.46 + b.position.x);
+  for (const [c, x] of drifts) {
+    c.position.x = x + Math.sin(time * 0.37 + x);
+    c.material.opacity =
+      0.49 * Math.max(0, 1 - Math.abs(c.position.z + f.d + 16) / 46);
+  }
+  beacon.material.opacity = 0.74 + 0.23 * Math.sin(time * 4);
+  sparkles.position.y = 0.4 * Math.cos(time);
+  const dz = narrow ? Math.max(9.55, 4.89 / (width / height)) : 7.98;
+  camera.position.set(
+    f.x * 0.93,
+    5.36 + f.y * 0.73 + (dz - 7.98) * 0.26,
+    dz - f.d,
+  );
+  camera.lookAt(f.x * 0.82 + v * 0.98, 0.03 + f.y * 0.7, -f.d - 15);
+  camera.rotateZ(time ? bank * 0.095 : 0);
+  if (time)
+    backdrop.style.transform =
+      "translate3d(" +
+      -0.2 * f.x +
+      "%," +
+      (0.63 * f.y - 0.96) +
+      "%,0) scale(1.065)";
+  else backdrop.style.transform = "none";
 }
 export function setup(name, state) {
   mode = name;
@@ -533,14 +1240,24 @@ export function setup(name, state) {
     throw Error("WebGL 2 unavailable");
   }
   while (scene.children.length) dispose(scene.children[0]);
+  if (backdrop) backdrop.style.removeProperty("transform");
+  backdrop = null;
+  balloons = [];
+  drifts = [];
+  sparkles = null;
+  beacon = null;
   hero = null;
   props = null;
   peerModels.clear();
   scene.fog = null;
-  const sun = new T.DirectionalLight("#fff3d4", 2.12);
-  sun.position.set(6, 8, 3);
+  const warm = mode === "flight" && state.f.mode === 1;
+  const sun = new T.DirectionalLight(
+    warm ? "#ffdaac" : "#fff3d4",
+    warm ? 2.56 : 2.12,
+  );
+  sun.position.set(-6, 8, 2);
   const rim = new T.DirectionalLight("#fff1c4", 2.15);
-  rim.position.set(-6, 4, -6);
+  rim.position.set(3, 5, -6);
   scene.add(new T.HemisphereLight("#fffaff", "#ffe4be", 1.06), sun, rim);
   camera =
     mode === "flight"
@@ -562,22 +1279,7 @@ export function draw(s, time) {
   const aspect = width / height,
     narrow = aspect < 0.9;
   if (mode === "flight") {
-    const f = s.f;
-    const g = hero.root;
-    g.position.set(f.x, 0.05 + f.y, -f.d);
-    g.rotation.z = -f.velocity * 0.044;
-    g.rotation.x = -0.2;
-    hero.legs.forEach((l) => (l.rotation.x = -1.1));
-    hero.ribbon.rotation.z = 0.12 * Math.sin(time * 7);
-    f.route.forEach((o) => {
-      o.model.visible = !o.hit && o.d > f.d - 3;
-    });
-    camera.position.set(
-      f.x * 0.89,
-      4.25 + f.y * 0.6,
-      8.5 - f.d + (narrow ? 3 : 0),
-    );
-    camera.lookAt(f.x * 0.74, 1 + f.y * 0.65, -f.d - 11);
+    flightPose(s.f, time, narrow);
   } else if (mode === "studio") {
     camera.position.set(7, 13, 17);
     camera.lookAt(0, 0, 0);

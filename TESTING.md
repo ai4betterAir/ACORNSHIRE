@@ -20,3 +20,7 @@ python tests/browser.py
 ```
 
 To select a subset, append one or more of `pc`, `phone`, `tablet` and `rooms`. The test uses fresh browser contexts. Set `SPOOLWING_URL` for an alternate test server or `CHROMIUM_PATH` for an installed browser. No credentials are required.
+
+### Flight artwork and controls
+
+Run `python tests/flight_art.py` with the server running. The optional arguments are `desktop`, `phone`, `landscape`, `tablet` and `portrait`. Set `SPOOLWING_URL` to the deployed site to test GitHub Pages. The suite checks the six screens, the expected landscape or portrait image, WebGL availability, visible button bounds and pause/return navigation for Beacon Flight, Island Relay, Treasure Hunt and a Studio test flight. Use the room test above on a Node server.

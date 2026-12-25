@@ -11,13 +11,13 @@ const notices = await Promise.all(
 );
 // Inline resources need no preload hints or duplicate data URLs.
 page = page
-  .replace(/<link rel="preload"[^>]*>/g, "")
+  .replace(/<link rel="preload".*?\/>/g, "")
   .replace(
-    '<link rel="stylesheet" href="game.css" />',
+    '<link rel="stylesheet" href="game.css?v=coast1" />',
     () => "<style>" + styles + "</style>",
   )
   .replace(
-    '<script defer src="game.js?v=pages1"></script>',
+    '<script defer src="game.js?v=coast1"></script>',
     () => "<script>" + code.replace(/<\/script/gi, "<\\/script") + "</script>",
   );
 for (const asset of new Set(page.match(/art\/[a-z0-9]+\.(?:webp|woff2)/g))) {
