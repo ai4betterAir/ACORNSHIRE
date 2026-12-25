@@ -2,10 +2,11 @@
 
 [Open Acorn Shire](https://ai4betterair.github.io/ACORNSHIRE/) · [Saved games](https://ai4betterair.github.io/ACORNSHIRE/#saved) · [SPOOLWING](https://ai4betterair.github.io/ACORNSHIRE/spoolwing.html)
 
-Acorn Shire is a community games collection from Acorn & Shine. The home page features SPOOLWING and five Play Together games. Tap a heart to save a favourite in this browser. The hub and board games work without WebGL and without an account.
+Acorn Shire is a community games collection from Acorn & Shine. The home page features SPOOLWING, Coastline GP and five Play Together games. Tap a heart to save a favourite in this browser. The hub and board games work without WebGL and without an account.
 
 | Game | How to play |
 | --- | --- |
+| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Race two laps of Lighthouse Loop against three computer drivers or another player on the same screen. |
 | [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
 | [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
 | [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
@@ -215,3 +216,11 @@ In a relay, the pilot flies their island while the rest of the group waits. A hi
 ## Development
 
 The Node server uses only built-in modules. To rebuild after changing `src/`, run `npm ci` then `npm run build`. Run `npm test` for the simulation and room tests. No API key is needed.
+
+## Coastline GP
+
+Choose a car and paint colour, then race with arrow keys or touch controls. For split screen, select both cars in turn. Player 1 uses the arrows and Player 2 uses WASD. Hold up to accelerate, steer towards the gold strips for extra speed and use down to brake. Automatic cruise and cornering assistance help beginners. Cars pass through each other. Use P to pause. Solo best times stay in this browser.
+
+The game requires WebGL 2. The published menu offers computer opponents and local split screen. Online student racing is staged separately and remains disabled. The optional embedded mode exchanges only race commands with the Acorn & Shine host. No Acorn account credentials are read by the game.
+
+Build with `npm run build`, run `npm test`, then start the server with `npm start`. Run `python tests/gp-browser.py` with Python Playwright and Chromium installed. The test advances the simulation clock to finish races and checks simultaneous touch inputs and keyboard play.

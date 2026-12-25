@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Coastline GP · Acorn Shire</title>
+    <link rel="icon" href="art/shire.svg" />
+    <link rel="stylesheet" href="gp.css?v=1" />
+    <script defer src="gp.js?v=1"></script>
+  </head>
+  <body>
+    <canvas
+      id="road"
+      aria-label="Three-dimensional race on the Lighthouse Loop"
+    ></canvas>
+    <main id="garage">
+      <header>
+        <a href="./" target="_top"
+          ><img src="art/shire.svg" width="34" height="34" alt="" />Acorn
+          Shire</a
+        >
+        <button id="help">How to race <b>?</b></button>
+      </header>
+      <section id="title">
+        <div class="over"><i></i> LIGHTHOUSE LOOP &nbsp; / &nbsp; 2 LAPS</div>
+        <h1>COASTLINE <span>GP</span></h1>
+      </section>
+      <section id="panel">
+        <div class="tabs" id="modes">
+          <button id="solo" aria-pressed="true">Vs computer</button
+          ><button id="split" aria-pressed="false">Split screen</button>
+        </div>
+        <div hidden id="online">
+          <label for="scope">Play Together</label>
+          <select id="scope"></select>
+        </div>
+        <div id="driver" class="over">CHOOSE YOUR CAR</div>
+        <div class="choose">
+          <button aria-label="Previous car" id="prev">‹</button>
+          <div aria-live="polite">
+            <h2 id="name"></h2>
+            <span id="type"></span>
+          </div>
+          <button aria-label="Next car" id="next">›</button>
+        </div>
+        <div id="paint" aria-label="Car paint"></div>
+        <div id="specs"></div>
+        <button class="go" id="go">Start race</button>
+        <div id="record"></div>
+      </section>
+    </main>
+    <div id="race" hidden>
+      <div id="views"></div>
+      <button id="pause" aria-label="Pause race">Ⅱ</button>
+      <div id="count" role="status"></div>
+    </div>
+    <dialog id="box">
+      <h2></h2>
+      <div id="info"></div>
+      <div id="actions"></div>
+    </dialog>
+    <noscript
+      >Turn on JavaScript to race. <a href="./">Acorn Shire</a></noscript
+    >
+  </body>
+</html>

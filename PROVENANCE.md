@@ -66,3 +66,7 @@ The submersibles, reef, terrain, wreck, laboratory, kelp, fish and equipment are
 ## Acorn Shire
 
 The five Play Together games are adapted from the [Acorn & Shine public deployment](https://github.com/ai4betterAir/AcornShine-Public/tree/d6040c9bae9d4af8e164a67eb3dc35c60c36bb60). They reuse its strategy modules, worker, board rendering, game artwork, logo and wood texture. The Shire version keeps local and computer play, adds a maths number selector and links out to the original service for approved online play. The Shire acorn doorway icon is an original SVG. SPOOLWING retains its existing title art and logo.
+
+## Coastline GP
+
+The three cars, Lighthouse Loop, lighthouse, palm trees, sky, terrain, track graphics and race interface were built for Acorn Shire. The catalogue image is a WebGL render of the in-game model. The game uses the project's existing Three.js and Nunito resources.

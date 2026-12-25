@@ -8,6 +8,13 @@ export const games = [
     tag: "3D adventure",
   },
   {
+    id: "gp",
+    title: "Coastline GP",
+    href: "gp.html",
+    image: "art/coastline.webp",
+    tag: "3D racing",
+  },
+  {
     id: "tic",
     title: "Tic-Tac-Toe",
     image: "assets/together/1.webp",

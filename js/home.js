@@ -1,4 +1,4 @@
-import { games } from "./library.js";
+import { games } from "./library.js?v=gp1";
 const $ = (id) => document.getElementById(id);
 const key = "acornshire.favourites.1";
 let saved = new Set();
@@ -51,7 +51,7 @@ function render() {
   $("heading").textContent = filtered ? "Saved games" : "Play together";
   $("subtitle").textContent = filtered
     ? "Your favourites on this browser."
-    : "Take turns on one device or challenge the computer.";
+    : "Race side by side, take turns or challenge the computer.";
   $("online").hidden = filtered;
   $("feature").querySelector(".heart")?.remove();
   $("feature").append(favourite(games[0]));
