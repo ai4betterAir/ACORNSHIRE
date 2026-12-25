@@ -175,7 +175,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=6')
+ p.goto(base+'gp.html?v=7')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -261,12 +261,83 @@ def studio_test(b,name,w,h):
  assert not errors,errors[:4]
  p.close()
 
+def track_test(b,name,w,h):
+ """Drive the stock cars from the public menus, with an optional PNG at each bend."""
+ from pathlib import Path
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1,has_touch=touch,is_mobile=touch)
+ p.set_default_timeout(90000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.on('console',lambda e:errors.append(e.text[:400]) if e.type=='error' else None)
+ p.add_init_script(clock)
+ p.goto(base+'gp.html?v=7',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=7'
+ def ready():
+  p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
+ def press(s):
+  xy=p.locator(s).evaluate('''el=>{
+   el.scrollIntoView({block:'nearest'});
+   const r=el.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
+   return el.contains(document.elementFromPoint(x,y))?[x,y]:null;
+  }''')
+  assert xy,(s,name)
+  if touch:p.touchscreen.tap(*xy)
+  else:p.mouse.click(*xy)
+ def capture(label):
+  if os.getenv('TRACK_SHOTS'):
+   dest=Path(os.environ['TRACK_SHOTS'])/(label+'-'+name+'.png')
+   p.screenshot(path=dest)
+ ready()
+ p.evaluate('document.fonts.ready')
+ tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay']
+ cars=['Marlin GT','Kestrel R','Skyrill S','Solara RS','Ridgeline X','Vortex P1']
+ for i,(track,car) in enumerate([(0,0),(0,3),(1,1),(2,2),(2,4),(3,5)]):
+  if i in [2,3,5]:
+   press('#routes')
+   press('#route'+str(track))
+   ready()
+  assert p.locator('#road').get_attribute('aria-label')=='3D race on '+tracks[track]
+  press('#designs')
+  press('.design-tabs button:nth-child('+str(car+1)+')')
+  press('#actions button:first-child')
+  assert p.locator('#name').text_content()==cars[car]
+  press('#go')
+  p.keyboard.down('ArrowUp')
+  p.evaluate('tick(25)')
+  assert int(p.locator('.speed b').text_content())>50
+  assert p.locator('.map').is_visible() and p.locator('#pause svg').is_visible()
+  label=tracks[track].replace(' ','-')+'-'+cars[car].replace(' ','-')
+  capture(label)
+  if name=='desk' and car in [0,1,2,5] and os.getenv('TRACK_SHOTS'):
+   p.evaluate('tick(7)')
+   capture(label+'-corner')
+   if car==1:
+    p.evaluate('tick(19)')
+    capture('Alpine-switchback')
+    p.evaluate('tick(22)')
+    capture('Alpine-lake')
+  p.evaluate('tick(820)')
+  p.keyboard.up('ArrowUp')
+  assert p.locator('#box h2').text_content() in ('Race complete','You won!')
+  press('#actions button:last-child')
+  ready()
+  assert not errors,errors[:3]
+  print(name,p.url,tracks[track],cars[car],'PASS',flush=True)
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('TRACKS_ONLY'):
+    if size[0]=='desk' and os.getenv('WIDE_CAPTURE'):
+     size=('desk',1672,941)
+    track_test(b,*size)
+    continue
    if not os.getenv('CUP_ONLY') and not os.getenv('QUICK_ONLY'):studio_test(b,*size)
    if os.getenv('STUDIO_ONLY'):continue
    if not os.getenv('CUP_ONLY'):run(b,*size)

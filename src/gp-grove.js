@@ -1,0 +1,204 @@
+import * as T from "three";
+import { V } from "./gp-parts.js";
+import { lap } from "./gp-model.js";
+import { bankHeight, frontage, uphill, stations } from "./gp-landmarks.js";
+
+// Use real limbs for the foreground silhouettes. The leaf clusters cross at
+// several angles so passing a trunk does not turn the entire tree with the car.
+export function grove(scene, assets, point, id, trees) {
+  const trunks = [],
+    crowns = [],
+    rocks = [];
+  const up = V(0, 1, 0),
+    s = uphill(id);
+  let seed = 17475 + id;
+  const random = () =>
+    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const vary = (a, b) => a + random() * (b - a);
+  function place(group, p, size, q, color) {
+    group.push([new T.Matrix4().compose(p, q, size), color]);
+  }
+  const yaw = (a) => new T.Quaternion().setFromAxisAngle(up, a);
+  function wood(a, b, r) {
+    const v = b.clone().sub(a);
+    place(
+      trunks,
+      a.clone().lerp(b, 0.5),
+      V(r, v.length() + 0.04, r),
+      new T.Quaternion().setFromUnitVectors(up, v.normalize()),
+      new T.Color(0x594135).multiplyScalar(vary(0.69, 1.35)),
+    );
+  }
+  function leaves(p, w, h, angle, tint) {
+    for (const a of [angle, angle + 1.571])
+      place(crowns, p, V(w, h, 1), yaw(a), tint);
+  }
+  function tree(d, x, y, h) {
+    const base = point(d, x, y);
+    const lean = point(d, 0, y).sub(base).normalize();
+    const lift = (height, offset = 0) =>
+      base
+        .clone()
+        .addScaledVector(lean, offset)
+        .addScaledVector(up, height * h);
+    const tint = new T.Color(
+      [0xd3e2af, 0xd3e1cb, 0xffd49e, 0x998468][id],
+    ).multiplyScalar(vary(0.58, 1.08));
+    if (id === 1) {
+      wood(base, lift(0.91), 0.02 * h);
+      leaves(lift(0.5), h * 0.57, h, random() * 3, tint);
+    } else {
+      const knee = lift(0.26, 0.48);
+      wood(base, knee, 0.037 * h);
+      for (let j = 0; j < 5; j++) {
+        const angle = j * 2.4 + d;
+        const direction = V(Math.cos(angle), 0, Math.sin(angle));
+        const fork = lift(vary(0.42, 0.54), 0.74).addScaledVector(
+          direction,
+          h * 0.145,
+        );
+        const tip = lift(vary(0.54, 0.73), 0.93).addScaledVector(
+          direction,
+          h * 0.255,
+        );
+        wood(knee, fork, h * 0.022);
+        wood(fork, tip, h * 0.013);
+        leaves(
+          tip,
+          h * vary(0.47, 0.65),
+          h * vary(0.42, 0.62),
+          angle,
+          tint.clone().multiplyScalar(vary(0.79, 1.1)),
+        );
+      }
+    }
+    trees.push([d, x, h * 0.7, h * 0.46]);
+  }
+  function rock(p, r, h) {
+    const q = yaw(random() * 6.28);
+    q.multiply(
+      new T.Quaternion().setFromAxisAngle(V(0, 0, 1), vary(-0.52, 0.52)),
+    );
+    place(
+      rocks,
+      p,
+      V(r, h, r * vary(0.64, 1.14)),
+      q,
+      new T.Color(id === 2 ? 0xffcba5 : 0xe5ddd0).multiplyScalar(
+        vary(0.56, 1.14),
+      ),
+    );
+  }
+  for (let d = 0; d < lap; d += 4) {
+    const h = bankHeight(d, id);
+    if (h < 0.37) continue;
+    if (id === 1) {
+      if (d % 24 === 0 && frontage(d, id) > 0.42)
+        tree(d, 10.9, -0.46, vary(9, 14));
+      if (d % 12 === 0 && frontage(d, id) > 0.28)
+        tree(d, 22, h + vary(-2, 0), vary(14, 21));
+      if (d % 84 === 8) tree(d, -8.05, -0.68, vary(8, 13));
+    } else if (
+      (id === 0 && d % 44 === 8) ||
+      (id === 2 && d % 40 === 0) ||
+      (id === 3 && d % 40 === 8)
+    ) {
+      tree(
+        d,
+        s * vary(9.85, 10.7),
+        -0.25,
+        id === 2 ? vary(6, 9) : vary(9.8, 13.8),
+      );
+    }
+    if (id !== 3 && random() > 0.26) {
+      const r = vary(0.35, 1.32);
+      rock(
+        point(d, s * (9.69 + 0.6 * random()), -0.27),
+        r,
+        r * vary(0.6, 1.21),
+      );
+      if (frontage(d, id) > 0.4) {
+        rock(point(d + 1, s * 14, h - 0.2), vary(1.62, 3.12), vary(0.91, 3.3));
+        rock(
+          point(d + 2, s * 11.68, -0.36),
+          vary(0.62, 1.26),
+          vary(0.72, 1.79),
+        );
+      }
+    }
+  }
+  if (id === 0) {
+    for (const d of [...stations, 442, 878]) {
+      const core = point(d, 34);
+      for (let j = 0; j < 48; j++) {
+        const angle = 2.4 * j,
+          r = vary(7, 15.8);
+        rock(
+          V(
+            core.x + r * Math.cos(angle),
+            -3.85,
+            core.z + r * 0.84 * Math.sin(angle),
+          ),
+          vary(2.7, 4.4),
+          vary(2.1, 4.4) + (16 - r) * 0.47,
+        );
+      }
+    }
+  }
+  function build(list, g, m) {
+    const inst = new T.InstancedMesh(g, m, list.length);
+    list.forEach(([matrix, color], i) => {
+      inst.setMatrixAt(i, matrix);
+      inst.setColorAt(i, color);
+    });
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    scene.add(inst);
+  }
+  build(
+    trunks,
+    new T.CylinderGeometry(0.61, 1, 1, 7),
+    new T.MeshLambertMaterial(),
+  );
+  const canopy = new T.PlaneGeometry();
+  const uv = canopy.attributes.uv;
+  const start = [0.315, 0, 0.36, 0.315][id];
+  for (let j = 0; j < uv.count; j++)
+    uv.setY(j, start + (1 - start) * uv.getY(j));
+  const leaf = new T.MeshBasicMaterial({
+    map: assets[["plane", "fir", "juniper", "plane"][id]],
+    side: T.DoubleSide,
+    alphaTest: 0.46,
+    alphaToCoverage: true,
+  });
+  leaf.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <alphatest_fragment>",
+      `
+      float feather=smoothstep(.0,.19,(vMapUv.y-${start.toFixed(3)})/(1.-${start.toFixed(3)}));
+      vec2 ellipse=vec2(vMapUv.x-.5,(vMapUv.y-(.5+.5*${start.toFixed(3)}))/(1.-${start.toFixed(3)}));
+      float edge=length(ellipse)+.11*(.21-diffuseColor.g)+.026*sin(vMapUv.x*62.);
+      diffuseColor.a*=feather*${id === 1 ? "1." : "(1.-smoothstep(.4,.55,edge))"};
+      diffuseColor.rgb*=.53+.56*smoothstep(.2,.9,vMapUv.y);
+      #include <alphatest_fragment>`,
+    );
+  };
+  build(crowns, canopy, leaf);
+  if (rocks.length) {
+    const g = new T.IcosahedronGeometry(1, 1),
+      pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i),
+        z = pos.getZ(i);
+      const r = 1 + 0.16 * Math.sin(5 * x + 2 * y) * Math.cos(z * 8);
+      pos.setXYZ(i, x * r, Math.min(0.69, y * r), z * r);
+    }
+    g.computeVertexNormals();
+    build(
+      rocks,
+      g,
+      new T.MeshLambertMaterial({ map: assets.granite || assets.sandstone }),
+    );
+  }
+}

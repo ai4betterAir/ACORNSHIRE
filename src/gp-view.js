@@ -1,3 +1,4 @@
+import { canopyMap, driverShadows, weathered } from "./gp-surface.js";
 import {
   lightStation,
   loadCoast,
@@ -13,7 +14,7 @@ import { lap, pads, clamp } from "./gp-model.js";
 
 import { circuits } from "./gp-tour.js";
 import { course } from "./gp-model.js";
-import { landmarks, banks, uphill, stations } from "./gp-landmarks.js";
+import { landmarks, banks, uphill, shore, stations } from "./gp-landmarks.js";
 let samples, mapBounds;
 export function configure(id, laps) {
   course(id, laps);
@@ -82,7 +83,7 @@ export function bend(d) {
     b = sample(d + 4).t;
   return (a.x * b.z - a.z * b.x) / 8;
 }
-function terrain(scene, assets, renderer, id, sky) {
+function terrain(scene, assets, renderer, id, sky, light) {
   const root = new T.Group();
   scene.add(root);
   const cache = new Map(),
@@ -98,12 +99,11 @@ function terrain(scene, assets, renderer, id, sky) {
     red = mat(0xf03a28),
     dark = mat(0x132641),
     gold = mat(0xffbe19),
-    metal = new T.MeshStandardMaterial({
-      color: 0x9a9fa4,
-      metalness: 0.61,
-      roughness: 0.44,
-      side: T.DoubleSide,
-    }),
+    kerbs = [
+      weathered(0xe0d7c8, assets.track),
+      weathered(0xcb3021, assets.track),
+    ],
+    metal = weathered(0xbfc2c5, assets.track, true),
     reflector = new T.MeshBasicMaterial({
       color: id === 3 ? 0xffce8a : 0xff4624,
       side: T.DoubleSide,
@@ -134,15 +134,15 @@ function terrain(scene, assets, renderer, id, sky) {
     for (const s of [-1, 1]) {
       const e = d + 2,
         land = s === uphill(id);
-      if (s * (bend(d - 8) + bend(d) + bend(d + 8)) > 0.019) {
-        const curb = d % 4 ? red : white;
+      if (s * (bend(d - 8) + bend(d) + bend(d + 8)) > 0.012) {
+        const curb = kerbs[d % 4 ? 1 : 0];
         strip(curb, d, e, s * 6.22, s * 6.78, 0.012, 0.103);
         strip(curb, d, e, s * 6.78, s * 7, 0.103, 0.018);
       }
       // Dark seal and intermittent drainage grates between track and shoulder.
       strip(mat(0x454443), d, e, s * 7, s * 7.36, 0, -0.02);
       if (d % 24 === 0) strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
-      if (!land) {
+      if (!land || shore(d, id) < 0.93) {
         // Underside of the viaduct, supported on tapered concrete piers.
         strip(mat(0xa49d89), d, e, s * 8.12, s * 8.12, -0.06, -0.85);
         strip(mat(0x645f56), d, e, s * 8.12, s * 7.7, -0.85, -1.3);
@@ -213,9 +213,11 @@ function terrain(scene, assets, renderer, id, sky) {
       part(scene, g, m).receiveShadow = true;
     } else part(root, g, m);
   }
-  const water = ocean(scene, id);
+  const water = ocean(scene, id, sky);
+  road.userData.clock = water;
   banks(scene, assets, point, id);
-  landscaping(scene, assets, point, id);
+  const trees = landscaping(scene, assets, point, id);
+  assets.canopy = road.userData.canopy = canopyMap(id, trees, point, light);
   landmarks(scene, root, id, point, mat, assets);
   if (id === 0) raceDetails(root, point, mat);
   for (const d of id === 0 ? stations : []) {
@@ -320,7 +322,12 @@ function terrain(scene, assets, renderer, id, sky) {
   gate.traverse((mesh) => {
     if (mesh.isMesh) mesh.castShadow = true;
   });
-  return { water, beams: road.userData.beams, tints: road.userData.tints };
+  return {
+    water,
+    shadows: road.userData.shadows,
+    beams: road.userData.beams,
+    tints: road.userData.tints,
+  };
 }
 export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   const assets = await loadCoast(id);
@@ -337,22 +344,22 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   configure(id, laps);
   const dome = atmosphere(scene, assets, id);
   scene.fog = new T.FogExp2(
-    [0xb7d6e2, 0xcde4f5, 0xffc792, 0x19294f][id],
-    [0.0036, 0.0037, 0.0041, 0.0027][id],
+    [0xb7d6e2, 0x95aabe, 0xe1a37b, 0x19294f][id],
+    [0.00275, 0.00235, 0.00295, 0.00235][id],
   );
   const sun = new T.DirectionalLight(
     [0xffe2b1, 0xeef9ff, 0xffbe80, 0x9bbfff][id],
-    id === 3 ? 1.22 : 2.95,
+    id === 3 ? 1.22 : 3.38,
   );
-  sun.position.set(id === 0 ? -205 : 520, id === 2 ? 180 : 272, -158);
+  sun.position.set(id === 0 ? -168 : 495, id === 2 ? 211 : 301, -176);
   sun.target.position.set(180, 0, -4);
   scene.add(
     sun,
     sun.target,
     new T.HemisphereLight(
       id === 3 ? 0x899afc : 0xe5f4ff,
-      id === 3 ? 0x553863 : 0xbdad9c,
-      1.05,
+      id === 3 ? 0x553863 : 0xcbb6a0,
+      1.22,
     ),
   );
   // Soft fill from floodlights above the quay brings back the colour of
@@ -384,12 +391,14 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   sun.shadow.normalBias = 0.061;
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
-  const { water, beams, tints } = terrain(
+  const light = sun.position.clone().sub(sun.target.position);
+  const { water, beams, tints, shadows } = terrain(
     scene,
     assets,
     renderer,
     id,
     dome.material.map,
+    light,
   );
   let fleet = [],
     angle = 0;
@@ -518,6 +527,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
         fleet[index].root.visible =
           i === index || gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
       });
+      driverShadows(players, fleet, shadows, light, point, menu);
       dome.position.copy(camera.position);
       water.value = performance.now() / 1000;
       if (id === 3)
@@ -530,6 +540,10 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
           }
         });
       camera.updateProjectionMatrix();
+      const seconds = water.value;
+      sun.intensity = id === 3 ? 1.22 : 3.38 + 0.16 * Math.sin(seconds * 0.113);
+      scene.environmentIntensity =
+        id === 3 ? 1.04 : 1.57 + 0.09 * Math.sin(seconds * 0.113);
       renderer.render(scene, camera);
     }
   }

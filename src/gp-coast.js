@@ -1,3 +1,5 @@
+import { grove } from "./gp-grove.js";
+import { roadFinish } from "./gp-surface.js";
 import * as T from "three";
 import { V, part, box, rod } from "./gp-cars.js";
 import { uphill, bankHeight, frontage, stations } from "./gp-landmarks.js";
@@ -47,7 +49,10 @@ export function atmosphere(scene, assets, id) {
     strip.width = 2144;
     strip.height = h;
     const ctx = strip.getContext("2d");
+    if (id === 3) ctx.filter = "saturate(.52) hue-rotate(-9deg)";
+    if (id === 2) ctx.filter = "saturate(.81)";
     ctx.drawImage(image, 0, 0, 2144, h);
+    ctx.filter = "none";
     ctx.globalCompositeOperation = "destination-in";
     const v = ctx.createLinearGradient(0, 0, 0, h);
     for (const [p, c] of [
@@ -142,13 +147,14 @@ export function asphalt(map, renderer, id, sky) {
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const m = new T.MeshStandardMaterial({
     map,
-    color: [0xe3e5e9, 0xdfdfed, 0xcac8c6, 0x566179][id],
+    color: [0xe2d7d0, 0xc5c2bf, 0xbeb4a9, 0x484b54][id],
     roughness: id === 3 ? 0.27 : 0.83,
     metalness: 0.03,
     side: T.DoubleSide,
   });
   // World-distance UVs keep pools of light on the banked road through the lap seam.
   const beams = Array.from({ length: 4 }, () => new T.Vector4());
+  m.userData.shadows = beams.map(() => new T.Vector4());
   m.userData.beams = beams;
   m.userData.tints = beams.map(() => new T.Color());
   m.customProgramCacheKey = () => (id === 3 ? "night-asphalt" : "day-asphalt");
@@ -175,15 +181,15 @@ export function asphalt(map, renderer, id, sky) {
        vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 skyUv=vec2(fract(atan(reflected.z,-reflected.x)*.159155+1.+ripple*.008),.5+.21*abs(reflected.y)+ripple*.058);
        vec3 city=texture2D(harbour,skyUv,-1.6).rgb;
-       totalEmissiveRadiance+=city*(.21+.58*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       totalEmissiveRadiance+=city*(.19+.82*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
        float span=mod(d+20.,40.)-20.;
        float ice=exp(-.013*span*span);
        float amber=exp(-.014*(abs(span)-20.)*(abs(span)-20.));
        float coldBand=abs(x+3.6+ripple+.65*sin(d*.09));
        float warmBand=abs(x-3.5+ripple*.75+.42*sin(d*.17));
        totalEmissiveRadiance+=shimmer*(
-        vec3(.6,.77,1.)*ice*(.062+1.1*exp(-3.2*coldBand))+
-        vec3(1.,.52,.19)*amber*(.038+.81*exp(-3.*warmBand)));
+        vec3(.72,.84,1.)*ice*(.042+1.9*exp(-3.6*coldBand))+
+        vec3(1.,.66,.28)*amber*(.025+1.4*exp(-3.5*warmBand)));
        for(int i=0;i<4;i++){
         vec4 car=beams[i];
         float ahead=mod(vMapUv.y-car.y+${lap.toFixed(1)}+30.,${lap.toFixed(1)})-30.;
@@ -191,7 +197,7 @@ export function asphalt(map, renderer, id, sky) {
         float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
         float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
         float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-8.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
-        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(32.,.12,.03)*tail*car.w*shimmer);
+        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(62.,.17,.03)*tail*car.w*shimmer);
        }
      `,
         );
@@ -200,7 +206,7 @@ export function asphalt(map, renderer, id, sky) {
       "#include <map_fragment>",
       `
   float x=vMapUv.x, d=vMapUv.y;
-  vec3 grain=texture2D(map,vMapUv*vec2(.26,.25)).rgb;
+  vec3 grain=texture2D(map,vMapUv*vec2(.39,.37)).rgb;
   float cloudy=texture2D(map,vMapUv*.047).g;
   float striping=texture2D(map,vMapUv*vec2(.57,.019)).g;
   float pathX=x-lineX-.26*sin(d*.078);
@@ -209,20 +215,29 @@ export function asphalt(map, renderer, id, sky) {
   float braking=1.-smoothstep(.06,.16,abs(abs(pathX+.47*sin(d*.17))-.85));
   float rubber=.26*tyre+.31*braking*smoothstep(.52,1.,sin(d*.1))+.19*(1.-smoothstep(.7,2.4,abs(pathX)));
   float edges=smoothstep(5.45,6.4,abs(x));
-  float tint=.73+1.25*cloudy+1.54*striping+.14*edges-rubber;
+  float repair=texture2D(map,vec2(x*.066,d*.021)).g;
+  float scuff=texture2D(map,vec2(x*.86,d*.013)).r;
+  float lineWear=abs(abs(x+cloudy*.32+.16*sin(d*.28))-4.8);
+  float oldJoint=(1.-smoothstep(.018,.043+fwidth(x),lineWear))*smoothstep(.048,.14,repair);
+  float longSkid=(1.-smoothstep(.01,.13,abs(groove-.08)))*(.26+.17*sin(d*.16));
+  float tint=.64+1.56*cloudy+1.28*striping+1.29*scuff+.19*edges-rubber*.92-oldJoint*.43-longSkid;
+  tint=clamp(tint,.32,1.63);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(1.29,1.13,.93),smoothstep(5.95,6.85,abs(x)));
   diffuseColor.rgb*=mix(grain,vec3(.078),.17)*tint;
   float paint=1.-smoothstep(.066,.079+fwidth(x),abs(abs(x)-6.1));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.85,.82)*(.52+3.*grain.r),paint*clamp(.78+1.8*cloudy,0.,1.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.85,.82)*(.52+3.*grain.r),paint*clamp(.49+2.8*cloudy+striping,0.,1.));
   `,
     );
+    roadFinish(s, m, id);
   };
   return m;
 }
-export function ocean(root, id) {
+export function ocean(root, id, sky) {
   const water = new T.MeshBasicMaterial({ color: 0x117f9c, fog: false });
   const clock = { value: 0 };
   water.onBeforeCompile = (s) => {
     s.uniforms.waveTime = clock;
+    s.uniforms.horizonMap = { value: sky };
     s.vertexShader =
       "varying vec3 coast;\n" +
       s.vertexShader.replace(
@@ -230,7 +245,7 @@ export function ocean(root, id) {
         "#include <begin_vertex>\ncoast=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      "varying vec3 coast;uniform float waveTime;\n" +
+      "varying vec3 coast;uniform float waveTime;uniform sampler2D horizonMap;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -243,12 +258,24 @@ export function ocean(root, id) {
    vec3 nearSea=mix(vec3(.004,.42,.42),vec3(.004,.135,.251),smoothstep(12.,98.,dist));
    diffuseColor.rgb=mix(nearSea,vec3(.045,.25,.49),smoothstep(120.,405.,dist))+
    vec3(.017*swell+.019*wave+(sun+.14)*smoothstep(.79,1.,wave)*1.25)*(1.-smoothstep(45.,160.,dist));
-   ${id === 3 ? "diffuseColor.rgb*=vec3(.15,.095,.26);diffuseColor.rgb+=vec3(.045,.014,.090)*pow(max(0.,wave),2.);" : id === 2 ? "diffuseColor.rgb=diffuseColor.rgb*vec3(.64,.55,.47)+vec3(.056,.02,.02);" : id === 1 ? "diffuseColor.rgb*=vec3(.84,.86,.82);" : ""}`,
+   ${id === 3 ? "diffuseColor.rgb*=vec3(.15,.095,.26);diffuseColor.rgb+=vec3(.045,.014,.090)*pow(max(0.,wave),2.);" : id === 2 ? "diffuseColor.rgb=diffuseColor.rgb*vec3(.64,.55,.47)+vec3(.056,.02,.02);" : id === 1 ? "diffuseColor.rgb*=vec3(.84,.86,.82);" : ""}
+   // The outer water samples exactly the same ray as the sky sphere.
+   vec3 ray=normalize(coast-cameraPosition);
+   vec2 uvSky=vec2(fract(atan(ray.z,-ray.x)*.15915494+1.),.5+asin(ray.y)*.31830989);
+   vec2 ripples=vec2(.0035*wave,.012*swell+.009*wave);
+   vec3 reflection=texture2D(horizonMap,vec2(uvSky.x,1.-uvSky.y)+ripples,1.).rgb;
+   float grazing=pow(1.-abs(ray.y),4.);
+   vec3 lit=mix(diffuseColor.rgb,reflection,.09+.54*grazing);
+   float foam=smoothstep(.78,1.,wave)*(.11+.78*sun);
+   lit+=foam*vec3(.92,.97,1.)*(1.-smoothstep(40.,115.,dist));
+   float merge=smoothstep(38.,178.,dist);
+   diffuseColor.rgb=mix(lit,texture2D(horizonMap,uvSky+ripples*.31*(1.-merge)).rgb,merge);
+   `,
       );
   };
   const mesh = part(
     root,
-    new T.PlaneGeometry(1250, 1250),
+    new T.PlaneGeometry(1760, 1760),
     water,
     155,
     -4.65,
@@ -260,7 +287,8 @@ export function ocean(root, id) {
 
 // Large, alpha-tested foliage cards keep fill cost down in both split-screen views.
 export function landscaping(scene, assets, point, id) {
-  const layers = new Map();
+  const layers = new Map(),
+    trees = [];
   function plant(type, p, h, ratio, tint = 0xffffff) {
     if (!layers.has(type)) layers.set(type, []);
     layers.get(type).push([p, h, h * ratio, tint]);
@@ -274,8 +302,9 @@ export function landscaping(scene, assets, point, id) {
     const plot = frontage(d, id);
     const at = (x, y = 0) => point(d, side * x, y);
     if (id === 0) {
+      if (d % 24 === 0) trees.push([d, -9.85, 9, 3.8]);
       if (d % 24 === 0) plant("palm", at(9.85), 10.6 + n * 2, 0.69);
-      if (d % 44 === 8) plant("plane", at(10.9), 11.5 + 2 * f, 1.12);
+
       if (f > -0.63)
         plant(
           n > 0 ? "flowers" : "bush",
@@ -297,14 +326,13 @@ export function landscaping(scene, assets, point, id) {
         );
       if (n > -0.21 && plot > 0.34)
         plant("fir", at(20, base - 0.3), 14 + 6 * n, 0.61);
-      if (d % 64 === 0) plant("fir", point(d, -8.05, -0.5), 11 + 4 * n, 0.57);
     } else if (id === 2) {
       if (d % 36 === 0 && plot > 0.3)
         plant("juniper", at(10.86, -0.13), 7 + n * 2, 1.24);
-      if (f > -0.44)
-        plant("yucca", at(9.31 + 0.71 * f, -0.15), 1.4 + 0.52 * n, 1.61);
+      if (f > -0.83)
+        plant("yucca", at(9.31 + 0.71 * f, -0.15), 1.7 + 0.52 * n, 1.61);
       if (d % 12 === 4) plant("yucca", at(14, base - 0.18), 2 + n, 1.5);
-    } else if (d % 20 === 8)
+    } else if (d % 40 === 28)
       plant(
         "plane",
         at(10, 0.01),
@@ -331,6 +359,22 @@ export function landscaping(scene, assets, point, id) {
         );
       }
     }
+  if (id === 1) {
+    // The return road looks across the lake at the reverse slope. Populate
+    // the scree down to the water, keeping other hairpins clear.
+    const route = Array.from({ length: (lap / 3) | 0 }, (_, i) => point(i * 3));
+    for (let d = 0; d < lap; d += 4) {
+      for (const k of [0, 1]) {
+        const n = Math.sin(d * 33.256 + k * 1.82);
+        const p = point(d + k * 2, 26.5 + 4 * k + 1.6 * n);
+        if (route.some((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 121))
+          continue;
+        p.y = k ? -5.1 : Math.max(-4.9, p.y - 4.8);
+        const h = (k ? 11 : 17) + 4.8 * n + 3.2 * Math.cos(d * 0.191);
+        plant("fir", p, h, 0.59, n > 0.77 ? 0xb6a259 : k ? 0x789585 : 0x99b0a9);
+      }
+    }
+  }
   for (const [key, items] of layers) {
     const texture = assets[key];
     const mat = new T.MeshBasicMaterial({
@@ -367,6 +411,8 @@ export function landscaping(scene, assets, point, id) {
     group.frustumCulled = false;
     scene.add(group);
   }
+  grove(scene, assets, point, id, trees);
+  return trees;
 }
 export function raceDetails(root, point, mat) {
   const white = mat(0xfdf9e7),

@@ -5,7 +5,7 @@ import { lap } from "./gp-model.js";
 
 // Leave the other shoulder open to the water. Fade the land into the
 // reservoir at the viaducts instead of ending a cliff abruptly in mid-air.
-export const stations = [110, 442, 878];
+export const stations = [126];
 export const uphill = (id) => (id % 2 ? 1 : -1);
 const spans = [
   [
@@ -27,7 +27,7 @@ const spans = [
     [1665, 1730],
   ],
 ];
-function shore(d, id) {
+export function shore(d, id) {
   const gap = Math.min(...spans[id].map(([a, b]) => Math.max(a - d, d - b)));
   return T.MathUtils.smoothstep(gap, -12, 29);
 }
@@ -62,9 +62,10 @@ export function banks(scene, assets, point, id) {
     ];
     const free = frontage(d, id);
     const top =
-      ([5, 13, 23, 0][id] +
-        [2, 4, 11, 0][id] * Math.sin(t * 5) +
-        1.65 * Math.sin(17 * t) +
+      ([6, 10, 21, 0][id] +
+        [3, 6, 12, 0][id] * Math.sin(t * 5) +
+        (id === 3 ? 0.3 : 2.35) * Math.sin(17 * t) +
+        1.1 * Math.cos(58 * t) +
         offset) *
       f;
     for (let k = 1; k <= 7; k++) {
@@ -81,7 +82,26 @@ export function banks(scene, assets, point, id) {
         ),
       );
     }
-    row.push(at(28, -13));
+    // Break the reverse side into staggered shelves. These are visible
+    // when looking across the lake from the opposing hairpin.
+    const ridge = row.at(-1).y - point(d).y;
+    for (let k = 1; k <= 4; k++) {
+      const y = ridge - (ridge + point(d).y + 6) * [0, 0.17, 0.52, 0.79, 1][k];
+      row.push(
+        at(
+          22.9 + k * 1.14 + 1.04 * Math.sin(t * 36 + k) + offset,
+          y + Math.sin(77 * t + k) * 0.92,
+        ),
+      );
+    }
+    // On open viaducts only the narrow bridge deck remains. Lower the
+    // broad terrain shelves below the lake at each abutment.
+    if (f < 1)
+      for (let j = 4; j < row.length; j++) {
+        const submerged = at(8.11 + (j - 4) * 0.067, -1.65);
+        submerged.y = Math.min(submerged.y, -5.3);
+        row[j].lerp(submerged, 1 - f);
+      }
     return row;
   }
   function ribbon(key, a, b, c, e, u, v, y, z, scale) {
@@ -146,6 +166,20 @@ export function banks(scene, assets, point, id) {
           ? [0xbfd18c, 0xbfcd9d, 0xffbb92, 0x777785][id]
           : 0xffffff,
     });
+    if (key === "granite" || key === "sandstone") {
+      base.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+        vec2 uvRock=vMapUv;
+        float mask=texture2D(map,uvRock*.41+.17).r;
+        vec3 fine=texture2D(map,uvRock*1.13+mask*.09).rgb;
+        vec3 coarse=texture2D(map,uvRock*vec2(-.61,.74)+.28).rgb;
+        diffuseColor.rgb*=mix(fine,coarse,clamp(mask*2.4,.07,.77))*(.81+mask*.84);
+        `,
+        );
+      };
+    }
     const mesh = part(scene, geom, base);
     mesh.castShadow = mesh.receiveShadow = true;
   }
@@ -251,6 +285,44 @@ export function landmarks(scene, root, id, point, mat, assets) {
       if (style === 3)
         box(group, lamp, x, level * 0.69, depth / 2 + 1.12, 0.21, 0.47, 0.16);
     }
+    if (style < 2) {
+      for (let j = -9; j <= 9; j++)
+        box(
+          group,
+          trim,
+          (w * j) / 19,
+          level + 0.52,
+          depth / 2 + 1.21,
+          0.069,
+          1.01,
+          0.07,
+        );
+      for (let j = -1; j <= 1; j++) {
+        const sunshade = box(
+          group,
+          style === 0 ? cream : wood,
+          j * w * 0.329,
+          h * 0.88,
+          depth / 2 + 0.51,
+          w * 0.276,
+          0.11,
+          1.08,
+        );
+        sunshade.rotation.x = 0.23;
+      }
+    } else {
+      for (let j = -2; j <= 2; j++)
+        box(
+          group,
+          style === 3 ? lamp : dark,
+          j * w * 0.219,
+          level - 0.25,
+          depth / 2 + 1.17,
+          1.28,
+          0.072,
+          0.32,
+        );
+    }
     if (style < 2)
       for (const y of [0.41, 0.97])
         box(group, dark, 0, level + y, depth / 2 + 1.23, w, 0.063, 0.07);
@@ -264,14 +336,32 @@ export function landmarks(scene, root, id, point, mat, assets) {
   for (const d of plots[id]) {
     const side = uphill(id),
       normal = point(d, -side).sub(point(d));
-    const p = point(d, side * 18.2, bankHeight(d, id) - 0.12);
+    const p = point(
+      d,
+      side * (18.25 + Math.cos(d) * 0.68),
+      bankHeight(d, id) - 0.13,
+    );
     building(
       p,
       Math.atan2(normal.x, normal.z),
       [17, 13, 20, 21][id] + 2 * Math.sin(d),
       [8, 7, 6, 10][id] + Math.sin(d * 3),
-      9,
+      8.5 + Math.sin(d * 1.6),
     );
+    if (d % 3 !== 0) {
+      const q = point(
+        d + 3,
+        side * 23,
+        bankHeight(d, id) + [3.7, 3, 1, 6.7][id],
+      );
+      building(
+        q,
+        Math.atan2(normal.x, normal.z) + 0.16 * Math.cos(d),
+        [13, 10, 12, 15][id],
+        id === 3 ? 10 + 5 * Math.sin(d) : 4.9,
+        6.6,
+      );
+    }
   }
   if (id === 0)
     for (const d of stations) {
@@ -281,9 +371,15 @@ export function landmarks(scene, root, id, point, mat, assets) {
   const front = part(
     scene,
     mergeGeometries(faces),
-    new T.MeshBasicMaterial({ map }),
+    id === 3
+      ? new T.MeshBasicMaterial({ map })
+      : new T.MeshLambertMaterial({
+          map,
+          emissive: 0x24272a,
+          emissiveMap: map,
+        }),
   );
-  front.castShadow = true;
+  front.castShadow = front.receiveShadow = true;
 
   if (id === 1) {
     for (const d of [115, 365, 739, 1015, 1355]) {
@@ -310,12 +406,14 @@ export function landmarks(scene, root, id, point, mat, assets) {
   }
   if (id === 3) {
     const steel = mat(0x505866);
+    const lights = [];
     for (let d = 0; d < lap; d += 20) {
       const cold = d % 40 === 0,
         x = cold ? -7.99 : 8.14;
       const a = point(d, x, -0.23),
         b = point(d, x, cold ? 9.3 : 5.2);
       rod(root, steel, a, b, 0.126, 8, 0.081);
+      lights.push([b, cold]);
       const lampHead = new T.Group();
       lampHead.position.copy(b);
       const n = point(d - 1).sub(point(d));
@@ -336,6 +434,39 @@ export function landmarks(scene, root, id, point, mat, assets) {
         root.add(obj);
       }
     }
+    // All soft lamp haloes share a single additive draw.
+    const halo = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying vec2 offset;varying vec3 tint;
+      void main(){
+        offset=uv-.5;tint=instanceColor;
+        vec4 centre=viewMatrix*instanceMatrix[3];
+        centre.xy+=position.xy*instanceMatrix[0].x;
+        centre.z+=.57;
+        gl_Position=projectionMatrix*centre;
+      }`,
+      fragmentShader: `varying vec2 offset;varying vec3 tint;
+      void main(){
+        float r=length(offset);
+        float v=exp(-r*r*44.)*.28+exp(-r*r*210.)*.68;
+        gl_FragColor=vec4(tint,v);
+      }`,
+    });
+    const halos = new T.InstancedMesh(
+      new T.PlaneGeometry(),
+      halo,
+      lights.length,
+    );
+    lights.forEach(([p, cold], i) => {
+      halos.setMatrixAt(
+        i,
+        new T.Matrix4().makeScale(cold ? 9 : 5, 1, 1).setPosition(p),
+      );
+      halos.setColorAt(i, new T.Color(cold ? 0xc7dcff : 0xffbc6b));
+    });
+    scene.add(halos);
     // A high crossing above the waterfront. The lowest girder clears the race gantry.
     const centre = point(162, 0, 12);
     const span = (u, v, z = 0) => centre.clone().add(V(u, v, z));

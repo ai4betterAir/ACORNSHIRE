@@ -231,10 +231,12 @@ The four track cards show the concept artwork. In the race, tyre marks follow th
 
 | Circuit | Roadside details |
 | --- | --- |
-| Lighthouse Loop | Palm trees, flowering shrubs, terraced villas, white lighthouses and sailboats |
-| Alpine Crest | Granite cuts, stone walls, mountain lodges, fir trees and gondola crossings |
-| Copper Canyon | Sandstone ledges, juniper, yucca, pit garages and reservoir viaducts in late sunlight |
-| Midnight Quay | Brick warehouses, a cable-stayed crossing and wet asphalt reflecting the skyline, floodlights and tail lamps |
+| Lighthouse Loop | A single white lighthouse above a rocky headland, terraced villas, palms, flowering shrubs and sailboats |
+| Alpine Crest | Layered granite slopes, lakeside fir stands, mountain lodges and gondola crossings |
+| Copper Canyon | Eroded sandstone, juniper, yucca, pit garages and open reservoir viaducts in late sunlight |
+| Midnight Quay | Brick warehouses, a cable-stayed crossing, warm street lights, cold floodlights and broken reflections on wet asphalt |
+
+The road uses variable surface roughness, grain, tyre polish and repair seams. Car shadows follow each driver and respect split-screen visibility. Foreground trees combine 3D trunks and branches with crossed foliage. Distant foliage uses lighter textured planes. The water blends reflections into the panorama with distance, and the roadway uses a separate wet shader at night.
 
 Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
 

@@ -4,6 +4,9 @@ import * as T from "three";
 import { configure, point } from "../src/gp-view.js";
 import { banks, bankHeight, landmarks } from "../src/gp-landmarks.js";
 import { circuits } from "../src/gp-tour.js";
+import { grove } from "../src/gp-grove.js";
+import { driverShadows } from "../src/gp-surface.js";
+import { stations, shore } from "../src/gp-landmarks.js";
 
 for (const [id, track] of circuits.entries()) {
   test(track.name + " has continuous banks and clear driving lanes", () => {
@@ -70,3 +73,74 @@ for (const [id, track] of circuits.entries()) {
     });
   });
 }
+
+test("Only one lighthouse stands on the loop", () =>
+  assert.equal(stations.length, 1));
+for (const [id, track] of circuits.entries()) {
+  test(
+    track.name +
+      " has finite tree and rock transforms, clear trunks and an open viaduct",
+    () => {
+      configure(id, 2);
+      const scene = new T.Scene(),
+        trees = [];
+      const assets = Object.fromEntries(
+        ["plane", "fir", "juniper", "granite", "sandstone"].map((key) => [
+          key,
+          new T.Texture(),
+        ]),
+      );
+      grove(scene, assets, point, id, trees);
+      const lane = Array.from({ length: track.length }, (_, d) => point(d));
+      assert.ok(lane.some((_, d) => shore(d, id) === 0));
+      assert.ok(trees.length > 0);
+      const m = new T.Matrix4();
+      for (const mesh of scene.children) {
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, m);
+          assert.ok(m.elements.every(Number.isFinite));
+          if (mesh.geometry.type === "PlaneGeometry") continue;
+          const a = mesh.geometry.attributes.position;
+          const centre = new T.Vector3().setFromMatrixPosition(m);
+          const nearby = lane.filter(
+            (p) => Math.hypot(p.x - centre.x, p.z - centre.z) < 14,
+          );
+          for (let k = 0; k < a.count; k++) {
+            const v = new T.Vector3().fromBufferAttribute(a, k).applyMatrix4(m);
+            for (const p of nearby)
+              if (v.y > p.y - 0.1 && v.y < p.y + 3.5) {
+                assert.ok(
+                  (v.x - p.x) ** 2 + (v.z - p.z) ** 2 > 6.95 ** 2,
+                  track.name + " " + mesh.geometry.type + " at " + v.toArray(),
+                );
+              }
+          }
+        }
+      }
+    },
+  );
+}
+test("The road shadow follows the car and clears when it is hidden", () => {
+  configure(0, 2);
+  const p = { car: 0, x: 3, d: 1199 },
+    car = { root: { visible: true } },
+    shadows = [new T.Vector4()];
+  const update = () =>
+    driverShadows(
+      [p],
+      [car],
+      shadows,
+      new T.Vector3(-300, 250, -150),
+      point,
+      false,
+    );
+  update();
+  const first = shadows[0].clone();
+  p.d += 2;
+  update();
+  assert.equal(shadows[0].y, 1201);
+  assert.ok(Math.abs(first.z - shadows[0].z) < 0.1);
+  car.root.visible = false;
+  update();
+  assert.ok(shadows[0].x > 7);
+});
