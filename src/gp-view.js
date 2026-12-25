@@ -280,7 +280,7 @@ function terrain(scene, assets, renderer, id) {
   gate.traverse((mesh) => {
     if (mesh.isMesh) mesh.castShadow = true;
   });
-  return { water, beams: road.userData.beams };
+  return { water, beams: road.userData.beams, tints: road.userData.tints };
 }
 export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   const assets = await loadCoast(id);
@@ -315,6 +315,13 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
       1.05,
     ),
   );
+  // Soft fill from floodlights above the quay brings back the colour of
+  // the upper panels without washing out the city or the road reflections.
+  if (id === 3) {
+    const fill = new T.DirectionalLight(0xfff9ee, 2.75);
+    fill.position.set(-4, 8, -4);
+    scene.add(fill);
+  }
   const side = Math.min(
     renderer.capabilities.maxTextureSize,
     innerWidth < 750 ? 2048 : 3072,
@@ -337,7 +344,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   sun.shadow.normalBias = 0.061;
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
-  const { water, beams } = terrain(scene, assets, renderer, id);
+  const { water, beams, tints } = terrain(scene, assets, renderer, id);
   let fleet = [],
     angle = 0;
   function reset(players) {
@@ -361,6 +368,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
       return car;
     });
   }
+  let blinkSeconds = 0;
   let factor = 1,
     slowFrames = 0;
   function resize() {
@@ -372,6 +380,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   }
   resize();
   function draw(players, menu, split, dt = 0) {
+    blinkSeconds = (blinkSeconds + dt) % 0.9;
     // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
     if (menu) {
       slowFrames = 0;
@@ -398,21 +407,20 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
       car.root.rotateY(menu ? angle : -p.dx * 0.019);
-      car.glow(p.brake, p.boost);
+      car.glow(p.brake, p.boost, p.turn, blinkSeconds);
       const load = p.v / 65;
       car.body.rotation.z = load * (p.turn * 0.043 - bend(p.d) * 0.69);
       // Suspension compression and pitch respond to speed, braking and kerbs.
       car.body.position.y =
-        (p.car === 4 ? 0.082 : 0) +
         load *
-          (0.005 * Math.sin(p.d * 1.28) +
-            (Math.abs(p.x) > 5.37 ? 0.014 * Math.cos(4 * p.d) : 0));
+        (0.005 * Math.sin(p.d * 1.28) +
+          (Math.abs(p.x) > 5.37 ? 0.014 * Math.cos(4 * p.d) : 0));
       car.body.rotation.x = (p.brake ? -0.026 : p.boost ? 0.014 : 0.003) * load;
       car.red.color.set(p.brake ? 0xff9170 : 0xff1021);
       for (const wheel of car.wheels) {
         wheel.rotation.order = "YXZ";
         wheel.rotation.y = wheel.position.z < 0 ? -p.turn * 0.18 : 0;
-        wheel.rotation.x = -p.d / 0.366;
+        wheel.rotation.x = -p.d / (wheel.userData.radius || 0.366);
       }
     });
     renderer.setScissorTest(true);
@@ -432,14 +440,16 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
           ? Math.max(1.46, 1.15 / a)
           : Math.max(1.02, 2.07 / a);
         camera.position.copy(v).add(
-          V(4.55, p.car === 4 ? 1.71 : 1.36, -5.28)
+          V(4.32, p.car === 4 ? 1.72 : 1.42, -5.43)
             .applyAxisAngle(
               V(0, 1, 0),
               Math.atan2(-sample(p.d).t.x, -sample(p.d).t.z),
             )
-            .multiplyScalar(dist),
+            .multiplyScalar(dist * (p.car === 4 ? 1.09 : 1)),
         );
-        camera.lookAt(v.clone().add(V(0, p.car === 4 ? 0.91 : 0.75, 0)));
+        camera.lookAt(
+          v.clone().add(V(0, p.car === 4 ? 0.94 : p.car === 5 ? 0.6 : 0.72, 0)),
+        );
         camera.setViewOffset(
           w,
           h,
@@ -465,7 +475,10 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
         beams.forEach((beam, j) => {
           const car = players[j];
           if (!car || !fleet[j].root.visible || menu) beam.set(0, 0, 0, 0);
-          else beam.set(car.x, car.d, 1, car.brake ? 1.7 : 0.36);
+          else {
+            beam.set(car.x, car.d, 1, car.brake ? 1.7 : 0.36);
+            tints[j].copy(fleet[j].lightColor);
+          }
         });
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);

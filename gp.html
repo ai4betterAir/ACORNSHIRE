@@ -8,8 +8,8 @@
     />
     <title>Coastline GP · Acorn Shire</title>
     <link rel="icon" href="art/shire.svg" />
-    <link rel="stylesheet" href="gp.css?v=3" />
-    <script defer src="gp.js?v=3"></script>
+    <link rel="stylesheet" href="gp.css?v=4" />
+    <script defer src="gp.js?v=4"></script>
   </head>
   <body>
     <canvas
@@ -26,6 +26,7 @@
           ><img src="art/shire.svg" width="34" height="34" alt="" />Acorn
           Shire</a
         >
+        <button id="designs">Designs</button>
         <button id="help">How to race <b>?</b></button>
       </header>
       <section id="title">
@@ -49,7 +50,10 @@
           ><button id="fit">Accessories</button>
         </nav>
         <section id="custom" hidden>
-          <h2>Accessories</h2>
+          <div class="kitHeader">
+            <h2 id="kitName">Accessories</h2>
+            <button id="factory">Factory look</button>
+          </div>
           <p>Win Cup levels to unlock more styles.</p>
           <div id="fittings"></div>
           <button id="doneKit" class="go">Done</button>

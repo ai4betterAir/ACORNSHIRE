@@ -136,12 +136,14 @@ export function asphalt(map, renderer, id) {
   // World-distance UVs keep pools of light on the banked road through the lap seam.
   const beams = Array.from({ length: 4 }, () => new T.Vector4());
   m.userData.beams = beams;
+  m.userData.tints = beams.map(() => new T.Color());
   m.customProgramCacheKey = () => (id === 3 ? "night-asphalt" : "day-asphalt");
   m.onBeforeCompile = (s) => {
     if (id === 3) {
       s.uniforms.beams = { value: beams };
+      s.uniforms.tints = { value: m.userData.tints };
       s.fragmentShader =
-        "uniform vec4 beams[4];\n" +
+        "uniform vec4 beams[4];uniform vec3 tints[4];\n" +
         s.fragmentShader.replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
@@ -152,7 +154,7 @@ export function asphalt(map, renderer, id) {
         float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
         float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
         float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-6.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
-        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(vec3(1.5,1.86,1.95)*light+vec3(2.3,.06,.01)*tail*car.w);
+        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(2.3,.06,.01)*tail*car.w);
        }
      `,
         );

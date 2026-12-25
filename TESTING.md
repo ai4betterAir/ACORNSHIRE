@@ -68,3 +68,9 @@ With `npm start` running, use `python tests/pearl.py`. Pass `phone`, `tablet` or
 Run `npm test` for the shared catalogue, game logic and server checks. With `npm start` running, use `python tests/shire.py` for Chromium checks at 390 × 844, 1024 × 768 and 1366 × 768. Pass `phone`, `tablet` or `desk` to select one layout. Set `CHROMIUM_PATH` if using a local executable and `SHIRE_URL` to test the published site with a trailing slash.
 
 The browser checks cover favourites after a reload, SPOOLWING navigation, the eight-level map and Pearl Trench launch. They complete each board game in shared mode, restart it and exercise computer responses. A fixed memory deck and die sequence make results reproducible. The checks inspect external links without signing into Acorn & Shine.
+
+## Coastline GP
+
+Run `npm test` for driving, Cup goals, track geometry, accessory unlocks, legacy saves and per-car setup checks. Start `npm start` and run `python tests/gp-browser.py` with Python Playwright and Chromium. Optional arguments are `phone`, `tablet` and `desk`. Set `CHROMIUM_PATH` for a local Chromium binary and `SHIRE_URL` for a published base URL ending in a slash. Choose one of `STUDIO_ONLY=1`, `QUICK_ONLY=1` or `CUP_ONLY=1` to isolate a suite.
+
+Studio opens each concept, uses the car, fits parts, restores its factory look and completes a two-lap race. Quick races exercise split-screen input and solo results. Cup replays include one failed event, eight goals and a reload to check rewards. These are emulated viewports with touch or keyboard input. The automated clock skips intermediate GPU draws while advancing physics. It does not measure hardware frame rates.

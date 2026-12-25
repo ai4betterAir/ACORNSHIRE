@@ -1,6 +1,8 @@
 import { course } from "./gp-model.js";
 import {
   circuits,
+  changeCar,
+  originalLook,
   levels,
   equipment,
   prize,
@@ -13,7 +15,14 @@ import { minimap } from "./gp-view.js";
 import { cars, paint, lap, finish, driver, advance, bot } from "./gp-model.js";
 import { circuit, point, bend } from "./gp-view.js";
 const $ = (id) => document.getElementById(id);
-const names = ["Flame", "Azure", "Sunshine", "Mint", "Pearl", "Violet"];
+const names = [
+  "Ruby red",
+  "Azure",
+  "Sunshine",
+  "Deep teal",
+  "Pearl silver",
+  "Violet",
+];
 const storageKey = "shire.gp.cup.1";
 let raw, oldTime;
 try {
@@ -41,7 +50,8 @@ function save() {
   }
 }
 function parts() {
-  const kit = choices[who].kit;
+  const { car, kit } = choices[who];
+  $("kitName").textContent = cars[car].name;
   $("fittings").replaceChildren();
   equipment.forEach(([name, ...options], g) => {
     const row = document.createElement("label");
@@ -61,7 +71,7 @@ function parts() {
       if (requirement(g, i) > profile.completed) return;
       kit[g] = i;
       save();
-      rotation = [0.48, 0, Math.PI, 0, 0][g];
+      rotation = [0.8, 0, Math.PI, 0, 0, 0.8][g];
       view.turn(rotation);
       renderCar();
     };
@@ -77,6 +87,7 @@ function renderCar() {
   view.draw(players, true, false);
 }
 function panel() {
+  $("designs").hidden = online || custom;
   $("normal").hidden = custom;
   $("custom").hidden = !custom;
   $("modes").hidden = custom || online;
@@ -84,6 +95,14 @@ function panel() {
   $("record").hidden = custom;
   if (custom) parts();
 }
+$("factory").onclick = () => {
+  const d = choices[who];
+  Object.assign(d, originalLook(d.car));
+  rotation = 0;
+  view.turn(rotation);
+  parts();
+  showCar();
+};
 $("fit").onclick = () => {
   custom = true;
   panel();
@@ -336,16 +355,70 @@ function showCar() {
   if (!storeOK) $("record").textContent += " · Session only";
   renderCar();
 }
+
+function selectCar(car) {
+  if (online) choices[who].car = car;
+  else changeCar(choices[who], car);
+  rotation = 0;
+  view.turn(0);
+  showCar();
+}
 $("prev").onclick = () => {
-  choices[who].car =
-    (choices[who].car + (online ? 3 : cars.length) - 1) %
-    (online ? 3 : cars.length);
-  showCar();
+  const n = online ? 3 : cars.length;
+  selectCar((choices[who].car + n - 1) % n);
 };
-$("next").onclick = () => {
-  choices[who].car = (choices[who].car + 1) % (online ? 3 : cars.length);
-  showCar();
-};
+$("next").onclick = () =>
+  selectCar((choices[who].car + 1) % (online ? 3 : cars.length));
+const series = [
+  [0, "marlin", "Ruby red coupé with twin graphite stripes"],
+  [4, "ridgeline", "Teal pickup with an ivory roof and bronze rims"],
+  [5, "vortex", "Pearl silver prototype with teal accents and a carbon wing"],
+];
+function designs(n) {
+  const [car, image, desc] = series[n];
+  popup(
+    "Design studio",
+    '<div class="design-tabs">' +
+      series
+        .map(
+          ([i], idx) =>
+            '<button aria-pressed="' +
+            (idx === n) +
+            '">' +
+            cars[i].name +
+            "</button>",
+        )
+        .join("") +
+      "</div>" +
+      '<img id="concept" alt="' +
+      desc +
+      ', front and rear concept views" src="art/gp-' +
+      image +
+      '.webp">' +
+      "<p>Concept art · " +
+      desc +
+      "</p>",
+    [
+      ["Choose car", () => selectCar(car)],
+      ["Back", () => {}],
+    ],
+  );
+  $("info")
+    .querySelectorAll("button")
+    .forEach((button, i) => {
+      button.onclick = () => {
+        designs(i);
+        $("info").querySelectorAll("button")[i].focus({ preventScroll: true });
+      };
+    });
+}
+$("designs").onclick = () =>
+  designs(
+    Math.max(
+      0,
+      series.findIndex(([car]) => car === choices[who].car),
+    ),
+  );
 $("solo").onclick = () => {
   split = false;
   who = 0;
@@ -362,7 +435,10 @@ $("go").onclick = () => {
   if (online) return find();
   if (split && !who) {
     who = 1;
-    if (choices[1].color === choices[0].color)
+    if (
+      choices[1].car === choices[0].car &&
+      choices[1].color === choices[0].color
+    )
       choices[1].color = (choices[1].color + 1) % paint.length;
     showCar();
     return;
@@ -834,6 +910,7 @@ async function init() {
     $("load").hidden = true;
     $("garage").hidden = false;
     if (online) {
+      $("designs").hidden = true;
       $("modes").hidden = true;
       $("toolbar").hidden = true;
       $("online").hidden = false;

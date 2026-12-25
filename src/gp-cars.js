@@ -1,50 +1,8 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "./gp-model.js";
-export const V = (...a) => new T.Vector3(...a);
-export function part(root, g, mat, x = 0, y = 0, z = 0) {
-  const m = new T.Mesh(g, mat);
-  m.position.set(x, y, z);
-  root.add(m);
-  return m;
-}
-export function box(root, mat, x, y, z, w, h, l, r = 0) {
-  return part(
-    root,
-    r ? new RoundedBoxGeometry(w, h, l, 2, r) : new T.BoxGeometry(w, h, l),
-    mat,
-    x,
-    y,
-    z,
-  );
-}
-// Merge fixed components per finish so wheels can spin independently.
-export function batch(root) {
-  const sets = new Map();
-  for (const m of [...root.children]) {
-    if (!m.isMesh) continue;
-    m.updateMatrix();
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
-    geo.deleteAttribute("uv");
-    geo.applyMatrix4(m.matrix);
-    if (!sets.has(m.material)) sets.set(m.material, []);
-    sets.get(m.material).push(geo);
-    root.remove(m);
-  }
-  for (const [mat, pieces] of sets) part(root, mergeGeometries(pieces), mat);
-}
-export function rod(root, mat, a, b, r, sides = 8, top = r) {
-  const mid = a.clone().lerp(b, 0.5);
-  const m = part(
-    root,
-    new T.CylinderGeometry(top, r, a.distanceTo(b), sides),
-    mat,
-    ...mid.toArray(),
-  );
-  m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
-  return m;
-}
+import { V, part, box, batch, rod } from "./gp-parts.js";
+export { V, part, box, batch, rod } from "./gp-parts.js";
+import { coachwork } from "./gp-signature.js";
 // A loft from bumper to bumper, with rolled shoulders and a curved crown.
 function shell(root, mat, stations, cabin = false) {
   stations = refine(stations);
@@ -144,6 +102,7 @@ function refine(stations) {
   });
 }
 function lacquer(material, panorama, glass, model, livery = 0) {
+  const special = model === 0 || model >= 4;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.scenery = { value: panorama };
     shader.vertexShader =
@@ -159,17 +118,18 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           "#include <color_fragment>",
           `#include <color_fragment>
   float stripe=abs(chassis.x${model === 1 ? "-.315" : ""});
-  float topPanel=step(.455,chassis.y)*step(abs(chassis.x),.49);
+  float topPanel=step(${special ? ".24" : ".455"},chassis.y)*step(abs(chassis.x),.49);
   ${
     glass
       ? ""
       : `
-    float width=${model === 1 ? ".072" : model === 2 ? ".196" : ".128"};
+    float width=${model === 1 ? ".072" : model === 2 ? ".196" : model === 0 ? ".208" : ".128"};
+    ${model === 5 && !livery ? "width=.038; stripe=abs(chassis.x+.13)+.023;" : ""}
     float centreBand=step(.021,stripe)*(1.-smoothstep(width-.003,width+.002,stripe))*topPanel;
     float edgeBand=(1.-smoothstep(.006,.009,abs(stripe-width-.024)))*topPanel;
-    diffuseColor.rgb=mix(diffuseColor.rgb,${["vec3(.009,.013,.021)", "vec3(0.)", "vec3(.93,.95,1.)", "vec3(1.,.19,.012)"][livery]},centreBand*${livery === 1 ? "0." : ".96"});
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.78,.41),edgeBand*${livery === 1 ? "0." : "1."});
-    float panel=step(.95,abs(chassis.x))*step(.231,chassis.y)*step(chassis.y,.819);
+    diffuseColor.rgb=mix(diffuseColor.rgb,${model === 5 && !livery ? "vec3(.0,.47,.50)" : ["vec3(.009,.013,.021)", "vec3(0.)", "vec3(.93,.95,1.)", "vec3(1.,.19,.012)"][livery]},centreBand*${livery === 1 || (!livery && model === 4) ? "0." : ".96"});
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.78,.41),edgeBand*${livery === 1 || special ? "0." : "1."});
+    float panel=step(${special ? "2." : ".95"},abs(chassis.x))*step(.231,chassis.y)*step(chassis.y,.819);
     float door=abs(abs(chassis.z+.098+.11*(chassis.y-.5))-.732);
     diffuseColor.rgb*=1.-panel*.80*(1.-smoothstep(.002,.009,door));
     diffuseColor.rgb*=.67+.33*smoothstep(.19,.53,chassis.y);
@@ -194,7 +154,24 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     outgoingLight*=.58+.42*smoothstep(.78,1.35,chassis.y);
   `
       : `
-    outgoingLight+=reflected*(.095+angle*.39);
+    ${
+      special
+        ? `
+    // The clear coat picks up narrow horizon highlights as the car turns.
+    outgoingLight*=.51+.38*smoothstep(.19,.8,chassis.y);
+    outgoingLight*=.71+.29*smoothstep(.13,.79,abs(normal.y)+.3);
+    float sideStep=step(.894,abs(chassis.x));
+    float doorLine=abs(abs(chassis.z+.083+(.49-chassis.y)*.13)-.766);
+    ${model === 4 ? "doorLine=min(doorLine,abs(chassis.z-.012));" : ""}
+    float seal=sideStep*(1.-smoothstep(.002,.009,doorLine))*step(${model === 4 ? ".47" : ".26"},chassis.y)*step(chassis.y,${model === 4 ? "1.18" : ".894"});
+    outgoingLight*=1.-.89*seal;
+
+    outgoingLight+=reflected*(.036+angle*.41);
+    outgoingLight+=vec3(.13,.145,.17)*exp(-abs(r.y-.065)*65.);
+    outgoingLight+=vec3(.032,.032,.034)*exp(-abs(r.y+.28)*35.);
+    `
+        : "outgoingLight+=reflected*(.095+angle*.39);"
+    }
     outgoingLight+=vec3(.17,.17,.155)*smoothstep(.97,1.,r.y);
   `
   }
@@ -266,7 +243,7 @@ function numberPlate(body, index, y) {
   );
 }
 
-export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
+export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   const root = new T.Group(),
     body = new T.Group(),
     wheels = [];
@@ -277,6 +254,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
     truck = index === 4,
     proto = index === 5;
   const [alloy, stripe, aero, lights, extras] = kit;
+  const signature = !index || truck || proto;
   const wing = aero > 1 || (!aero && (gt || rally || proto));
   const mat = (color, roughness = 0.45, metalness = 0.12) =>
     new T.MeshStandardMaterial({
@@ -287,8 +265,8 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
     });
   const enamel = new T.MeshPhysicalMaterial({
       color: paint[shade],
-      roughness: 0.215,
-      metalness: 0.34,
+      roughness: signature ? 0.185 : 0.215,
+      metalness: signature ? 0.55 : 0.34,
       clearcoat: 0.96,
       clearcoatRoughness: 0.088,
       side: T.DoubleSide,
@@ -296,7 +274,11 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
     glass = mat(0x09161f, 0.095, 0.54),
     trim = mat(0x101621),
     tyre = mat(0x0e1014, 0.91),
-    rim = mat([0xc4ccd5, 0x414652, 0xd88650, 0xffcd47][alloy], 0.2, 0.67),
+    rim = mat(
+      [0xc4ccd5, 0x414652, 0xd88650, 0xffcd47, 0xdbe0eb][alloy],
+      0.2,
+      0.67,
+    ),
     disc = mat(0x57646b, 0.5, 0.6);
   lacquer(enamel, panorama, false, index, stripe);
   lacquer(glass, panorama, true, index);
@@ -306,13 +288,51 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
       color: [0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff][lights],
     }),
     red = new T.MeshBasicMaterial({ color: 0xff2538 });
+  if (signature) {
+    if (!alloy) rim.color.set(truck ? 0xb57941 : proto ? 0x45515e : 0x78808c);
+    const optics = coachwork({
+      body,
+      root,
+      wheels,
+      index,
+      enamel,
+      glass,
+      trim,
+      tyre,
+      rim,
+      disc,
+      lip,
+      brass,
+      led,
+      red,
+      mat,
+      kit,
+    });
+    batch(body);
+    underbody(root);
+    root.traverse((m) => {
+      if (m.isMesh && !m.material.transparent) m.receiveShadow = true;
+    });
+    const light = lamps(body, 0, optics, led.color);
+    return {
+      root,
+      body,
+      wheels,
+      red,
+      lightColor: led.color,
+      glow(brake, boost, turn, blinkSeconds) {
+        light(brake, boost);
+        optics.indicate(turn, blinkSeconds);
+      },
+    };
+  }
   const b = (...a) => box(body, ...a);
   const hi = [1.29, 1.48, 1.145, 1.19, 1.72, 1.09][index],
     hood = [0.82, 0.92, 0.75, 0.78, 1.01, 0.72][index];
   const top = [0.96, 1.12, 0.82, 0.89, 1.14, 0.84][index];
   shell(body, enamel, [
-    [-2.31, truck ? 0.895 : 0.71, 0.17, truck ? 0.905 : 0.509],
-    [-2.21, 0.974, 0.125, truck ? 0.973 : 0.601],
+    [-2.31, 0.71, 0.17, 0.509],
+    [-2.21, 0.974, 0.125, 0.601],
     [-1.97, 1.02, 0.136, hood * 0.904],
     [-1.48, 1.074, 0.137, hood],
     [-1.26, 1.036, 0.16, hood + 0.015],
@@ -367,102 +387,6 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
       1.01,
       -0.339,
     ).rotation.x = -0.63;
-  } else if (truck) {
-    b(enamel, 0, 1.22, -0.147, 1.824, 0.885, 1.902, 0.195);
-    b(glass, 0, 1.356, -0.199, 1.84, 0.53, 1.899, 0.172);
-    b(enamel, 0, 1.643, -0.156, 1.796, 0.113, 1.837, 0.055);
-    for (const x of [-0.88, 0.88]) {
-      b(enamel, x, 1.35, -0.003, 0.101, 0.595, 0.107, 0.025);
-      b(trim, x, 1.743, -0.151, 0.064, 0.084, 1.821, 0.028);
-      b(enamel, x, 1.31, 0.655, 0.104, 0.611, 0.121, 0.05);
-      b(trim, x, 1.12, 1.421, 0.127, 0.102, 1.23, 0.042);
-      rod(body, lip, V(x, 1.502, 0.768), V(x, 1.161, 1.426), 0.063);
-    }
-    b(trim, 0, 1.126, 1.42, 1.69, 0.043, 1.25, 0.019);
-    for (let k = -4; k <= 4; k++)
-      b(lip, 0.169 * k, 1.16, 1.42, 0.059, 0.037, 1.14);
-    b(trim, 0, 0.759, -2.321, 1.49, 0.288, 0.098, 0.049);
-    for (const s of [-1, 1]) {
-      rod(
-        body,
-        enamel,
-        V(0.88 * s, 1.041, -1.129),
-        V(0.83 * s, 1.627, -1.056),
-        0.057,
-      );
-      b(trim, s * 0.777, 0.74, -2.329, 0.391, 0.248, 0.118, 0.059);
-      b(led, s * 0.791, 0.812, -2.389, 0.293, 0.049, 0.023, 0.011);
-      for (const x of [0.721, 0.859])
-        rod(
-          body,
-          led,
-          V(s * x, 0.713, -2.381),
-          V(s * x, 0.713, -2.405),
-          0.047,
-          16,
-        );
-      b(lip, s * 0.935, 1.057, -0.139, 0.033, 0.03, 1.84);
-      b(trim, s * 0.552, 0.449, -2.334, 0.228, 0.154, 0.059, 0.03);
-    }
-    for (let y of [0.263, 0.487])
-      rod(body, lip, V(-0.913, y, -2.452), V(0.913, y, -2.452), 0.047, 10);
-    for (let x of [-0.52, 0.52])
-      rod(body, lip, V(x, 0.234, -2.479), V(x, 0.612, -2.479), 0.057, 10);
-    for (let j = -4; j <= 4; j++)
-      b(rim, j * 0.135, 0.759, -2.381, 0.026, 0.218, 0.021);
-    b(trim, 0, 1.764, -0.939, 1.479, 0.126, 0.157, 0.047);
-    for (let j = -5; j <= 5; j++)
-      b(led, j * 0.124, 1.764, -1.022, 0.102, 0.068, 0.021);
-  } else if (proto) {
-    shell(body, glass, [
-      [-1.19, 0.46, 0.65, 0.738],
-      [-0.74, 0.66, 0.688, 0.973],
-      [-0.27, 0.68, 0.7, hi],
-      [0.131, 0.652, 0.7, hi],
-      [0.697, 0.571, 0.695, 0.972],
-      [1.354, 0.34, 0.71, 0.854],
-    ]);
-    b(lip, 0, 1.079, -0.018, 0.78, 0.043, 0.581, 0.021);
-    b(enamel, 0, 0.952, 1.112, 0.076, 0.355, 1.61, 0.036).rotation.x = 0.066;
-    for (const k of [-1, 1]) {
-      b(
-        enamel,
-        k * 0.857,
-        0.802,
-        -1.282,
-        0.349,
-        0.143,
-        0.961,
-        0.071,
-      ).rotation.x = -0.107;
-      b(lip, k * 0.953, 0.588, 0.42, 0.319, 0.323, 1.13, 0.141).rotation.y =
-        k * 0.181;
-      b(enamel, k * 1.087, 0.253, 0.115, 0.197, 0.083, 1.94, 0.039);
-      b(trim, k * 1.056, 0.25, -2.111, 0.045, 0.208, 0.482, 0.019);
-      b(
-        enamel,
-        k * 1.044,
-        0.351,
-        -2.061,
-        0.081,
-        0.041,
-        0.493,
-        0.02,
-      ).rotation.x = -0.2;
-      b(enamel, k * 1.082, 0.71, 0.424, 0.072, 0.082, 1.033, 0.036).rotation.x =
-        0.072;
-      for (let j = 0; j < 5; j++)
-        b(
-          trim,
-          k * 0.84,
-          0.876 + j * 0.009,
-          -1.472 + j * 0.08,
-          0.222,
-          0.026,
-          0.034,
-          0.01,
-        );
-    }
   } else {
     shell(body, glass, [
       [-1.185, 0.91, hood - 0.13, hood - 0.01],
@@ -508,10 +432,6 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
         V(s * 0.69, hi - 0.03, 0.35),
         0.046,
       );
-    }
-    if (truck) {
-      b(lip, s * 1.066, 0.155, 0, 0.16, 0.108, 1.812, 0.034);
-      b(red, s * 0.963, 0.809, 2.07, 0.093, 0.424, 0.074, 0.037);
     }
     if (extras === 1) {
       part(
@@ -564,9 +484,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
       b(trim, 1.044 * s, 0.328, 1.885, 0.17, 0.42, 0.101, 0.045).rotation.x =
         0.28;
     }
-    b(trim, s * 0.985, truck ? 1.179 : 0.86, -0.57, 0.24, 0.047, 0.06);
-    b(enamel, 1.095 * s, truck ? 1.2 : 0.9, -0.565, 0.21, 0.12, 0.19, 0.056);
-    b(glass, 1.095 * s, truck ? 1.2 : 0.9, -0.465, 0.17, 0.079, 0.018, 0.009);
+    b(trim, s * 0.985, 0.86, -0.57, 0.24, 0.047, 0.06);
+    b(enamel, 1.095 * s, 0.9, -0.565, 0.21, 0.12, 0.19, 0.056);
+    b(glass, 1.095 * s, 0.9, -0.465, 0.17, 0.079, 0.018, 0.009);
     b(trim, s * 1.002, 0.168, 0, 0.11, 0.12, 2.32, 0.04);
     b(trim, s * 1.002, hood - 0.09, 0.31, 0.023, 0.04, 0.205, 0.015);
     b(lip, s * 1.013, 0.174, 0, 0.083, 0.089, 1.98, 0.03);
@@ -742,18 +662,21 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
           0.014,
         );
       }
-      for (let j = 0; j < 10; j++) {
-        const a = (j * Math.PI) / 5;
+      const style = kit[5] || 0,
+        spokes = [10, 6, 16, 7][style];
+      for (let j = 0; j < spokes; j++) {
+        const a = (j * Math.PI * 2) / spokes;
         box(
           w,
-          j % 2 ? rim : lip,
+          style || j % 2 ? rim : lip,
           0.177 * s,
           Math.cos(a) * 0.144,
           Math.sin(a) * 0.144,
           0.023,
           0.224,
           0.038,
-        ).rotation.x = a + (j % 2 ? 0.246 : -0.23);
+        ).rotation.x =
+          a + (style === 1 ? 0 : style === 3 ? 0.41 : j % 2 ? 0.246 : -0.23);
       }
       circle(trim, 0.079, 0.041, 0.161);
       circle(enamel, 0.045, 0.026, 0.179);
@@ -768,36 +691,13 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
           0.015,
           0.015,
         );
-      if (truck) {
-        for (let k = 0; k < 30; k++) {
-          const a = (k * Math.PI) / 15;
-          box(
-            w,
-            tyre,
-            0,
-            0.36 * Math.cos(a),
-            0.36 * Math.sin(a),
-            0.259,
-            0.021,
-            0.047,
-          ).rotation.x = a;
-        }
-        w.scale.set(1.1, 1.213, 1.213);
-        w.position.y = 0.451;
-      }
       batch(w);
       part(
         body,
-        new T.TorusGeometry(
-          truck ? 0.453 : 0.377,
-          truck ? 0.047 : 0.019,
-          7,
-          32,
-          Math.PI,
-        ),
+        new T.TorusGeometry(0.377, 0.019, 7, 32, Math.PI),
         trim,
-        s * (truck ? 1.081 : 1.069),
-        truck ? 0.376 : 0.366,
+        s * 1.069,
+        0.366,
         z,
       ).rotation.y = (s * Math.PI) / 2;
     }
@@ -833,7 +733,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
     for (const s of [-1, 1])
       b(lip, 1.047 * s, top + 0.338, 1.99, 0.042, 0.121, 0.24, 0.02);
   }
-  if (truck) body.position.y = 0.082;
+
   // Recessed vents, mesh openings, window seals and sill highlights.
   for (const s of [-1, 1]) {
     for (let k = 0; k < 6; k++)
@@ -862,12 +762,12 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0]) {
   root.traverse((o) => {
     if (o.isMesh && !o.material.transparent) o.receiveShadow = true;
   });
-  const glow = lamps(body, top);
-  return { root, body, wheels, red, glow };
+  const glow = lamps(body, top, null, led.color);
+  return { root, body, wheels, red, glow, lightColor: led.color };
 }
 
 let flare;
-function lamps(parent, height) {
+function lamps(parent, height, optics, tint = 0xc7eaff) {
   if (!flare) {
     const c = document.createElement("canvas");
     c.width = c.height = 96;
@@ -894,15 +794,21 @@ function lamps(parent, height) {
       blending: T.AdditiveBlending,
       depthWrite: false,
     });
-  const front = glow(0xc7eaff, 0.54),
+  const front = glow(tint, optics?.strength ?? 0.54),
     rear = glow(0xff1608, 0.47),
     jet = glow(0x66eaff, 0);
   for (const side of [-1, 1]) {
-    for (const [m, x, y, z, w, h] of [
-      [front, 0.695, 0.543, -2.347, 1.39, 0.38],
-      [rear, 0.697, height - 0.25, 2.25, 1.24, 0.42],
-      [jet, 0.708, 0.286, 2.29, 0.83, 0.72],
-    ]) {
+    for (const [m, x, y, z, w, h] of optics
+      ? [
+          [front, ...optics.head],
+          [rear, ...optics.tail],
+          [jet, ...optics.pipe],
+        ]
+      : [
+          [front, 0.695, 0.543, -2.347, 1.39, 0.38],
+          [rear, 0.697, height - 0.25, 2.25, 1.24, 0.42],
+          [jet, 0.708, 0.286, 2.29, 0.83, 0.72],
+        ]) {
       const sprite = new T.Sprite(m);
       sprite.position.set(x * side, y, z);
       sprite.scale.set(w, h, 1);

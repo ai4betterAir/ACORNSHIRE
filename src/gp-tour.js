@@ -90,11 +90,12 @@ export const circuits = [
   },
 ];
 export const equipment = [
-  ["Wheels", "Silver", "Graphite", "Bronze", "Champion gold"],
+  ["Wheels", "Factory", "Graphite", "Bronze", "Champion gold", "Silver"],
   ["Stripes", "Factory", "Clean", "Ice white", "Sunset"],
   ["Rear aero", "Factory", "Carbon lip", "Race wing", "Twin wing"],
   ["Lights", "Clear", "Ice blue", "Amber", "Violet"],
   ["Trim", "Standard", "Tow loops", "Rally lamps", "Carbon fins"],
+  ["Spokes", "Original", "Six spoke", "Cross mesh", "Turbine"],
 ];
 // First two options in each row are available immediately.
 export const prizes = [
@@ -169,7 +170,8 @@ export function passed(event, p, place) {
   );
 }
 export function requirement(group, option) {
-  if (option < 2) return 0;
+  if (option < 2 || (group === 0 && option === 4)) return 0;
+  if (group === 5) return option === 2 ? 2 : 5;
   const i = prizes.findIndex(([a, b]) => group === a && option === b);
   return i < 0 ? (group === 1 ? 3 : 6) : i + 1;
 }
@@ -177,7 +179,7 @@ export function prize(level) {
   const names = [];
   equipment.forEach(([part, ...opts], g) =>
     opts.forEach((name, i) => {
-      if (requirement(g, i) === level)
+      if (level > 0 && requirement(g, i) === level)
         names.push(part.toLowerCase() + " · " + name);
     }),
   );
@@ -205,14 +207,12 @@ export function restore(raw) {
   for (const [key, value] of Object.entries(user.times || {}))
     if (/^[0-3]-[12]$/.test(key) && Number.isFinite(value) && value > 0)
       result.times[key] = value;
-  for (let i = 0; i < 2; i++) {
-    const d = user.drivers?.[i] || {};
-    const valid = (n) => Number.isInteger(n) && n >= 0 && n < 6;
-    result.drivers.push({
-      car: valid(d.car) ? d.car : i,
-      color: valid(d.color) ? d.color : i,
+  const valid = (n) => Number.isInteger(n) && n >= 0 && n < 6;
+  function loadSetup(d, car) {
+    return {
+      color: valid(d?.color) ? d.color : factoryPaint[car],
       kit: equipment.map((row, g) => {
-        const v = d.kit?.[g];
+        const v = d?.kit?.[g];
         return Number.isInteger(v) &&
           v >= 0 &&
           v < row.length - 1 &&
@@ -220,7 +220,25 @@ export function restore(raw) {
           ? v
           : 0;
       }),
-    });
+    };
+  }
+  for (let i = 0; i < 2; i++) {
+    const d = user.drivers?.[i],
+      car = valid(d?.car) ? d.car : i;
+    const setups = {};
+    for (let j = 0; j < 6; j++)
+      if (j !== car && d?.setups?.[j]) setups[j] = loadSetup(d.setups[j], j);
+    result.drivers.push({ car, ...loadSetup(d, car), setups });
   }
   return result;
+}
+export const factoryPaint = [0, 1, 2, 5, 3, 4];
+export function originalLook(car) {
+  return { color: factoryPaint[car], kit: equipment.map(() => 0) };
+}
+export function changeCar(driver, car) {
+  if (driver.car === car) return;
+  driver.setups[driver.car] = { color: driver.color, kit: driver.kit };
+  Object.assign(driver, { car }, driver.setups[car] ?? originalLook(car));
+  delete driver.setups[car];
 }

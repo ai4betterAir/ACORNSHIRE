@@ -1033,3 +1033,113 @@ header {
     letter-spacing: 1px;
   }
 }
+#designs {
+  margin-left: auto;
+  margin-right: 8px;
+  color: var(--yellow);
+}
+.kitHeader,
+.design-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#factory {
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--yellow);
+}
+#box:has(#concept) {
+  width: min(93vw, 600px);
+  text-align: center;
+  padding: 16px;
+}
+#concept {
+  display: block;
+  width: 100%;
+  height: min(80vw, 56dvh);
+  object-fit: contain;
+  margin: 12px auto;
+  border-radius: 12px;
+  background: #020b18;
+}
+.design-tabs button {
+  flex: 1;
+  font-size: 14px;
+  padding: 9px 3px;
+}
+.design-tabs [aria-pressed="true"] {
+  background: #ffd33b;
+  color: #071831;
+}
+#box:has(#concept) p {
+  font-size: 14px;
+}
+#box:has(#concept) #info {
+  margin: 10px 0;
+}
+@media (max-width: 390px) {
+  header b {
+    display: none;
+  }
+  header button,
+  header a {
+    padding: 6px 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  #designs {
+    margin-right: 3px;
+  }
+}
+@media (max-height: 810px), (max-width: 740px), (orientation: portrait) {
+  #fittings label {
+    margin: 5px 0;
+  }
+  #fittings select {
+    padding: 7px;
+  }
+  #custom p {
+    font-size: 12px;
+  }
+  #doneKit {
+    margin-top: 4px;
+    padding: 10px;
+  }
+}
+@media (max-height: 710px) {
+  #fittings label {
+    margin: 4px 0;
+    font-size: 12px;
+  }
+  #fittings select {
+    font-size: 12px;
+    padding: 5px;
+  }
+  #custom p {
+    display: none;
+  }
+  #custom h2 {
+    font-size: 18px;
+  }
+  #doneKit,
+  #factory {
+    padding: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 430px) {
+  #concept {
+    height: 41dvh;
+  }
+  #box:has(#concept) p {
+    display: none;
+  }
+  #box:has(#concept) {
+    padding: 9px;
+  }
+  #box:has(#concept) button {
+    padding: 6px;
+  }
+}

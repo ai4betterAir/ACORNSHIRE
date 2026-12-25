@@ -44,9 +44,57 @@ test("Cup progress and customisation survive a reload without unlocking unearned
     assert.ok(requirement(group, 2) > 0);
     assert.ok(requirement(group, 3) > 0);
   }
-  p.drivers[0].kit = [3, 3, 3, 3, 3];
-  assert.deepEqual(restore(JSON.stringify(p)).drivers[0].kit, [0, 0, 0, 0, 0]);
+  p.drivers[0].kit = equipment.map(() => 3);
+  assert.deepEqual(
+    restore(JSON.stringify(p)).drivers[0].kit,
+    equipment.map(() => 0),
+  );
   p.completed = 8;
   p.times["1-2"] = 65.4;
   assert.deepEqual(restore(JSON.stringify(p)), p);
+});
+
+import { changeCar, originalLook } from "../src/gp-tour.js";
+test("Each driver keeps separate finishes, spokes and Cup parts for each car", () => {
+  let p = restore(
+    JSON.stringify({
+      completed: 5,
+      drivers: [{ car: 0, color: 1, kit: [2, 0, 2, 1, 0] }],
+    }),
+  );
+  let a = p.drivers[0];
+  assert.deepEqual(a.kit, [2, 0, 2, 1, 0, 0]);
+  for (const [i, color] of [
+    [4, 3],
+    [5, 4],
+  ]) {
+    changeCar(a, i);
+    assert.equal(a.color, color);
+    assert.deepEqual(a.kit, [0, 0, 0, 0, 0, 0]);
+    a.kit[5] = 3;
+    a.color = i - 2;
+  }
+  p = restore(JSON.stringify(p));
+  a = p.drivers[0];
+  changeCar(a, 4);
+  assert.equal(a.kit[5], 3);
+  assert.equal(a.color, 2);
+  changeCar(p.drivers[1], 4);
+  assert.deepEqual(p.drivers[1].kit, originalLook(4).kit);
+  changeCar(a, 0);
+  assert.equal(a.color, 1);
+  assert.deepEqual(a.kit, [2, 0, 2, 1, 0, 0]);
+});
+test("Invalid saved options and unearned parts are rejected on inactive cars", () => {
+  const p = restore(
+    JSON.stringify({
+      completed: 1,
+      drivers: [
+        { car: 0, setups: { 4: { color: 9, kit: [2, 3, 3, 3, 3, 3] } } },
+      ],
+    }),
+  );
+  changeCar(p.drivers[0], 4);
+  assert.equal(p.drivers[0].color, 3);
+  assert.deepEqual(p.drivers[0].kit, [2, 0, 0, 0, 0, 0]);
 });

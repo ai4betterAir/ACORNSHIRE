@@ -144,13 +144,14 @@ def cup_test(b,name,w,h):
   else:click('#actions button:last-child');wait()
  p.reload();wait()
  assert text('#cup')=='Cup 8/8'
+ click('#prev');assert text('#name')=='Marlin GT'
  click('#fit');assert p.locator('#part0').input_value()=='1'
- for g in range(5):
+ for g in range(6):
   assert not p.locator('#part'+str(g)+' option').nth(3).evaluate('e=>e.disabled')
   p.locator('#part'+str(g)).evaluate("e=>{e.value='3';e.dispatchEvent(new Event('change'))}")
  click('#doneKit')
  p.reload();wait();click('#fit')
- assert all(p.locator('#part'+str(g)).input_value()=='3' for g in range(5))
+ assert all(p.locator('#part'+str(g)).input_value()=='3' for g in range(6))
  click('#doneKit');click('#split')
  for n in [1,2,3]:
   click('#routes');click('#route'+str(n));wait()
@@ -165,12 +166,88 @@ def cup_test(b,name,w,h):
  assert not errors,errors[:3]
  p.close()
 
+def studio_test(b,name,w,h):
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.85,has_touch=touch,is_mobile=touch)
+ p.set_default_timeout(65000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
+ p.add_init_script(clock)
+ p.goto(base+'gp.html?v=4')
+ def wait():
+  p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
+ def press(s):
+  point=p.locator(s).evaluate("""e=>{
+    const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    if(r.top<0||r.bottom>innerHeight+1||r.right>innerWidth+1||r.left<0||!e.contains(document.elementFromPoint(x,y)))return null;
+    return [x,y]}""")
+  assert point,(s,name,p.locator(s).bounding_box())
+  if touch:p.touchscreen.tap(*point)
+  else:p.mouse.click(*point)
+ def pick(n,value):
+  p.locator('#part'+str(n)).evaluate("""(e,v)=>{e.value=v;e.dispatchEvent(new Event('change'))}""",str(value))
+ def snap(tag):
+  if os.getenv('GP_SHOTS'):p.screenshot(path=os.environ['GP_SHOTS']+'/'+name+tag+'.jpg',quality=88)
+ def prefs():return p.evaluate("JSON.parse(localStorage.getItem('shire.gp.cup.1')).drivers[0]")
+ wait()
+ p.evaluate("document.fonts.ready")
+ for i,(car,index,color,route) in enumerate([('Marlin GT',0,0,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3)]):
+  if route:
+   press('#routes')
+   p.locator('#route'+str(route)).evaluate('el=>el.click()')
+   wait()
+  press('#designs')
+  press('.design-tabs button:nth-child('+str(i+1)+')')
+  p.evaluate('document.querySelector("#concept").decode()')
+  assert p.locator('#concept').evaluate('e=>e.naturalWidth>700')
+  snap('concept'+str(index))
+  press('#actions button:first-child')
+  assert p.locator('#name').text_content()==car
+  assert prefs()['color']==color
+  snap('car'+str(index))
+  press('#turnCar')
+  press('#fit')
+  pick(0,1)
+  pick(3,1)
+  pick(5,1)
+  assert prefs()['kit']==[1,0,0,1,0,1]
+  snap('kit'+str(index))
+  press('#factory')
+  assert prefs()['color']==color and prefs()['kit']==[0]*6
+  pick(1,1)
+  press('#doneKit')
+  press('#go')
+  p.keyboard.down('ArrowUp')
+  p.evaluate('tick(45)')
+  p.keyboard.down('ArrowRight')
+  p.keyboard.down('ArrowDown')
+  p.evaluate('tick(2)')
+  snap('race'+str(index))
+  p.keyboard.up('ArrowDown')
+  p.keyboard.up('ArrowRight')
+  p.evaluate('tick(850)')
+  p.keyboard.up('ArrowUp')
+  assert p.locator('#box h2').text_content() in ('Race complete','You won!')
+  press('#actions button:last-child')
+  wait()
+  print(name,car,'design + kit + reset + race PASS',flush=True)
+ p.reload()
+ wait()
+ press('#next')
+ assert prefs()['car']==0 and prefs()['kit'][1]==1
+ assert not errors,errors[:4]
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if not os.getenv('CUP_ONLY') and not os.getenv('QUICK_ONLY'):studio_test(b,*size)
+   if os.getenv('STUDIO_ONLY'):continue
    if not os.getenv('CUP_ONLY'):run(b,*size)
    if not os.getenv('QUICK_ONLY'):cup_test(b,*size)
  b.close()

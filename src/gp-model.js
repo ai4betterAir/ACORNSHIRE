@@ -21,11 +21,11 @@ export const cars = [
   { name: "Vortex P1", type: "Track prototype", max: 60, acc: 8, grip: 0.93 },
 ];
 export const paint = [
-  "#f63718",
+  "#be1026",
   "#1c85ff",
   "#ffc124",
-  "#00ceaa",
-  "#daefff",
+  "#007774",
+  "#e2e5eb",
   "#9b42ed",
 ];
 export let lap = 1200,
