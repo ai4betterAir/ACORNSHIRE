@@ -2,8 +2,13 @@ import * as T from "three";
 import { V, part, box, rod } from "./gp-cars.js";
 import { lap } from "./gp-model.js";
 
-export async function loadCoast() {
-  const keys = ["bay", "port", "track", "palm", "bush"];
+export async function loadCoast(id) {
+  const keys = [
+    ["bay", "port", "track", "palm", "bush"],
+    ["alps", "track", "fir", "bush"],
+    ["mesa", "track"],
+    ["night", "track"],
+  ][id];
   const loader = new T.TextureLoader();
   return Object.fromEntries(
     await Promise.all(
@@ -18,7 +23,7 @@ export async function loadCoast() {
 
 // Match both horizons, feather the ends and wrap the bay around the circuit.
 // Only the low-resolution lighting copy needs the environment prefilter.
-export function atmosphere(scene, assets) {
+export function atmosphere(scene, assets, id) {
   const canvas = document.createElement("canvas");
   canvas.width = 4096;
   canvas.height = 2048;
@@ -33,7 +38,7 @@ export function atmosphere(scene, assets) {
     [1, "#282936"],
   ])
     sky.addColorStop(p, c);
-  g.fillStyle = sky;
+  g.fillStyle = id === 3 ? "#100f39" : sky;
   g.fillRect(0, 0, 4096, 2048);
   function layer(image, offset, horizon, h, fade) {
     const strip = document.createElement("canvas");
@@ -67,8 +72,22 @@ export function atmosphere(scene, assets) {
     for (const shift of [-4096, 0, 4096])
       g.drawImage(strip, offset + shift, 1024 - h * horizon);
   }
-  layer(assets.port.image, -48, 0.715, 848, false);
-  layer(assets.bay.image, 2000, 0.627, 862, true);
+  if (id) {
+    const file = [null, assets.alps, assets.mesa, assets.night][id].image;
+    const horizon = [0, 0.7, 0.706, 0.64][id];
+    const reversed = document.createElement("canvas");
+    reversed.width = file.width;
+    reversed.height = file.height;
+    const r = reversed.getContext("2d");
+    r.translate(file.width, 0);
+    r.scale(-1, 1);
+    r.drawImage(file, 0, 0);
+    layer(file, -48, horizon, 790, false);
+    layer(reversed, 2000, horizon, 790, true);
+  } else {
+    layer(assets.port.image, -48, 0.715, 848, false);
+    layer(assets.bay.image, 2000, 0.627, 862, true);
+  }
   const backdrop = new T.CanvasTexture(canvas);
   backdrop.colorSpace = T.SRGBColorSpace;
   const dome = part(
@@ -100,21 +119,44 @@ export function atmosphere(scene, assets) {
   env.colorSpace = T.SRGBColorSpace;
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
-  scene.environmentIntensity = 1.52;
+  scene.environmentIntensity = id === 3 ? 0.98 : 1.52;
   return dome;
 }
 
-export function asphalt(map, renderer) {
+export function asphalt(map, renderer, id) {
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const m = new T.MeshStandardMaterial({
     map,
-    color: 0xe3e5e9,
-    roughness: 0.83,
+    color: [0xe3e5e9, 0xdfdfed, 0xe9b69e, 0xa5bce2][id],
+    roughness: id === 3 ? 0.39 : 0.83,
     metalness: 0.03,
     side: T.DoubleSide,
   });
+  // World-distance UVs keep pools of light on the banked road through the lap seam.
+  const beams = Array.from({ length: 4 }, () => new T.Vector4());
+  m.userData.beams = beams;
+  m.customProgramCacheKey = () => (id === 3 ? "night-asphalt" : "day-asphalt");
   m.onBeforeCompile = (s) => {
+    if (id === 3) {
+      s.uniforms.beams = { value: beams };
+      s.fragmentShader =
+        "uniform vec4 beams[4];\n" +
+        s.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+       for(int i=0;i<4;i++){
+        vec4 car=beams[i];
+        float ahead=mod(vMapUv.y-car.y+${lap.toFixed(1)}+30.,${lap.toFixed(1)})-30.;
+        float sideway=abs(vMapUv.x-car.x);
+        float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
+        float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
+        float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-6.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
+        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(vec3(1.5,1.86,1.95)*light+vec3(2.3,.06,.01)*tail*car.w);
+       }
+     `,
+        );
+    }
     s.fragmentShader = s.fragmentShader.replace(
       "#include <map_fragment>",
       `
@@ -131,7 +173,7 @@ export function asphalt(map, renderer) {
   };
   return m;
 }
-export function ocean(root) {
+export function ocean(root, id) {
   const water = new T.MeshBasicMaterial({ color: 0x117f9c, fog: false });
   const clock = { value: 0 };
   water.onBeforeCompile = (s) => {
@@ -155,7 +197,8 @@ export function ocean(root) {
    float sun=pow(max(0.,dot(normalize(coast.xz-cameraPosition.xz),vec2(-.981,.194))),22.);
    vec3 nearSea=mix(vec3(.004,.42,.42),vec3(.004,.135,.251),smoothstep(12.,98.,dist));
    diffuseColor.rgb=mix(nearSea,vec3(.045,.25,.49),smoothstep(120.,405.,dist))+
-   vec3(.017*swell+.019*wave+(sun+.14)*smoothstep(.79,1.,wave)*1.25)*(1.-smoothstep(45.,160.,dist));`,
+   vec3(.017*swell+.019*wave+(sun+.14)*smoothstep(.79,1.,wave)*1.25)*(1.-smoothstep(45.,160.,dist));
+   ${id === 3 ? "diffuseColor.rgb*=vec3(.15,.095,.26);diffuseColor.rgb+=vec3(.045,.014,.090)*pow(max(0.,wave),2.);" : id === 2 ? "diffuseColor.rgb=diffuseColor.rgb*vec3(1.1,.41,.32)+vec3(.14,.022,.005);" : id === 1 ? "diffuseColor.rgb*=vec3(.84,.86,.82);" : ""}`,
       );
   };
   const mesh = part(
@@ -171,10 +214,10 @@ export function ocean(root) {
 }
 
 // Large, alpha-tested foliage cards keep fill cost down in both split-screen views.
-export function landscaping(scene, assets, point) {
+export function landscaping(scene, assets, point, id) {
   const palms = [],
     shrubs = [];
-  for (const d of [51, 602, 1090]) {
+  for (const d of id === 0 ? [51, 602, 1090] : []) {
     const c = point(d, -31, -7);
     for (let j = 0; j < 32; j++) {
       const a = j * 2.4,
@@ -191,7 +234,7 @@ export function landscaping(scene, assets, point) {
   }
   for (let d = 0; d < lap; d += 11) {
     for (const s of [-1, 1]) {
-      if ((s > 0 && d % 33 === 0) || (s < 0 && d % 55 === 0)) {
+      if (id === 1 || (s > 0 && d % 33 === 0) || (s < 0 && d % 55 === 0)) {
         const height = 9.4 + 2 * Math.sin(d * 2.1) + 1.1 * s;
         palms.push([
           point(d, 10.8 * s, -0.59),
@@ -213,7 +256,7 @@ export function landscaping(scene, assets, point) {
     }
   }
   for (const [items, texture] of [
-    [palms, assets.palm],
+    [palms, assets.fir || assets.palm],
     [shrubs, assets.bush],
   ]) {
     const mat = new T.MeshBasicMaterial({

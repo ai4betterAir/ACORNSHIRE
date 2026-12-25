@@ -6,7 +6,7 @@ Acorn Shire is a community games collection from Acorn & Shine. The home page fe
 
 | Game | How to play |
 | --- | --- |
-| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Race two laps of Lighthouse Loop against three computer drivers or another player on the same screen. |
+| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive six cars across four circuits, race a friend or complete the eight-level solo Cup. |
 | [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
 | [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
 | [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
@@ -224,3 +224,11 @@ Choose a car and paint colour. Drag across the garage or use Rotate car to inspe
 The game requires WebGL 2. The published menu offers computer opponents and local split screen. Online student racing is staged separately and remains disabled. The optional embedded mode exchanges only race commands with the Acorn & Shine host. No Acorn account credentials are read by the game.
 
 Build with `npm run build`, run `npm test`, then start the server with `npm start`. Run `python tests/gp-browser.py` with Python Playwright and Chromium installed. The test advances the simulation clock to finish races and checks simultaneous touch inputs and keyboard play.
+
+### Circuits and progression
+
+Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
+
+**Accessories** includes wheels, stripes, rear aero, lights and trim. Each category has two starting choices and two rewards. All are cosmetic. Each local driver has a separate setup, shared across their six cars. The garage saves setups, completed levels and best solo times by circuit and lap count in this browser under `shire.gp.cup.1`. The first load imports your earlier Lighthouse Loop best. Clearing browser data removes local progress.
+
+The automated Cup test replays steering inputs derived from the track and physics, checks a failed attempt, then verifies each level and accessory unlock. It reloads the game to check persistence and completes split-screen races on the additional tracks. Run the tests from the repository root with Node installed.

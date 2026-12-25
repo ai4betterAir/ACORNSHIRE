@@ -1,11 +1,191 @@
+import { course } from "./gp-model.js";
+import {
+  circuits,
+  levels,
+  equipment,
+  prize,
+  requirement,
+  passed,
+  restore,
+  challenge,
+} from "./gp-tour.js";
+import { minimap } from "./gp-view.js";
 import { cars, paint, lap, finish, driver, advance, bot } from "./gp-model.js";
 import { circuit, point, bend } from "./gp-view.js";
 const $ = (id) => document.getElementById(id);
 const names = ["Flame", "Azure", "Sunshine", "Mint", "Pearl", "Violet"];
-const choices = [
-  { car: 0, color: 0 },
-  { car: 1, color: 1 },
-];
+const storageKey = "shire.gp.cup.1";
+let raw, oldTime;
+try {
+  raw = localStorage.getItem(storageKey);
+  oldTime = Number(localStorage.getItem("shire.gp.best.1"));
+} catch {}
+const profile = restore(raw);
+if (!profile.times["0-2"] && oldTime > 0 && Number.isFinite(oldTime))
+  profile.times["0-2"] = oldTime;
+const choices = profile.drivers;
+let track = 0,
+  level = -1,
+  custom = false,
+  storeOK = true;
+const cupEvent = () => levels[level];
+const laps = () => cupEvent()?.laps || 2;
+const timeKey = () => track + "-" + laps();
+function save() {
+  if (online) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(profile));
+    storeOK = true;
+  } catch {
+    storeOK = false;
+  }
+}
+function parts() {
+  const kit = choices[who].kit;
+  $("fittings").replaceChildren();
+  equipment.forEach(([name, ...options], g) => {
+    const row = document.createElement("label");
+    row.textContent = name;
+    const select = document.createElement("select");
+    select.id = "part" + g;
+    options.forEach((o, i) => {
+      const n = requirement(g, i),
+        locked = n > profile.completed;
+      const option = new Option(o + (locked ? " · Level " + n : ""), String(i));
+      option.disabled = locked;
+      select.add(option);
+    });
+    select.value = String(kit[g]);
+    select.onchange = () => {
+      const i = Number(select.value);
+      if (requirement(g, i) > profile.completed) return;
+      kit[g] = i;
+      save();
+      rotation = [0.48, 0, Math.PI, 0, 0][g];
+      view.turn(rotation);
+      renderCar();
+    };
+    row.append(select);
+    $("fittings").append(row);
+  });
+}
+function renderCar() {
+  const { car, color, kit } = choices[who];
+  players = [driver(car, color, 0)];
+  Object.assign(players[0], { kit, x: 0, d: -21 });
+  view.reset(players);
+  view.draw(players, true, false);
+}
+function panel() {
+  $("normal").hidden = custom;
+  $("custom").hidden = !custom;
+  $("modes").hidden = custom || online;
+  $("toolbar").hidden = online || custom;
+  $("record").hidden = custom;
+  if (custom) parts();
+}
+$("fit").onclick = () => {
+  custom = true;
+  panel();
+};
+$("doneKit").onclick = () => {
+  custom = false;
+  panel();
+  rotation = 0;
+  view.turn(0);
+  showCar();
+};
+async function selectCourse(id, n = -1) {
+  if (phase === "loading" || n > profile.completed || online) return;
+  $("box").close();
+  phase = "loading";
+  $("race").hidden = true;
+  $("garage").hidden = true;
+  $("load").hidden = false;
+  $("loadingName").textContent = "Loading " + circuits[id].name + "…";
+  clear();
+  const rounds = levels[n]?.laps || 2;
+  try {
+    if (id !== track) view = await circuit($("road"), id, rounds, view);
+    else course(id, rounds);
+    level = n;
+    track = id;
+    if (cupEvent()) split = false;
+    custom = false;
+    who = 0;
+    rotation = 0;
+    view.turn(0);
+    panel();
+    phase = "garage";
+    $("load").hidden = true;
+    $("garage").hidden = false;
+    showCar();
+  } catch (e) {
+    console.error(e);
+    $("load").hidden = true;
+    phase = "garage";
+    popup(
+      "Track unavailable",
+      "Check your connection and try loading the circuit again.",
+      [
+        ["Retry", () => selectCourse(id, n)],
+        ["Reload", () => location.reload()],
+      ],
+    );
+  }
+}
+function browse(cup) {
+  popup(
+    cup ? "Coastline Cup" : "Quick race",
+    cup
+      ? "Complete each goal to open the next level and earn parts."
+      : "Pick a circuit for two laps. All tracks support split screen.",
+    [["Back", () => {}]],
+  );
+  const list = document.createElement("div");
+  list.className = "courses";
+  (cup ? levels : circuits).forEach((item, i) => {
+    const id = cup ? item.track : i,
+      route = circuits[id],
+      locked = cup && i > profile.completed,
+      done = cup && i < profile.completed;
+    const button = document.createElement("button");
+    button.id = "route" + i;
+    button.disabled = locked;
+    button.setAttribute(
+      "aria-pressed",
+      cup ? level === i : level < 0 && track === id,
+    );
+    const record = profile.times[id + "-2"];
+    const suffix = record ? " · " + format(record) : "";
+    button.innerHTML =
+      '<img alt="" src="art/gp-card-' +
+      route.scene +
+      '.webp"><div><b>' +
+      (cup ? i + 1 + ". " + item.title : route.name) +
+      "</b><small>" +
+      (cup
+        ? route.name + " · " + item.laps + (item.laps === 1 ? " lap" : " laps")
+        : route.tag +
+          " · " +
+          ((route.length * 2) / 1000).toFixed(1) +
+          " km" +
+          suffix) +
+      "</small>" +
+      (cup ? "<em>" + item.goal + "</em>" : "") +
+      "</div><strong>" +
+      (locked ? "Locked" : done ? "✓" : "›") +
+      "</strong>";
+    button.onclick = () => selectCourse(id, cup ? i : -1);
+    list.append(button);
+  });
+  $("info").append(list);
+  list
+    .querySelector("button:not(:disabled)[aria-pressed=true]")
+    ?.scrollIntoView({ block: "nearest" });
+}
+$("routes").onclick = () => browse(false);
+$("cup").onclick = () => browse(true);
 let who = 0,
   split = false,
   players = [],
@@ -38,9 +218,12 @@ const format = (n) =>
   String(Math.floor(n % 60)).padStart(2, "0") +
   "." +
   String(Math.floor(n * 100) % 100).padStart(2, "0");
-try {
-  best = Number(localStorage.getItem("shire.gp.best.1")) || 0;
-} catch {}
+if (online)
+  choices.forEach((d, i) => {
+    d.car = i;
+    d.color = i;
+    d.kit.fill(0);
+  });
 function clear() {
   held.clear();
   touches.clear();
@@ -74,21 +257,35 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Finish <b>two laps</b> of Lighthouse Loop. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Stay off the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for eight solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Stay off the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
+  best = profile.times[timeKey()] || 0;
+  $("where").textContent =
+    circuits[track].name.toUpperCase() +
+    "  /  " +
+    laps() +
+    (laps() === 1 ? " LAP" : " LAPS");
+  $("cup").textContent = "Cup " + profile.completed + "/8";
+  $("cup").setAttribute("aria-pressed", !!cupEvent());
+  $("routes").setAttribute("aria-pressed", !cupEvent());
+  $("road").setAttribute("aria-label", "3D race on " + circuits[track].name);
   const { car, color } = choices[who],
     spec = cars[car];
   $("driver").textContent = split
     ? "PLAYER " + (who + 1) + "  /  CHOOSE YOUR CAR"
-    : "CHOOSE YOUR CAR";
+    : "CAR " + (car + 1) + " / " + (online ? 3 : cars.length);
   $("name").textContent = spec.name;
   $("type").textContent = spec.type;
   $("specs").innerHTML = [
     ["Top speed", spec.max / 65, Math.round(spec.max * 3.6) + " km/h"],
     ["Acceleration", spec.acc / 13, spec.acc + " m/s²"],
-    ["Grip", spec.grip / 1.25, ["Balanced", "High", "Sport"][car]],
+    [
+      "Grip",
+      spec.grip / 1.25,
+      ["Balanced", "High", "Sport", "Precise", "All-road", "Race"][car],
+    ],
   ]
     .map(
       ([title, f, label]) =>
@@ -122,26 +319,31 @@ function showCar() {
       ? "Choose Player 2’s car"
       : split
         ? "Start split-screen race"
-        : "Start race";
+        : cupEvent()
+          ? "Start level " + (level + 1)
+          : "Start race";
   $("record").textContent = split
     ? who
       ? "Player 2 · W A S D or touch"
       : "Player 1 · Arrows or touch"
     : best
       ? "Personal best  ·  " + format(best)
-      : "2.4 km  ·  3 computer rivals";
-  players = [driver(car, color, 0)];
-  players[0].x = 0;
-  players[0].d = -21;
-  view.reset(players);
-  view.draw(players, true, false);
+      : (finish / 1000).toFixed(1) + " km · 3 computer rivals";
+  if (cupEvent())
+    $("record").textContent =
+      cupEvent().goal + (best ? " · Best " + format(best) : "");
+  save();
+  if (!storeOK) $("record").textContent += " · Session only";
+  renderCar();
 }
 $("prev").onclick = () => {
-  choices[who].car = (choices[who].car + 2) % 3;
+  choices[who].car =
+    (choices[who].car + (online ? 3 : cars.length) - 1) %
+    (online ? 3 : cars.length);
   showCar();
 };
 $("next").onclick = () => {
-  choices[who].car = (choices[who].car + 1) % 3;
+  choices[who].car = (choices[who].car + 1) % (online ? 3 : cars.length);
   showCar();
 };
 $("solo").onclick = () => {
@@ -151,6 +353,8 @@ $("solo").onclick = () => {
 };
 $("split").onclick = () => {
   split = true;
+  level = -1;
+  course(track, 2);
   who = 0;
   showCar();
 };
@@ -201,7 +405,7 @@ function hud(i) {
   const outline = new Path2D();
   for (let d = 0; d < lap; d += 5) {
     const v = point(d);
-    outline.lineTo(40 + v.x * 0.59, 113 + v.z * 0.52);
+    outline.lineTo(...minimap(v));
   }
   outline.closePath();
   const elements = new Map();
@@ -218,7 +422,7 @@ function hud(i) {
     ref("strong").textContent =
       (split ? "P" + (i + 1) + " · " : "") + place + "/" + players.length;
     ref("span").textContent =
-      "LAP " + Math.min(2, 1 + Math.floor(p.d / lap)) + "/2";
+      "LAP " + Math.min(laps(), 1 + Math.floor(p.d / lap)) + "/" + laps();
     ref("time").textContent = format(p.done || Math.max(0, elapsed));
     ref(".speed b").textContent = Math.round(p.v * 3.6);
     ref(".speed").style.setProperty("--power", (p.v / 65) * 100 + "%");
@@ -235,7 +439,9 @@ function hud(i) {
           ? "Turbo!"
           : elapsed > 0 && elapsed < 4
             ? "Hold GO to speed up"
-            : "";
+            : cupEvent()
+              ? challenge(cupEvent(), p, elapsed)
+              : "";
     ctx.clearRect(0, 0, 300, 220);
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#adccdb";
@@ -243,7 +449,7 @@ function hud(i) {
     for (const o of [...players.filter((o) => o !== p), p]) {
       const v = point(o.d, o.x);
       ctx.beginPath();
-      ctx.arc(40 + v.x * 0.59, 113 + v.z * 0.52, o === p ? 13 : 9, 0, 7);
+      ctx.arc(...minimap(v), o === p ? 13 : 9, 0, 7);
       ctx.fillStyle = paint[o.color];
       ctx.fill();
       ctx.strokeStyle = o === p ? "white" : "#152337";
@@ -262,13 +468,14 @@ function start(match) {
   $("race").hidden = false;
   const me = choices[0],
     second = choices[1];
-  players = [driver(me.car, me.color, match?.slot || 0)];
+  players = [{ ...driver(me.car, me.color, match?.slot || 0), kit: me.kit }];
   if (match) players.push(driver(match.car, match.color, 1 - match.slot));
-  else if (split) players.push(driver(second.car, second.color, 1));
+  else if (split)
+    players.push({ ...driver(second.car, second.color, 1), kit: second.kit });
   else
     for (let i = 0; i < 3; i++) {
       const p = driver(
-        (me.car + i + 1) % 3,
+        (me.car + i + 1) % cars.length,
         (me.color + i + 1) % paint.length,
         i !== 1,
       );
@@ -380,7 +587,8 @@ function frame(now) {
       const k = bend(p.d);
       advance(
         p,
-        inputs[i] || bot(p, i - 1, k),
+        inputs[i] ||
+          bot(p, i - 1, k, cupEvent() ? Math.floor(level / 2) - 3 : 0),
         k,
         Math.min(step, elapsed),
         elapsed,
@@ -413,20 +621,29 @@ function end() {
   const order = players
     .slice()
     .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.d - a.d);
+  const cleared =
+    cupEvent() && passed(cupEvent(), players[0], order.indexOf(players[0]) + 1);
+  const unlocked = cleared && profile.completed === level;
+  if (unlocked) profile.completed++;
   const pb = !split && (!best || t < best);
   if (pb) {
     best = t;
-    try {
-      localStorage.setItem("shire.gp.best.1", String(best));
-    } catch {}
+    profile.times[timeKey()] = t;
   }
-  const result = split
-    ? players[0].done === players[1].done
-      ? "Dead heat!"
-      : (order[0] === players[0] ? "Player 1" : "Player 2") + " wins!"
-    : order[0] === players[0]
-      ? "You won!"
-      : "Race complete";
+  save();
+  const result = cupEvent()
+    ? cleared
+      ? level === 7
+        ? "Cup champion!"
+        : "Level complete!"
+      : "Try again"
+    : split
+      ? players[0].done === players[1].done
+        ? "Dead heat!"
+        : (order[0] === players[0] ? "Player 1" : "Player 2") + " wins!"
+      : order[0] === players[0]
+        ? "You won!"
+        : "Race complete";
   popup(
     result,
     order
@@ -446,15 +663,36 @@ function end() {
           (p.done ? format(p.done) : Math.ceil(finish - p.d) + " m left") +
           "</p>",
       )
-      .join("") + (pb ? "<p><b>New personal best!</b></p>" : ""),
+      .join("") +
+      (pb ? "<p><b>New personal best!</b></p>" : "") +
+      (cupEvent()
+        ? "<p>" +
+          cupEvent().goal +
+          (cupEvent().boosts || cupEvent().hits != null
+            ? " · " + challenge(cupEvent(), players[0], t)
+            : "") +
+          "</p>"
+        : "") +
+      (unlocked ? "<p><b>Unlocked " + prize(level + 1) + "</b></p>" : "") +
+      (!storeOK
+        ? "<p>Storage unavailable. Progress lasts for this session.</p>"
+        : ""),
     [
+      ...(cleared && level < 7
+        ? [
+            [
+              "Next level",
+              () => selectCourse(levels[level + 1].track, level + 1),
+            ],
+          ]
+        : []),
       ["Race again", () => start()],
       ["Garage", menu],
     ],
   );
 }
 addEventListener("resize", () => {
-  if (view) {
+  if (view && phase !== "loading") {
     view.resize();
     view.draw(players, phase === "garage", split && phase !== "garage");
   }
@@ -597,6 +835,7 @@ async function init() {
     $("garage").hidden = false;
     if (online) {
       $("modes").hidden = true;
+      $("toolbar").hidden = true;
       $("online").hidden = false;
       $("pause").textContent = "⋯";
       $("pause").setAttribute("aria-label", "Race options");

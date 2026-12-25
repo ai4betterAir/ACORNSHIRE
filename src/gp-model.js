@@ -1,3 +1,4 @@
+import { circuits } from "./gp-tour.js";
 // Distances in metres, time in seconds. Positive x is the driver's right.
 export const cars = [
   { name: "Marlin GT", type: "All-round coupé", max: 53, acc: 11, grip: 1.02 },
@@ -9,6 +10,15 @@ export const cars = [
     grip: 1.22,
   },
   { name: "Skyrill S", type: "Long-tail racer", max: 57, acc: 9, grip: 0.88 },
+  { name: "Solara RS", type: "Open speedster", max: 54, acc: 12, grip: 1.08 },
+  {
+    name: "Ridgeline X",
+    type: "4×4 rally truck",
+    max: 48,
+    acc: 14,
+    grip: 1.31,
+  },
+  { name: "Vortex P1", type: "Track prototype", max: 60, acc: 8, grip: 0.93 },
 ];
 export const paint = [
   "#f63718",
@@ -18,9 +28,9 @@ export const paint = [
   "#daefff",
   "#9b42ed",
 ];
-export const lap = 1200,
+export let lap = 1200,
   finish = lap * 2;
-export const pads = [
+export let pads = [
   [88, -3],
   [271, 3],
   [492, -2.8],
@@ -28,6 +38,18 @@ export const pads = [
   [901, -3],
   [1082, 2.5],
 ];
+const originalPads = pads;
+export function course(id, laps = 2) {
+  lap = circuits[id].length;
+  finish = lap * laps;
+  pads =
+    id === 0
+      ? originalPads
+      : originalPads.map(([m, x], i) => [
+          Math.round(((m + i * 4) * lap) / 1200),
+          x * (id % 2 ? -1 : 1),
+        ]);
+}
 export const clamp = (x, l, h) => Math.max(l, Math.min(h, x));
 export function driver(car, color, side) {
   return {
@@ -42,6 +64,8 @@ export function driver(car, color, side) {
     turn: 0,
     done: 0,
     brake: false,
+    boosts: 0,
+    hits: 0,
   };
 }
 // Steering assist follows the general direction of the road. At speed,
@@ -71,7 +95,10 @@ export function advance(p, input, bend, dt, elapsed) {
     Math.min(1, dt * 7);
   p.x += p.dx * dt;
   if (Math.abs(p.x) > 5.8) {
-    if (!p.hit) p.v *= 0.64;
+    if (!p.hit) {
+      p.v *= 0.64;
+      p.hits++;
+    }
     p.x = Math.sign(p.x) * 5.64;
     p.dx = -Math.sign(p.x) * 5;
     if (!p.hit) p.hit = 0.65;
@@ -81,7 +108,10 @@ export function advance(p, input, bend, dt, elapsed) {
   p.d += dt * (p.v + speed) * 0.5;
   for (const [m, x] of pads) {
     const pad = m + Math.floor(before / lap) * lap;
-    if (before < pad && p.d >= pad && Math.abs(x - p.x) < 1.85) p.boost = 2.15;
+    if (before < pad && p.d >= pad && Math.abs(x - p.x) < 1.85) {
+      p.boost = 2.15;
+      p.boosts++;
+    }
   }
   if (p.d >= finish) {
     p.done = elapsed - (p.d - finish) / Math.max(0.1, p.v);
@@ -89,21 +119,21 @@ export function advance(p, input, bend, dt, elapsed) {
     p.v = 0;
   }
 }
-export function bot(p, i, bend) {
+export function bot(p, i, bend, difficulty = 0) {
   const at = p.d % lap,
     next = pads.find(([m]) => m >= at);
-  const m = next?.[0];
+  const m = pads.indexOf(next);
   const target =
     next &&
     next[0] - at < 65 &&
-    (i === 0 ? m !== 271 && m !== 901 : i === 1 && m === 492)
+    (i === 0 ? m !== 1 && m !== 4 : i === 1 && m === 2)
       ? next[1]
       : [1.3, -2, 3][i] + Math.sin(p.d * 0.022 + i) * 1.1;
   const diff = target - p.x - p.dx * 0.18 + bend * p.v * p.v * 0.018;
   return {
     left: diff < -0.32,
     right: diff > 0.32,
-    gas: p.v < [44, 40, 36][i] - Math.min(7, Math.abs(bend) * 190),
+    gas: p.v < [44, 40, 36][i] + difficulty - Math.min(7, Math.abs(bend) * 190),
     brake: false,
   };
 }

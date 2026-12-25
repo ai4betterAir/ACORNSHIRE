@@ -11,46 +11,59 @@ import * as T from "three";
 import { vehicle, V, part, box, batch, rod } from "./gp-cars.js";
 import { lap, pads, clamp } from "./gp-model.js";
 
-const path = new T.CatmullRomCurve3(
-  [
-    [0, 0, 0],
-    [0, 0, -95],
-    [45, 3, -166],
-    [153, 8, -169],
-    [208, 10, -84],
-    [302, 5, -59],
-    [360, 2, 18],
-    [307, 0, 95],
-    [207, 1, 99],
-    [114, 4, 163],
-    [14, 2, 114],
-  ].map((p) => V(...p)),
-  true,
-);
-path.arcLengthDivisions = 2500;
-const scale = lap / path.getLength();
-const at = (d) =>
-  path.getPointAt((((d % lap) + lap) % lap) / lap).multiplyScalar(scale);
-const samples = Array.from({ length: lap * 2 }, (_, i) => {
-  const d = i * 0.5,
-    t = at(d + 0.3)
-      .sub(at(d - 0.3))
-      .normalize(),
-    right = V(-t.z, 0, t.x).normalize();
-  return {
-    pos: at(d),
-    t,
-    right,
-    up: right.clone().cross(t),
-    q: new T.Quaternion().setFromRotationMatrix(
-      new T.Matrix4().makeBasis(
-        right,
-        right.clone().cross(t),
-        t.clone().negate(),
+import { circuits } from "./gp-tour.js";
+import { course } from "./gp-model.js";
+import { landmarks } from "./gp-landmarks.js";
+let samples, mapBounds;
+export function configure(id, laps) {
+  course(id, laps);
+  const path = new T.CatmullRomCurve3(
+    circuits[id].points.map((p) => V(...p)),
+    true,
+  );
+  path.arcLengthDivisions = path.points.length * 512;
+  const scale = lap / path.getLength();
+  const at = (d) =>
+    path.getPointAt((((d % lap) + lap) % lap) / lap).multiplyScalar(scale);
+  samples = Array.from({ length: lap * 2 }, (_, i) => {
+    const d = i * 0.5,
+      t = at(d + 0.3)
+        .sub(at(d - 0.3))
+        .normalize(),
+      right = V(-t.z, 0, t.x).normalize();
+    return {
+      pos: at(d),
+      t,
+      right,
+      up: right.clone().cross(t),
+      q: new T.Quaternion().setFromRotationMatrix(
+        new T.Matrix4().makeBasis(
+          right,
+          right.clone().cross(t),
+          t.clone().negate(),
+        ),
       ),
-    ),
+    };
+  });
+  const x = samples.map((p) => p.pos.x),
+    z = samples.map((p) => p.pos.z);
+  const left = Math.min(...x),
+    right = Math.max(...x),
+    top = Math.min(...z),
+    bottom = Math.max(...z);
+  mapBounds = {
+    x: (left + right) / 2,
+    z: (top + bottom) / 2,
+    scale: Math.min(250 / (right - left), 174 / (bottom - top)),
   };
-});
+}
+configure(0, 2);
+export function minimap(p) {
+  return [
+    150 + (p.x - mapBounds.x) * mapBounds.scale,
+    110 + (p.z - mapBounds.z) * mapBounds.scale,
+  ];
+}
 function sample(d) {
   return samples[
     ((Math.floor(d * 2) % samples.length) + samples.length) % samples.length
@@ -69,7 +82,7 @@ export function bend(d) {
     b = sample(d + 4).t;
   return (a.x * b.z - a.z * b.x) / 8;
 }
-function terrain(scene, assets, renderer) {
+function terrain(scene, assets, renderer, id) {
   const root = new T.Group();
   scene.add(root);
   const cache = new Map(),
@@ -86,7 +99,7 @@ function terrain(scene, assets, renderer) {
     dark = mat(0x132641),
     gold = mat(0xffbe19),
     metal = mat(0x88949c);
-  const road = asphalt(assets.track, renderer);
+  const road = asphalt(assets.track, renderer, id);
   const roadUV = [];
   // All ribbons share distance samples with physics and the minimap.
   const strips = new Map();
@@ -106,7 +119,15 @@ function terrain(scene, assets, renderer) {
     for (const s of [-1, 1]) {
       strip(white, d, d + 2, 6.06 * s, 6.21 * s, 0.019);
       strip(d % 4 ? red : white, d, d + 2, 6.21 * s, 7 * s, 0.018, 0.09);
-      strip(mat(0x698440), d, d + 2, s * 7, s * 13, 0.05, -0.44);
+      strip(
+        mat([0x698440, 0x628439, 0xd18a4c, 0x303b54][id]),
+        d,
+        d + 2,
+        s * 7,
+        s * 13,
+        0.05,
+        -0.44,
+      );
       strip(mat(0xa49d89), d, d + 2, s * 13, s * 13, -0.44, -1.2);
       strip(mat(0x645f56), d, d + 2, s * 12.87, s * 12.87, -1.2, -1.53);
       strip(mat(0x898477), d, d + 2, s * 12.7, s * 12.7, -1.53, -1.95);
@@ -161,15 +182,16 @@ function terrain(scene, assets, renderer) {
       part(scene, g, m).receiveShadow = true;
     } else part(root, g, m);
   }
-  const water = ocean(scene);
-  landscaping(scene, assets, point);
-  raceDetails(root, point, mat);
+  const water = ocean(scene, id);
+  if (id < 2) landscaping(scene, assets, point, id);
+  if (id === 0) raceDetails(root, point, mat);
+  else landmarks(root, id, point, mat);
   function hill(x, z, w, h, color) {
     const g = new T.SphereGeometry(1, 12, 7);
     g.scale(w, h, w * 0.81);
     part(root, g, mat(color), x, -7, z);
   }
-  for (const d of [51, 602, 1090]) {
+  for (const d of id === 0 ? [51, 602, 1090] : []) {
     const base = point(d, -31, -7);
     hill(base.x, base.z, 16, base.y + 16.6, 0x719b51);
     const h = base.y + 8.6,
@@ -258,23 +280,41 @@ function terrain(scene, assets, renderer) {
   gate.traverse((mesh) => {
     if (mesh.isMesh) mesh.castShadow = true;
   });
-  return water;
+  return { water, beams: road.userData.beams };
 }
-export async function circuit(canvas) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: false,
-  });
+export async function circuit(canvas, id = 0, laps = 2, previous = null) {
+  const assets = await loadCoast(id);
+  const renderer =
+    previous?.renderer ??
+    new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+    });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.12, 850);
-  const assets = await loadCoast();
-  const dome = atmosphere(scene, assets);
-  scene.fog = new T.FogExp2(0xb7d6e2, 0.0035);
-  const sun = new T.DirectionalLight(0xffe2b1, 2.7);
+  previous?.dispose();
+  configure(id, laps);
+  const dome = atmosphere(scene, assets, id);
+  scene.fog = new T.FogExp2(
+    [0xb7d6e2, 0xcde4f5, 0xffc792, 0x19294f][id],
+    0.0032,
+  );
+  const sun = new T.DirectionalLight(
+    [0xffe2b1, 0xeef9ff, 0xffbe80, 0x9bbfff][id],
+    id === 3 ? 1.22 : 2.7,
+  );
   sun.position.set(450, 226, -122);
   sun.target.position.set(180, 0, -4);
-  scene.add(sun, sun.target, new T.HemisphereLight(0xe5f4ff, 0xbdad9c, 1.05));
+  scene.add(
+    sun,
+    sun.target,
+    new T.HemisphereLight(
+      id === 3 ? 0x899afc : 0xe5f4ff,
+      id === 3 ? 0x553863 : 0xbdad9c,
+      1.05,
+    ),
+  );
   const side = Math.min(
     renderer.capabilities.maxTextureSize,
     innerWidth < 750 ? 2048 : 3072,
@@ -286,10 +326,10 @@ export async function circuit(canvas) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(side, side);
   Object.assign(sun.shadow.camera, {
-    left: -282,
-    right: 282,
-    bottom: -216,
-    top: 216,
+    left: -345,
+    right: 345,
+    bottom: -296,
+    top: 296,
     near: 55,
     far: 710,
   });
@@ -297,13 +337,16 @@ export async function circuit(canvas) {
   sun.shadow.normalBias = 0.061;
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
-  const water = terrain(scene, assets, renderer);
+  const { water, beams } = terrain(scene, assets, renderer, id);
   let fleet = [],
     angle = 0;
   function reset(players) {
     for (const car of fleet) {
       scene.remove(car.root);
       car.root.traverse((m) => {
+        if (m.isSprite) {
+          m.material.dispose();
+        }
         if (m.isMesh) {
           m.geometry.dispose();
           if (m.material.map && !m.material.transparent)
@@ -313,7 +356,7 @@ export async function circuit(canvas) {
       });
     }
     fleet = players.map((p) => {
-      const car = vehicle(p.car, p.color, dome.material.map);
+      const car = vehicle(p.car, p.color, dome.material.map, p.kit);
       scene.add(car.root);
       return car;
     });
@@ -356,8 +399,15 @@ export async function circuit(canvas) {
       car.root.quaternion.copy(sample(p.d).q);
       car.root.rotateY(menu ? angle : -p.dx * 0.019);
       car.glow(p.brake, p.boost);
-      car.body.rotation.z = p.turn * 0.044;
-      car.body.rotation.x = p.brake ? 0.024 : -0.006;
+      const load = p.v / 65;
+      car.body.rotation.z = load * (p.turn * 0.043 - bend(p.d) * 0.69);
+      // Suspension compression and pitch respond to speed, braking and kerbs.
+      car.body.position.y =
+        (p.car === 4 ? 0.082 : 0) +
+        load *
+          (0.005 * Math.sin(p.d * 1.28) +
+            (Math.abs(p.x) > 5.37 ? 0.014 * Math.cos(4 * p.d) : 0));
+      car.body.rotation.x = (p.brake ? -0.026 : p.boost ? 0.014 : 0.003) * load;
       car.red.color.set(p.brake ? 0xff9170 : 0xff1021);
       for (const wheel of car.wheels) {
         wheel.rotation.order = "YXZ";
@@ -381,8 +431,15 @@ export async function circuit(canvas) {
         const dist = narrow
           ? Math.max(1.46, 1.15 / a)
           : Math.max(1.02, 2.07 / a);
-        camera.position.copy(v).add(V(4.55, 1.27, -5.28).multiplyScalar(dist));
-        camera.lookAt(v.clone().add(V(0, 0.75, 0)));
+        camera.position.copy(v).add(
+          V(4.55, p.car === 4 ? 1.71 : 1.36, -5.28)
+            .applyAxisAngle(
+              V(0, 1, 0),
+              Math.atan2(-sample(p.d).t.x, -sample(p.d).t.z),
+            )
+            .multiplyScalar(dist),
+        );
+        camera.lookAt(v.clone().add(V(0, p.car === 4 ? 0.91 : 0.75, 0)));
         camera.setViewOffset(
           w,
           h,
@@ -404,11 +461,31 @@ export async function circuit(canvas) {
       });
       dome.position.copy(camera.position);
       water.value = performance.now() / 1000;
+      if (id === 3)
+        beams.forEach((beam, j) => {
+          const car = players[j];
+          if (!car || !fleet[j].root.visible || menu) beam.set(0, 0, 0, 0);
+          else beam.set(car.x, car.d, 1, car.brake ? 1.7 : 0.36);
+        });
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     }
   }
   return {
+    renderer,
+    dispose() {
+      reset([]);
+      scene.traverse((m) => {
+        m.geometry?.dispose();
+        m.material?.map?.dispose();
+        m.material?.dispose();
+        if (m.isInstancedMesh) m.dispose();
+      });
+      sun.shadow.dispose();
+      scene.environment.dispose();
+      Object.values(assets).forEach((tex) => tex.dispose());
+      renderer.renderLists.dispose();
+    },
     reset,
     draw,
     resize,

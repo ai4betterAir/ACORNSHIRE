@@ -8,8 +8,8 @@
     />
     <title>Coastline GP · Acorn Shire</title>
     <link rel="icon" href="art/shire.svg" />
-    <link rel="stylesheet" href="gp.css?v=2" />
-    <script defer src="gp.js?v=2"></script>
+    <link rel="stylesheet" href="gp.css?v=3" />
+    <script defer src="gp.js?v=3"></script>
   </head>
   <body>
     <canvas
@@ -18,7 +18,7 @@
     ></canvas>
     <div id="load" role="status">
       <span>COASTLINE <b>GP</b></span
-      >Loading Lighthouse Loop…
+      ><small id="loadingName">Loading Lighthouse Loop…</small>
     </div>
     <main id="garage" hidden>
       <header>
@@ -29,7 +29,7 @@
         <button id="help">How to race <b>?</b></button>
       </header>
       <section id="title">
-        <div class="over"><i></i> LIGHTHOUSE LOOP &nbsp; / &nbsp; 2 LAPS</div>
+        <div class="over"><i></i> <span id="where">LIGHTHOUSE LOOP</span></div>
         <h1>COASTLINE <span>GP</span></h1>
       </section>
       <button id="turnCar" aria-label="Rotate car 45 degrees">
@@ -44,18 +44,30 @@
           <label for="scope">Play Together</label>
           <select id="scope"></select>
         </div>
-        <div id="driver" class="over">CHOOSE YOUR CAR</div>
-        <div class="choose">
-          <button aria-label="Previous car" id="prev">‹</button>
-          <div aria-live="polite">
-            <h2 id="name"></h2>
-            <span id="type"></span>
+        <nav id="toolbar" aria-label="Race options">
+          <button id="routes">Tracks</button><button id="cup">Cup</button
+          ><button id="fit">Accessories</button>
+        </nav>
+        <section id="custom" hidden>
+          <h2>Accessories</h2>
+          <p>Win Cup levels to unlock more styles.</p>
+          <div id="fittings"></div>
+          <button id="doneKit" class="go">Done</button>
+        </section>
+        <div id="normal">
+          <div id="driver" class="over">CHOOSE YOUR CAR</div>
+          <div class="choose">
+            <button aria-label="Previous car" id="prev">‹</button>
+            <div aria-live="polite">
+              <h2 id="name"></h2>
+              <span id="type"></span>
+            </div>
+            <button aria-label="Next car" id="next">›</button>
           </div>
-          <button aria-label="Next car" id="next">›</button>
+          <div id="paint" aria-label="Car paint"></div>
+          <div id="specs"></div>
+          <button class="go" id="go">Start race</button>
         </div>
-        <div id="paint" aria-label="Car paint"></div>
-        <div id="specs"></div>
-        <button class="go" id="go">Start race</button>
         <div id="record"></div>
       </section>
     </main>

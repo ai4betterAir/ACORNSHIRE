@@ -87,10 +87,90 @@ def run(b,name,w,h):
  print(name,'independent controls, split screen, 2 laps and results PASS',flush=True)
  assert not errors,errors[:4]
  p.close()
+# The independent pilot simulates fixed 100 ms control intervals. No saved
+# progress is seeded. Keyboard events drive the production game to the finish.
+def cup_test(b,name,w,h):
+ import subprocess,json
+ scripts=json.loads(subprocess.check_output(['node','tests/gp-pilot.mjs']))
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.52,has_touch=name!='desk',is_mobile=name!='desk')
+ p.set_default_timeout(65000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.on('console',lambda e:errors.append(e.text[:150]) if e.type=='error' else None)
+ p.add_init_script(clock+"""
+ window.drive=(script,gas)=>{
+   t=performance.now();
+   const press=(key,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}));
+   const advance=()=>{t+=100;const tasks=[...queue.values()];queue.clear();for(const fn of tasks)fn(t)};
+   fast=true;
+   for(let j=0;j<30;j++)advance();
+   press("ArrowUp",gas);
+   for(const c of script+'--------------------'){
+     press("ArrowRight",c==="R");press("ArrowLeft",c==="L");advance();
+     if(document.getElementById('box').open)break;
+   }
+   fast=false;
+   for(const key of ['ArrowUp','ArrowRight','ArrowLeft'])press(key,false);
+ }
+ """)
+ def click(s):p.locator(s).evaluate('el=>el.click()')
+ def wait():
+  p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
+ def text(s):return p.locator(s).text_content()
+ p.goto(base+'gp.html');wait()
+ click('#fit')
+ assert p.locator('#part0 option').nth(3).evaluate('e=>e.disabled')
+ p.locator('#part0').evaluate("e=>{e.value='1';e.dispatchEvent(new Event('change'))}")
+ click('#doneKit')
+ click('#cup');assert p.locator('#route1').is_disabled();click('#route0');wait()
+ for n,run in enumerate(scripts):
+  if n:click('#next')
+  assert 'level '+str(n+1) in text('#go'),text('#go')
+  assert p.evaluate('()=>document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight+1')
+  if n==2:
+   click('#go');p.evaluate('tick(680)')
+   assert text('#box h2')=='Try again',text('#box h2')
+   click('#actions button:last-child');wait()
+   click('#cup');assert p.locator('#route3').is_disabled()
+   click('#actions button:last-child')
+  assert run['passed']
+  click('#go')
+  p.evaluate("args=>drive(...args)",[run['script'],n!=4])
+  assert text('#box h2') in ('Level complete!','Cup champion!'),(n,text('#box h2'),text('#info'))
+  assert 'Unlocked' in text('#info')
+  print(name,'Cup',n+1,'goal + reward PASS',flush=True)
+  if n<7:click('#actions button:first-child');wait()
+  else:click('#actions button:last-child');wait()
+ p.reload();wait()
+ assert text('#cup')=='Cup 8/8'
+ click('#fit');assert p.locator('#part0').input_value()=='1'
+ for g in range(5):
+  assert not p.locator('#part'+str(g)+' option').nth(3).evaluate('e=>e.disabled')
+  p.locator('#part'+str(g)).evaluate("e=>{e.value='3';e.dispatchEvent(new Event('change'))}")
+ click('#doneKit')
+ p.reload();wait();click('#fit')
+ assert all(p.locator('#part'+str(g)).input_value()=='3' for g in range(5))
+ click('#doneKit');click('#split')
+ for n in [1,2,3]:
+  click('#routes');click('#route'+str(n));wait()
+  assert 'Personal best' not in text('#record')
+  click('#go');click('#go')
+  assert p.locator('.view').count()==2
+  p.keyboard.down('ArrowUp');p.keyboard.down('w')
+  p.evaluate('tick(800)');p.keyboard.up('ArrowUp');p.keyboard.up('w')
+  assert 'wins' in text('#box h2') or 'heat' in text('#box h2')
+  click('#actions button:last-child');wait()
+  print(name,'split',n+1,'PASS',flush=True)
+ assert not errors,errors[:3]
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
-  if len(sys.argv)==1 or size[0] in sys.argv:run(b,*size)
+  if len(sys.argv)==1 or size[0] in sys.argv:
+   if not os.getenv('CUP_ONLY'):run(b,*size)
+   if not os.getenv('QUICK_ONLY'):cup_test(b,*size)
  b.close()
