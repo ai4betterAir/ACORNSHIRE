@@ -4,7 +4,7 @@ import {
   changeCar,
   originalLook,
   levels,
-  equipment,
+  fittings,
   prize,
   requirement,
   passed,
@@ -53,7 +53,7 @@ function parts() {
   const { car, kit } = choices[who];
   $("kitName").textContent = cars[car].name;
   $("fittings").replaceChildren();
-  equipment.forEach(([name, ...options], g) => {
+  fittings(car).forEach(([name, ...options], g) => {
     const row = document.createElement("label");
     row.textContent = name;
     const select = document.createElement("select");
@@ -71,7 +71,7 @@ function parts() {
       if (requirement(g, i) > profile.completed) return;
       kit[g] = i;
       save();
-      rotation = [0.8, 0, Math.PI, 0, 0, 0.8][g];
+      rotation = [0.8, 0, Math.PI, 0, 0, 0.8, car === 2 ? 0.68 : 0.22][g];
       view.turn(rotation);
       renderCar();
     };
@@ -371,6 +371,9 @@ $("next").onclick = () =>
   selectCar((choices[who].car + 1) % (online ? 3 : cars.length));
 const series = [
   [0, "marlin", "Ruby red coupé with twin graphite stripes"],
+  [1, "kestrel", "Azure rally hatch with white wheels and a roof scoop"],
+  [2, "skyrill", "Sunburst gold long-tail with a full-width wing"],
+  [3, "solara", "Violet speedster with bronze wheels and caramel seats"],
   [4, "ridgeline", "Teal pickup with an ivory roof and bronze rims"],
   [5, "vortex", "Pearl silver prototype with teal accents and a carbon wing"],
 ];

@@ -97,6 +97,14 @@ export const equipment = [
   ["Trim", "Standard", "Tow loops", "Rally lamps", "Carbon fins"],
   ["Spokes", "Original", "Six spoke", "Cross mesh", "Turbine"],
 ];
+const signatureParts = {
+  1: ["Roof", "Rally scoop", "Smooth", "Painted scoop"],
+  2: ["Accents", "Sunburst", "Ice white", "Copper"],
+  3: ["Seats", "Caramel", "Espresso", "Ivory"],
+};
+export function fittings(car) {
+  return signatureParts[car] ? [...equipment, signatureParts[car]] : equipment;
+}
 // First two options in each row are available immediately.
 export const prizes = [
   [0, 2],
@@ -170,7 +178,7 @@ export function passed(event, p, place) {
   );
 }
 export function requirement(group, option) {
-  if (option < 2 || (group === 0 && option === 4)) return 0;
+  if (group === 6 || option < 2 || (group === 0 && option === 4)) return 0;
   if (group === 5) return option === 2 ? 2 : 5;
   const i = prizes.findIndex(([a, b]) => group === a && option === b);
   return i < 0 ? (group === 1 ? 3 : 6) : i + 1;
@@ -211,7 +219,7 @@ export function restore(raw) {
   function loadSetup(d, car) {
     return {
       color: valid(d?.color) ? d.color : factoryPaint[car],
-      kit: equipment.map((row, g) => {
+      kit: fittings(car).map((row, g) => {
         const v = d?.kit?.[g];
         return Number.isInteger(v) &&
           v >= 0 &&
@@ -234,7 +242,7 @@ export function restore(raw) {
 }
 export const factoryPaint = [0, 1, 2, 5, 3, 4];
 export function originalLook(car) {
-  return { color: factoryPaint[car], kit: equipment.map(() => 0) };
+  return { color: factoryPaint[car], kit: fittings(car).map(() => 0) };
 }
 export function changeCar(driver, car) {
   if (driver.car === car) return;

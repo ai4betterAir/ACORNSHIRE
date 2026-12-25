@@ -1058,11 +1058,15 @@ header {
 #concept {
   display: block;
   width: 100%;
-  height: min(80vw, 56dvh);
+  height: min(80vw, 52dvh);
   object-fit: contain;
   margin: 12px auto;
   border-radius: 12px;
   background: #020b18;
+}
+.design-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .design-tabs button {
   flex: 1;
@@ -1141,5 +1145,71 @@ header {
   }
   #box:has(#concept) button {
     padding: 6px;
+  }
+}
+
+@media (max-height: 740px) {
+  #box:has(#concept) {
+    padding: 12px;
+  }
+  #concept {
+    height: min(75vw, 47dvh);
+    margin: 8px auto;
+  }
+  .design-tabs button {
+    font-size: 13px;
+    padding: 7px 2px;
+  }
+}
+@media (max-height: 525px) {
+  #box:has(#concept) {
+    width: min(96vw, 720px);
+    padding: 10px;
+  }
+  #box:has(#concept) #info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 12px;
+    margin: 5px 0;
+  }
+  #concept {
+    height: min(58dvh, 42vw);
+    margin: 0;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .design-tabs {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #box:has(#concept) p {
+    display: none;
+  }
+  #box:has(#concept) button {
+    padding: 7px 2px;
+  }
+  #fittings label {
+    margin: 3px 0;
+  }
+  #fittings select {
+    padding: 4px;
+  }
+  #panel:has(#part6):has(#normal[hidden]) {
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 360px) {
+  .design-tabs button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 380px) {
+  #garage:has(#normal[hidden]) #title {
+    display: none;
+  }
+  #garage:has(#normal[hidden]) #panel {
+    margin-top: 44px;
   }
 }

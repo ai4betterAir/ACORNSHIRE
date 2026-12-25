@@ -45,3 +45,58 @@ export function rod(root, mat, a, b, r, sides = 8, top = r) {
   m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
   return m;
 }
+
+export function surface(parent, mat, rows, cap = false) {
+  const g = new T.BufferGeometry(),
+    n = rows[0].length,
+    idx = [];
+  for (let i = 1; i < rows.length; i++)
+    for (let j = 1; j < n; j++) {
+      const k = i * n + j;
+      idx.push(k - n - 1, k - n, k, k - n - 1, k, k - 1);
+    }
+  if (cap)
+    for (const offset of [0, (rows.length - 1) * n])
+      for (let i = 1; i < n - 1; i++)
+        idx.push(offset, offset + i, offset + i + 1);
+  g.setAttribute("position", new T.Float32BufferAttribute(rows.flat(2), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return part(parent, g, mat);
+}
+export function loft(rows, steps = 4) {
+  const out = [];
+  for (let i = 0; i < rows.length - 1; i++)
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps;
+      out.push(
+        rows[i].map((b, k) => {
+          const a = rows[Math.max(i - 1, 0)][k],
+            c = rows[i + 1][k],
+            d = rows[Math.min(i + 2, rows.length - 1)][k];
+          return (
+            b +
+            0.5 *
+              t *
+              (c -
+                a +
+                t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+          );
+        }),
+      );
+    }
+  return [...out, rows.at(-1)];
+}
+export function path(parent, m, points, r, steps = 12) {
+  const arc = new T.CatmullRomCurve3(points.map((p) => V(...p)));
+  part(parent, new T.TubeGeometry(arc, steps, r, 6, false), m);
+}
+export function mirror(half) {
+  return [
+    ...half
+      .slice(1)
+      .reverse()
+      .map(([x, y, z]) => [-x, y, z]),
+    ...half,
+  ];
+}

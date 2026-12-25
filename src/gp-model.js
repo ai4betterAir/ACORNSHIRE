@@ -22,11 +22,11 @@ export const cars = [
 ];
 export const paint = [
   "#be1026",
-  "#1c85ff",
-  "#ffc124",
+  "#1262c8",
+  "#ffb91c",
   "#007774",
   "#e2e5eb",
-  "#9b42ed",
+  "#812894",
 ];
 export let lap = 1200,
   finish = lap * 2;

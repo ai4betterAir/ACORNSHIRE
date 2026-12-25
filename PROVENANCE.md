@@ -73,4 +73,4 @@ The cars, Lighthouse Loop, lighthouse, bridge geometry, boats, race interface an
 
 The three additional routes and their scenery, vehicle parts, and the speedster, rally truck and prototype are original Three.js geometry. The alpine, canyon and harbour night panoramas and the isolated alpine fir were created with OpenAI image generation and encoded as WebP. The locations and models are fictional.
 
-The Marlin GT, Ridgeline X and Vortex P1 design sheets were generated for this game with OpenAI image generation and encoded as WebP. The Design studio shows these as concept art. Their playable 3D counterparts are built from original body sections, glazing, trim, lights, wheel and accessory geometry in the GP source files. The garage and race use the same geometry.
+The Marlin GT, Kestrel R, Skyrill S, Solara RS, Ridgeline X and Vortex P1 design sheets were generated for this game with OpenAI image generation and encoded as WebP. The Design studio shows these as concept art. Their playable 3D counterparts are built from original body sections, glazing, trim, lights, wheel and accessory geometry in the GP source files. The garage and race use the same geometry.

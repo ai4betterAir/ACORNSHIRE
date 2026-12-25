@@ -175,7 +175,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=4')
+ p.goto(base+'gp.html?v=5')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -193,8 +193,13 @@ def studio_test(b,name,w,h):
  def prefs():return p.evaluate("JSON.parse(localStorage.getItem('shire.gp.cup.1')).drivers[0]")
  wait()
  p.evaluate("document.fonts.ready")
- for i,(car,index,color,route) in enumerate([('Marlin GT',0,0,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3)]):
-  if route:
+ cars=[('Marlin GT',0,0,0),('Kestrel R',1,1,1),('Skyrill S',2,2,2),('Solara RS',3,5,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3)]
+ indexes=[1,2,3] if os.getenv('SERIES_ONLY') else range(6)
+ current=0
+ for i in indexes:
+  car,index,color,route=cars[i]
+  if route!=current:
+   current=route
    press('#routes')
    p.locator('#route'+str(route)).evaluate('el=>el.click()')
    wait()
@@ -212,11 +217,15 @@ def studio_test(b,name,w,h):
   pick(0,1)
   pick(3,1)
   pick(5,1)
-  assert prefs()['kit']==[1,0,0,1,0,1]
+  extra=index in (1,2,3)
+  if extra:pick(6,2)
+  assert prefs()['kit']==[1,0,0,1,0,1]+([2] if extra else [])
+
   snap('kit'+str(index))
   press('#factory')
-  assert prefs()['color']==color and prefs()['kit']==[0]*6
+  assert prefs()['color']==color and prefs()['kit']==[0]*(7 if extra else 6)
   pick(1,1)
+  if extra:pick(6,1)
   press('#doneKit')
   press('#go')
   p.keyboard.down('ArrowUp')
@@ -235,8 +244,13 @@ def studio_test(b,name,w,h):
   print(name,car,'design + kit + reset + race PASS',flush=True)
  p.reload()
  wait()
- press('#next')
- assert prefs()['car']==0 and prefs()['kit'][1]==1
+ assert prefs()['car']==indexes[-1] and prefs()['kit'][1]==1
+ for car in indexes[:-1]:
+  assert prefs()['setups'][str(car)]['kit'][1]==1
+ press('#designs')
+ press('.design-tabs button:nth-child(2)')
+ press('#actions button:first-child')
+ assert prefs()['car']==1 and prefs()['kit'][6]==1
  assert not errors,errors[:4]
  p.close()
 
