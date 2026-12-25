@@ -2171,4 +2171,4 @@ export function renderLeg(f, t) {
 }
 
 // Shared original courier and vehicle meshes for the connected valley.
-export {courier, skiff, group, box, cyl, oval, hoop, bake, shadow, glow, bar, V};
+export {fabric, courier, skiff, group, box, cyl, oval, hoop, bake, shadow, glow, bar, V};

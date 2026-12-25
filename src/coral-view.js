@@ -1,3 +1,5 @@
+import { aircraft } from "./aircraft.js";
+import { airSlots } from "./locker.js";
 import * as T from "three";
 import {
   courier,
@@ -418,23 +420,25 @@ export function harbourView(canvas, look) {
     size(w, h, 36);
     dispose(previewGroup);
     const g = (previewGroup = group(studio)),
+      air = airSlots.includes(slot),
       person = ["coat", "pack"].includes(slot),
       car = ["paint", "tyres"].includes(slot);
-    if (person) courier(g, dressed(look, wear), false);
+    if (air) aircraft(g, wear, look, true);
+    else if (person) courier(g, dressed(look, wear), false);
     else if (car) jeep(g, items[wear.paint].color, wear.tyres === "grip");
     else {
       const m = craft(g, wear, look);
       m.rod.rotation.x = -0.93;
       m.cargo.visible = false;
     }
-    const radius = person ? 1.23 : car ? 2.95 : 3.51;
+    const radius = air ? 6.4 : person ? 1.23 : car ? 2.95 : 3.51;
     const d = Math.max(
-      person ? 4.68 : car ? 7.45 : 7.96,
+      air ? 14 : person ? 4.68 : car ? 7.45 : 7.96,
       (radius * 3.4) / camera.aspect,
     );
     shadow(g, person || car ? -0.06 : -0.35, radius * 0.58);
     g.rotation.y = angle + (slot === "pack" ? 0 : PI);
-    const y = person ? 1.14 : 1.25;
+    const y = air ? 1.76 : person ? 1.14 : 1.25;
     camera.position.set(0, y + d * 0.28, d);
     camera.lookAt(0, y, 0);
     r.render(studio, camera);

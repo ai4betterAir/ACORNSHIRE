@@ -1,4 +1,8 @@
 import {
+  Plane,
+  Settings,
+  Feather,
+  Wind,
   Sailboat,
   Fish,
   ShipWheel,
@@ -20,6 +24,7 @@ import {
 } from "lucide";
 import * as C from "./coral-model.js";
 import {
+  airSlots,
   catalog,
   items,
   syncLocker,
@@ -47,6 +52,7 @@ function icon([, attrs, nodes]) {
 }
 const button = (a, label, cls = "", disabled = false) =>
   `<button data-do="${a}" class="${cls}" ${disabled ? "disabled" : ""}>${label}</button>`;
+const hangar = location.hash === "#hangar";
 const levels = '<a href="campaign.html">All levels</a>';
 const row = (...buttons) => '<div class="row">' + buttons.join("") + "</div>";
 const gold = (n) => n.toLocaleString("en-AU");
@@ -68,8 +74,8 @@ let s = C.fresh(read(portKey)),
   view,
   started = false;
 let tab = "garage",
-  slot = "boat",
-  chosen = l.wear.boat,
+  slot = hangar ? "aircraft" : "boat",
+  chosen = l.wear[slot],
   angle = 0.78;
 function save() {
   s.dirty = false;
@@ -151,7 +157,7 @@ function completed() {
     `<small>Level 05 &nbsp; / &nbsp; 10 missions complete</small><h2>Safe harbour!</h2>
  <p>All six fishing spots are open. Choose a species in your inventory to set a course.</p>
  <div class="strip">${icon(Trophy)} Best sprint · ${s.best.toFixed(1)} s</div>
- ${button("inventory", "Choose a fishing spot", "gold")}${row(button("resume", "Free sail"), button("rewards", "Rewards"))}${levels}`,
+ ${button("inventory", "Choose a fishing spot", "gold")}${row(button("resume", "Free sail"), button("rewards", "Rewards"))}<a href="sky.html">06 · Skyreach Peaks →</a>${levels}`,
   );
 }
 function journal() {
@@ -163,6 +169,10 @@ function journal() {
   );
 }
 const labels = {
+  aircraft: "Aircraft",
+  engine: "Props",
+  foil: "Wings",
+  trail: "Trails",
   boat: "Boats",
   fit: "Handling",
   rod: "Rods",
@@ -173,6 +183,10 @@ const labels = {
   tyres: "Tyres",
 };
 const icons = {
+  aircraft: Plane,
+  engine: Settings,
+  foil: Feather,
+  trail: Wind,
   boat: Sailboat,
   fit: ShipWheel,
   rod: Fish,
@@ -195,7 +209,7 @@ function garage() {
   return `<div class="shop">
  <div class="show">
  <div id="stage">${button("rotate", icon(RotateCw) + " Turn", "rotate")}</div>
- <div class="caption"><small>${i.slot === "tyres" ? "Emerald Valley" : i.slot === "paint" ? "Valley & harbour" : i.slot === "coat" || i.slot === "pack" ? "All adventures" : "Coral Harbour"}</small>
+ <div class="caption"><small>${airSlots.includes(i.slot) ? "Skyreach Peaks" : i.slot === "tyres" ? "Emerald Valley" : i.slot === "paint" ? "Valley & harbour" : i.slot === "coat" || i.slot === "pack" ? "All adventures" : "Coral Harbour"}</small>
  <h2>${i.name}</h2><p>${i.description}</p>
  ${button("equip", equipped ? icon(Check) + "Equipped" : owned ? "Equip" : short > 0 ? "Need " + gold(short) + " more spools" : "Buy & equip · " + i.cost + " spools", "gold", equipped || (!owned && short > 0))}</div>
  </div>
@@ -250,12 +264,14 @@ function rewards(v) {
     ["Emerald Valley", l.valley, 10, v.valley],
     ["Coral Harbour", l.port, 10, v.harbour],
     ["Fish species", l.species, 6, v.research],
+    ["Skyreach Peaks", l.sky, 10, v.flight],
   ];
   const badges = [
     ["Star collector", l.stars === 9],
     ["Beacon keeper", l.valley === 10],
     ["Harbour master", l.port === 10],
     ["Reef naturalist", l.species === 6],
+    ["Alpine ace", l.sky === 10],
   ];
   return `<div class="inventory"><div><small>Current rank · ${gold(v.xp)} XP</small><h2>${v.rank}</h2>
  <p>Each new star earns 100 spools. Complete missions and discover species for more. Rewards count once.</p><div class="list">
@@ -263,14 +279,14 @@ function rewards(v) {
  <article>Garage purchases<b>−${gold(v.spent)}</b></article><article class="now">Available spools<b>${gold(v.balance)}</b></article></div></div>
  <div><h2>Badges</h2><p>Finish each collection to earn its badge.</p><div class="list">
  ${badges.map(([name, got], i) => `<article class="${got ? "now" : ""}">${icon(got ? Trophy : LockKeyhole)}${name}<b>${sources[i][1]}/${sources[i][2]}</b></article>`).join("")}</div>
- <p>Best tide sprint · ${s.best ? s.best.toFixed(1) + " s" : "No time yet"}</p>${button("journal", "See missions", "gold")}</div></div>`;
+ <p>Best tide sprint · ${s.best ? s.best.toFixed(1) + " s" : "No time yet"}</p>${hangar ? button("back", "Return to flight", "gold") : button("journal", "See missions", "gold")}</div></div>`;
 }
 function store(which) {
   setMode("store");
   tab = which;
   const v = totals(l);
   $("screen").innerHTML = `<section class="panel warehouse">
- <header>${button("back", icon(ChevronLeft) + (started ? "Resume" : "Harbour"))}<strong>${icon(Shell)} ${gold(v.balance)} spools</strong>${levels}</header>
+ <header>${button("back", icon(ChevronLeft) + (hangar ? "Flight" : started ? "Resume" : "Harbour"))}<strong>${icon(Shell)} ${gold(v.balance)} spools</strong>${levels}</header>
  <nav>${[
    ["garage", Warehouse, "Garage"],
    ["inventory", Backpack, "Inventory"],
@@ -287,7 +303,8 @@ function store(which) {
 function action(a) {
   switch (a) {
     case "back":
-      started ? resume() : welcome();
+      if (hangar) location.assign("sky.html");
+      else started ? resume() : welcome();
       break;
     case "pause":
       pause();
@@ -617,7 +634,7 @@ window.addEventListener("resize", () => {
 });
 try {
   view = harbourView($("world"), look);
-  if (location.hash === "#garage") store("garage");
+  if (location.hash === "#garage" || hangar) store("garage");
   else welcome();
   requestAnimationFrame(frame);
 } catch (err) {

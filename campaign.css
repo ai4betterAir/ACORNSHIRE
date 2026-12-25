@@ -869,3 +869,44 @@ progress {
     font-size: 11px;
   }
 }
+@media (max-height: 850px) {
+  .map {
+    gap: 7px;
+  }
+  .map .level {
+    padding: 5px 11px;
+  }
+  .map .logo {
+    height: 11dvh;
+  }
+}
+@media (max-height: 700px) {
+  .map > p {
+    display: none;
+  }
+  .map .number {
+    height: 34px;
+    width: 34px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(715px, 100%);
+    margin: auto;
+    gap: 8px;
+  }
+  .map h1,
+  .map .row {
+    grid-column: 1/-1;
+  }
+  .map .level {
+    height: 52px;
+    font-size: 14px;
+    padding: 3px 6px;
+    gap: 6px;
+  }
+  .map .level small {
+    font-size: 10px;
+  }
+}

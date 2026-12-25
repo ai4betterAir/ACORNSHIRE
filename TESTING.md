@@ -42,3 +42,11 @@ This Chromium test selects Guide, holds touch or keyboard acceleration, and pres
 Run `npm test` for migration, spending, replay protection, vessel handling, the three complete boat routes, fishing failures, guide routing and race recovery. With `npm start` running, use `python tests/coral.py` for Chromium at 390 × 844, 1024 × 768 and 1366 × 768. Append `phone`, `tablet` or `desk` for one viewport. Set `SPOOLWING_URL` to the published site root with a trailing slash to check Pages. The script accepts `CHROMIUM_PATH`, `DPR` and `SHOTS`.
 
 Each isolated browser profile starts with an empty wallet. The test checks unaffordable gear, handles all sixteen objectives, lands three species, finishes the sprint, buys equipment, selects a free fishing spot, reloads and replays. It drives the visible interface with touch or desktop input, automated action clicks and Space events. The accelerated clock and optional reduced render sampling are for software WebGL. These runs do not measure mobile hardware performance.
+
+## Skyreach Peaks
+
+Run `npm test` for all 27 aircraft, wing and propeller combinations, all gate restarts, the timed race, manual banking, stall recovery, the arch, terrain and landing checks. The tests also exercise migration from a pre-flight wallet, replay protection and buying all upgrades.
+
+With the local server running, run `python tests/sky.py` or append `phone`, `tablet` or `desk`. Set `SPOOLWING_URL` to the deployed site root with a trailing slash to check GitHub Pages. The test supports `CHROMIUM_PATH`, `DPR` and `SHOTS`. Isolated Chromium contexts use 390 × 844, 1024 × 768 and 1366 × 768 CSS pixels. The phone and tablet emulate touch. Software WebGL with an accelerated frame clock and reduced render sampling tests behaviour and layout. It does not benchmark physical hardware.
+
+The player starts with an empty wallet and the Sunlark. The test switches cameras and Guide, holds Power for take-off, lets Guide fly the route and taps the three actions. It checks all 22 objectives without a recovery, the race time, landing rate, survey image and badge. It buys the Kestrel, speed prop, lift slats and gold trails, verifies spending and balance separately, then checks the inventory, reload, free flight and replay.

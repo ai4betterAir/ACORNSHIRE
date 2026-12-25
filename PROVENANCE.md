@@ -50,3 +50,7 @@ The landscape, roads, buildings, jeep, terrain, water, markers, bridge and beaco
 ## Coral Harbour
 
 The islands, palm trees, docks, lighthouse, fishing tackle, fish, navigation markers, surface shader and boat modifications are built in code in `src/coral-view.js`. The garage uses the existing workshop illustration, jeep, faceless courier and skiff. The shared Three.js, Lucide and Nunito licences remain in `licences/`.
+
+## Skyreach Peaks
+
+The aircraft, propellers, airfoils, cockpit, wheels and tails are original procedural geometry in `src/aircraft.js`. The same models appear in the hangar and in flight. The terrain, clouds, runway, airport, balloons, observatory, arch, gates and parachute are built in `src/sky-view.js`. The level uses the project's existing faceless courier and local Three.js, Lucide and Nunito resources. The photograph in the flight log comes from the rendered game canvas.

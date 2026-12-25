@@ -13,7 +13,7 @@ const forward = { thrust: 1, turn: 0, guide: true };
 test("Previous stars and completed valley missions migrate once and survive replays", () => {
   const l = ledger({}, { marks: [3, 2, 1] }, { index: 27 });
   assert.equal(totals(l).balance, 2950);
-  assert.equal(catalog.length, 25);
+  assert.equal(catalog.length, 37);
   assert.equal(equip(l, "swift"), true);
   assert.equal(equip(l, "skiff"), true);
   assert.equal(equip(l, "swift"), true);

@@ -127,7 +127,7 @@ function home() {
   game.dataset.land = "home";
   ui.className = "";
   ui.innerHTML =
-    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Five adventures · One golden ribbon</p>' +
+    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Six adventures · One golden ribbon</p>' +
     stages
       .map((s, i) =>
         button(
@@ -160,6 +160,11 @@ function home() {
     button(
       "coral",
       '<span class="number">05</span><span>Coral Harbour<small>Boating · Fishing · 10 missions</small></span><b>Play ›</b>',
+      "level teal",
+    ) +
+    button(
+      "sky",
+      '<span class="number">06</span><span>Skyreach Peaks<small>Flying · 10 missions</small></span><b>Play ›</b>',
       "level teal",
     ) +
     row(
@@ -694,7 +699,8 @@ function pause() {
   );
 }
 function act(a) {
-  if (a === "valley") location.assign("valley.html");
+  if (a === "sky") location.assign("sky.html");
+  else if (a === "valley") location.assign("valley.html");
   else if (a === "coral" || a === "garage")
     location.assign("coral.html" + (a === "garage" ? "#garage" : ""));
   else if (a.startsWith("level")) {
