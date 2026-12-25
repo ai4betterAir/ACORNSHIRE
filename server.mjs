@@ -149,7 +149,7 @@ export function makeServer() {
     const file = path === "/" ? "index.html" : path.slice(1);
     if (
       req.method === "GET" &&
-      /^((index|campaign)\.html|(game|campaign)\.(css|js)|art\/[\w-]+\.(webp|woff2))$/.test(file)
+      /^((index|campaign|valley)\.html|(game|campaign|valley)\.(css|js)|art\/[\w-]+\.(webp|woff2))$/.test(file)
     ) {
       try {
         return send(

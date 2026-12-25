@@ -126,7 +126,7 @@ function home() {
   game.dataset.land = "home";
   ui.className = "";
   ui.innerHTML =
-    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Three deliveries · One golden ribbon</p>' +
+    '<div class="map"><img class="logo" alt="SPOOLWING" src="art/logo.webp"><h1>The Beacon Run</h1><p>Four adventures · One golden ribbon</p>' +
     stages
       .map((s, i) =>
         button(
@@ -151,6 +151,11 @@ function home() {
         ),
       )
       .join("") +
+    button(
+      "valley",
+      '<span class="number">04</span><span>Emerald Valley<small>Open world · 10 missions</small></span><b>Play ›</b>',
+      "level teal",
+    ) +
     row(button("title", "Main menu"), button("kit", "Accessories", "teal")) +
     '<p style="font-size:13px">' +
     (persistent
@@ -650,8 +655,8 @@ function finish() {
       row(
         button("map", "Levels"),
         button(
-          "level" + (stage === 2 ? 0 : stage + 1),
-          stage === 2 ? "Replay level 1" : "Level " + (stage + 2),
+          stage === 2 ? "valley" : "level" + (stage + 1),
+          stage === 2 ? "Level 4" : "Level " + (stage + 2),
           "primary",
         ),
       ),
@@ -677,7 +682,8 @@ function pause() {
   );
 }
 function act(a) {
-  if (a.startsWith("level")) {
+  if (a === "valley") location.assign("valley.html");
+  else if (a.startsWith("level")) {
     stage = +a.at(-1);
     if (stage > state.cleared) return;
     run = [...(state.checkpoints[stage] || [])];

@@ -8,7 +8,7 @@ A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build 
 
 ## Play
 
-[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for the three solo deliveries or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for three deliveries and an open-world adventure or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
 
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
@@ -18,7 +18,7 @@ Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape g
 
 ## The Beacon Run
 
-[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each level to unlock the next. A station saves completed legs. A reload during a leg takes you back to its start.
+[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each delivery to unlock the next. Emerald Valley can also be started directly. A station saves completed legs. A reload during a leg takes you back to its start.
 
 | Level | Route | Spools needed in each leg | Unlock |
 | --- | --- | --- | --- |
@@ -31,6 +31,25 @@ Tap once per lane or use Left and Right. Hold the action button or Space for a b
 The Coastal kit reduces drift and the Alpine kit sharpens steering. Preview each vehicle under Accessories. Equip the brass hook for one rescue or the tempo dial for 25% slower travel. Collect the seventh spool directly to earn a rescue for the next leg. Release the brake at this ring on water.
 
 A delivery earns one star. Collect six or more spools on every leg for another. Completing an entire short route earns the third. Replay to improve your best result.
+
+## Level 4 · Emerald Valley
+
+[Open Emerald Valley](https://ai4betterair.github.io/KITEVERSE/valley.html) or choose **04** on the campaign map. Take the jeep from the garage, deliver three parcels, cover three road surfaces and rebuild the river bridge. Visit the mountain lookout, board the skiff, find the cave blueprint, pass both flight hoops and land at the airfield. Finish the 95-second road challenge and bring the golden lens to the beacon. Ten missions award 2,350 spools in total.
+
+**Start with Guide** assists with steering and flight altitude. Hold Walk or Go to move, slow near each marker and tap the gold action. Steering manually overrides the guide. The guide points directly to the next marker. If you take a detour, steer around buildings yourself or select **Pause → Recover vehicle**.
+
+| Action | Keyboard | Touch |
+|---|---|---|
+| Move and turn | W, A, D or arrows | Walk or Go and turn arrows |
+| Brake and reverse | S or Down | Brake |
+| Interact, board or exit | E | Gold action button |
+| Climb or descend | Space or Shift | Climb or Dive |
+| Camera, headlights, guide | C, L, G | Camera, Lights, Guide |
+| Map, pause, recover | M, Escape, R | Map, pause button, Recover vehicle |
+
+Open **Free explore** to visit the garage, marina, island, runway or lookout via the map. Before completion this is a separate excursion. Use **Pause → Return to missions** to resume. Completing the journey retains the jeep and station access, adds the explorer pack trim and improves off-road traction.
+
+The valley has a separate browser save under `spoolwing.valley.1`. It reads the campaign's chosen colours. Completed tasks persist, and reloading during the timed challenge sends the player to the starting line. The valley is a single-player experience. The portable original harbour file does not include it.
 
 ## Controls
 

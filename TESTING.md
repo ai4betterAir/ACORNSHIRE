@@ -30,3 +30,9 @@ Run `python tests/flight_art.py` with the server running. The optional arguments
 Run `python tests/campaign.py` against the local server after `npm run build`. Optional arguments are `phone`, `tablet` and `desk`. Set `SHOTS` for the screenshot directory or `DPR` for render scale. The three Chromium viewports are 390 × 844, 1024 × 768 and 1366 × 768. The phone and tablet use touch input for the menus. The pilot follows on-screen instructions with lane buttons and Space using an accelerated clock. The checks cover seven legs, equipment locks, route images, checkpoint reloads, all three rewards, nine stars and returning to the title. The run checks gameplay and layout. It does not benchmark physical hardware.
 
 `npm test` also checks all fourteen routes, tool and kit combinations, brake thresholds, drift, slope acceleration and wave height. The independent runs use three simulation step sizes.
+
+## Emerald Valley
+
+Run `npm test` to check routing, rewards, checks after a reload, vehicle handling, bridge restrictions and race recovery. Run `python tests/valley.py` with the Node server running to play Level 4 from the campaign menu at 390 × 844, 1024 × 768 and 1366 × 768. To check one size, append `phone`, `tablet` or `desk`.
+
+This Chromium test selects Guide, holds touch or keyboard acceleration, and presses the on-screen mission buttons automatically. It checks all 27 objectives in order, rewards, the timed race, saved completion, map travel and the log. `DPR` sets the renderer sampling ratio. The test advances the clock and uses software WebGL, so its results measure behaviour and layout rather than hardware frame rate.

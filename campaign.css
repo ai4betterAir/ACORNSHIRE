@@ -796,3 +796,36 @@ progress {
     max-width: 27%;
   }
 }
+@media (max-height: 720px) {
+  .map {
+    gap: 7px;
+  }
+  .map .logo {
+    height: 12dvh;
+  }
+  .map .level {
+    padding: 5px 11px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .map {
+    gap: 5px;
+  }
+  .map > p {
+    display: none;
+  }
+  .map .level {
+    height: clamp(43px, 12.5dvh, 53px);
+    min-height: 0;
+  }
+}
+@media (max-width: 380px) {
+  .map .level {
+    font-size: 13px;
+    padding: 6px;
+    gap: 7px;
+  }
+  .map .row button {
+    font-size: 13px;
+  }
+}

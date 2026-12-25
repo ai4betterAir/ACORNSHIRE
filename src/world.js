@@ -1505,7 +1505,7 @@ function buggy(parent, c) {
   bake(chassis);
   roadShadow = shadow(scene, 0.018, 1.08);
 }
-function skiff(parent, c) {
+function skiff(parent, c, makeWake = true) {
   const hull = group(parent);
   for (const s of sides) {
     const pos = (u, v) =>
@@ -1553,6 +1553,7 @@ function skiff(parent, c) {
       box(hull, white, x, 0.531 + k * 0.286, 1.964, 0.115, 0.171, 0.169);
   }
   bake(hull);
+  if (!makeWake) return;
   wake = group(scene);
   for (let i = 0; i < 46; i++) {
     const b = mesh(wake, new T.CircleGeometry(1, 9), "#ccffff", 0, 0, 0);
@@ -2168,3 +2169,6 @@ export function renderLeg(f, t) {
   guide.style.transform = "scale(1.055) translateX(" + -0.14 * x + "%)";
   renderer.render(scene, camera);
 }
+
+// Shared original courier and vehicle meshes for the connected valley.
+export {courier, skiff, group, box, cyl, oval, hoop, bake, shadow, glow, bar, V};

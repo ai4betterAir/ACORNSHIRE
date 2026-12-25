@@ -42,3 +42,7 @@ No standalone licence to redistribute these illustrations or use them in another
 ## The Beacon Run
 
 The fourteen route thumbnails in `art/path*.webp` were rendered from this game using its Three.js scenes and the project's existing coastal, reef and alpine backdrops. The cart, skiff, wheels, equipment, island geometry, gate markers and kite trails are built in code. The workshop preview renders the player's selected colours and the same attachments used during play. No models from another game were imported.
+
+## Emerald Valley
+
+The landscape, roads, buildings, jeep, terrain, water, markers, bridge and beacon are generated in code in `src/valley-view.js`. The courier, glider and skiff use the existing project models in `src/world.js`. The minimap uses the same road and landmark coordinates as gameplay. The implementation uses the project's bundled Three.js and Nunito resources.
