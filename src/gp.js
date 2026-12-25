@@ -1,3 +1,4 @@
+import { cameras, preferences, engine } from "./gp-drive.js";
 import { course } from "./gp-model.js";
 import {
   circuits,
@@ -125,7 +126,8 @@ async function selectCourse(id, n = -1) {
   clear();
   const rounds = levels[n]?.laps || 2;
   try {
-    if (id !== track) view = await circuit($("road"), id, rounds, view);
+    if (id !== track)
+      view = await circuit($("road"), id, rounds, view, options);
     else course(id, rounds);
     level = n;
     track = id;
@@ -217,6 +219,66 @@ let who = 0,
 const online =
   window.parent !== window &&
   new URLSearchParams(location.search).has("student");
+const optionsKey = "shire.gp.options.1";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let savedOptions;
+try {
+  savedOptions = localStorage.getItem(optionsKey);
+} catch {}
+const options = preferences(savedOptions, reduced),
+  motor = engine();
+let lastVolume = options.volume || 35;
+function remember() {
+  try {
+    localStorage.setItem(optionsKey, JSON.stringify(options));
+  } catch {}
+  $("views").classList.toggle("cockpit", options.camera === "Cockpit");
+  $("camera").querySelector("span").textContent = options.camera;
+  $("camera").setAttribute(
+    "aria-label",
+    "Switch camera, currently " + options.camera,
+  );
+}
+function cycle() {
+  if (phase !== "race") return;
+  options.camera =
+    cameras[(cameras.indexOf(options.camera) + 1) % cameras.length];
+  remember();
+}
+function fillSettings(values) {
+  $("lens").value = values.camera;
+  for (const key of ["quality", "weather", "time", "volume"])
+    $(key).value = values[key];
+  $("motion").checked = values.motion;
+  $("volume").oninput();
+}
+function settings() {
+  if (!view || phase === "loading") return;
+  fillSettings(options);
+  $("options").showModal();
+}
+$("camera").onclick = cycle;
+$("settings").onclick = settings;
+$("volume").oninput = () => {
+  $("soundLevel").value = +$("volume").value
+    ? $("volume").value + "%"
+    : "Muted";
+};
+$("defaults").onclick = () => fillSettings(preferences(null, reduced));
+$("options").querySelector("form").onsubmit = () => {
+  options.camera = $("lens").value;
+  for (const key of ["quality", "weather", "time"]) options[key] = $(key).value;
+  options.motion = $("motion").checked;
+  options.volume = +$("volume").value;
+  if (options.volume) lastVolume = options.volume;
+  remember();
+  view.draw(players, phase === "garage", split && phase !== "garage");
+};
+$("options").onclose = () => {
+  if (phase === "paused") pauseMenu();
+};
+remember();
+
 const origin = "https://acornandshine.com";
 let selection,
   room,
@@ -276,7 +338,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for eight solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Stay off the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for eight solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Stay off the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -516,7 +578,7 @@ function hud(i) {
         ? "Rail hit"
         : p.boost
           ? "Turbo!"
-          : elapsed > 0 && elapsed < 4
+          : elapsed > 0 && elapsed < 4 && !control(i).gas
             ? "Hold GO to speed up"
             : cupEvent()
               ? challenge(cupEvent(), p, elapsed)
@@ -540,6 +602,7 @@ function hud(i) {
 let update = [];
 function start(match) {
   clear();
+  motor.start(options.volume);
   phase = "race";
   elapsed = match ? match.ms / 1000 : -3;
   $("box").close();
@@ -569,6 +632,7 @@ function start(match) {
   frame(last);
 }
 function menu() {
+  motor.quiet();
   closeRace();
   cancelAnimationFrame(raf);
   phase = "garage";
@@ -598,14 +662,20 @@ function pause() {
   }
   phase = "paused";
   cancelAnimationFrame(raf);
+  motor.quiet();
+  pauseMenu();
+}
+function pauseMenu() {
   popup("Race paused", "Resume from this bend or choose a different car.", [
     ["Resume", resume],
+    ["Settings", settings],
     ["Restart", () => start()],
     ["Garage", menu],
   ]);
 }
 function resume() {
   $("box").close();
+  motor.start(options.volume);
   phase = "race";
   last = performance.now();
   frame(last);
@@ -622,6 +692,16 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 addEventListener("keydown", (e) => {
+  if ($("options").open) return;
+  if (phase === "race" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.code === "KeyC") cycle();
+    if (e.code === "KeyM") {
+      options.volume = options.volume ? 0 : lastVolume;
+      if (options.volume) motor.start(options.volume);
+      else motor.quiet();
+      remember();
+    }
+  }
   if (phase === "paused" && e.code === "KeyP") {
     resume();
     return;
@@ -683,6 +763,7 @@ function frame(now) {
     o.x += (peer.x - o.x) * Math.min(1, delta * 5);
     o.done = peer.peerTime / 1000;
   }
+  motor.update(players, inputs, options);
   view.draw(players, false, split, delta);
   update.forEach((fn, i) => fn(players[i]));
   $("count").textContent =
@@ -695,6 +776,7 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
 }
 function end() {
+  motor.quiet();
   phase = "result";
   let t = players[0].done;
   const order = players
@@ -802,6 +884,7 @@ function closeRace(op = "leave") {
   selection = false;
 }
 function stop(message) {
+  motor.quiet();
   phase = "result";
   cancelAnimationFrame(raf);
   closeRace();
@@ -886,6 +969,7 @@ async function exchange(req, token) {
       start(msg);
     }
     if (msg.win !== null) {
+      motor.quiet();
       phase = "result";
       cancelAnimationFrame(raf);
       closeRace();
@@ -909,7 +993,7 @@ async function exchange(req, token) {
 addEventListener("pagehide", () => closeRace());
 async function init() {
   try {
-    view = await circuit($("road"));
+    view = await circuit($("road"), 0, 2, null, options);
     $("load").hidden = true;
     $("garage").hidden = false;
     if (online) {

@@ -109,12 +109,42 @@ function wheelSet(
   circular(trim, rr, 0.015, 0.132);
   circular(disc, rr * 0.81, 0.099, 0.021);
   ring(rim, rr, 0.012, depth);
+  // Machined bead, concentric braking surfaces and offset vent holes.
+  ring(disc, rr + 0.007, 0.0035, depth + 0.009);
+  ring(disc, rr * 0.78, 0.0035, 0.111);
+  ring(lip, rr * 0.48, 0.006, 0.111);
+  ring(tyre, radius - 0.048, 0.004, depth + 0.003);
   ring(lip, rr - 0.018, 0.008, depth - 0.009);
   for (let i = 0; i < 32; i++) {
     const a = (i * TAU) / 32,
       c = Math.cos(a),
       s = Math.sin(a);
     box(hub, trim, 0.112, c * rr * 0.704, s * rr * 0.704, 0.005, 0.012, 0.012);
+    const phase = a + 0.052;
+    box(
+      hub,
+      trim,
+      0.111,
+      Math.cos(phase) * rr * 0.605,
+      Math.sin(phase) * rr * 0.605,
+      0.006,
+      0.011,
+      0.011,
+    );
+    if (!truck) {
+      const groove = box(
+        hub,
+        trim,
+        0.117,
+        c * (radius - 0.003),
+        s * (radius - 0.003),
+        0.045,
+        0.003,
+        0.006,
+      );
+      groove.rotation.x = a;
+      groove.rotation.y = 0.38;
+    }
     if (truck)
       for (const sign of sides) {
         const tread = box(
@@ -199,7 +229,7 @@ function wheelSet(
       w.userData.radius = radius;
       root.add(w);
       wheels.push(w);
-      box(
+      w.userData.brake = box(
         root,
         caliper,
         sign * (x + 0.119),
@@ -1271,5 +1301,60 @@ export function coachwork(ctx) {
       surface(body, lip, blade, true);
     }
   }
+  // Recessed racing plaques sit above the rear valance, clear of the tips.
+  const raceCar = index === 2 || hyper;
+  const width = raceCar ? 0.32 : 0.462;
+  const px = raceCar ? -0.538 : 0,
+    py = [0.537, 0.724, 0.481, 0.468, 0.831, 0.476][index];
+  const plane = zAt(px, rear) + (raceCar ? 0.088 : 0.037);
+  b(lip, px, py, plane - 0.038, width + 0.053, 0.148, 0.102, 0.021);
+  b(chrome, px, py, plane + 0.014, width, 0.119, 0.006);
+  b(black, px, py, plane + 0.019, width - 0.012, 0.106, 0.006);
+  for (let j = 0; j < 3; j++)
+    b(
+      j === 2 ? chrome : brass,
+      px - 0.102 + 0.026 * j,
+      py,
+      plane + 0.026,
+      0.018,
+      0.071,
+      0.008,
+    ).rotation.z = -0.32;
+  // Two stamped numbers in a compact seven-segment face.
+  const number = ["07", "24", "38", "46", "55", "91"][index];
+  const glyph = [
+    "abcdef",
+    "bc",
+    "abdeg",
+    "abcdg",
+    "bcfg",
+    "acdfg",
+    "acdefg",
+    "abc",
+    "abcdefg",
+    "abcdfg",
+  ];
+  for (let i = 0; i < 2; i++) {
+    const x = px + 0.004 + i * 0.072;
+    for (const k of glyph[number[i]]) {
+      const j = "abcdefg".indexOf(k),
+        bar = j === 0 || j === 3 || j === 6;
+      const dx = [0, 1, 1, 0, -1, -1, 0][j] * 0.022,
+        dy = [2, 1, -1, -2, -1, 1, 0][j] * 0.018;
+      b(
+        led,
+        x + dx + dy * 0.12,
+        py + dy,
+        plane + 0.026,
+        bar ? 0.05 : 0.012,
+        bar ? 0.011 : 0.036,
+        0.005,
+      );
+    }
+  }
+  const stopY = spec.at(-1)[2] - 0.055;
+  b(lip, 0, stopY, rear + 0.015, 0.352, 0.044, 0.042, 0.008);
+  for (let j = -5; j <= 5; j++)
+    b(red, j * 0.029, stopY, rear + 0.04, 0.025, 0.017, 0.008);
   return optics;
 }

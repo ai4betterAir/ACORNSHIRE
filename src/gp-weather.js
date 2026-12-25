@@ -1,0 +1,196 @@
+import * as T from "three";
+
+// Match water, distant scenery and window reflections to the same light source.
+export function skyShader(shader, sky) {
+  Object.assign(shader.uniforms, sky.userData.atmosphere);
+  shader.fragmentShader =
+    `
+ uniform vec3 skyTint, haze;
+ uniform float wet, veil, amber, daylight;
+ vec3 skyGrade(vec3 c){
+   float l=dot(c,vec3(.22,.7,.08));
+   c=mix(c,vec3(l),wet*.73)*skyTint;
+   c+=vec3(.85,.21,.025)*amber*sqrt(l);
+   c+=daylight*vec3(.15,.33,.51)*smoothstep(.012,.37,l+.05);
+   return mix(c,haze,veil);
+ }
+ ` + shader.fragmentShader;
+}
+export function climate(scene, sun, dome, id, road) {
+  const sky = dome.material.map,
+    hemi = scene.children.find((n) => n.isHemisphereLight);
+  const base = {
+    color: sun.color.clone(),
+    fog: scene.fog.color.clone(),
+    density: scene.fog.density,
+  };
+  const uniforms = (sky.userData.atmosphere = {
+    skyTint: { value: new T.Color() },
+    haze: { value: new T.Color() },
+    wet: { value: 0 },
+    veil: { value: 0 },
+    amber: { value: 0 },
+    daylight: { value: 0 },
+  });
+  dome.material.onBeforeCompile = (s) => {
+    skyShader(s, sky);
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight=skyGrade(outgoingLight);\n#include <opaque_fragment>",
+    );
+  };
+  let last;
+  return function apply({ time, weather }) {
+    const quay = id === 3,
+      night = time === "Night" || (time === "Circuit" && quay);
+    const rain = weather === "Rain",
+      dust = weather === "Dust",
+      mist = weather === "Mist",
+      sunset = time === "Sunset";
+    const strength = night ? 1 : rain ? 0.68 : sunset || mist ? 0.39 : 0;
+    const key = time + weather;
+    if (key === last) return strength;
+    last = key;
+    uniforms.wet.value = +rain;
+    uniforms.amber.value = sunset ? (quay ? 0.94 : 0.54) : 0;
+    uniforms.daylight.value = quay && !night ? 1 : 0;
+    uniforms.veil.value = mist ? 0.91 : dust ? 0.48 : rain ? 0.39 : 0;
+    const tint = uniforms.skyTint.value;
+    tint.set(
+      night ? (quay ? 0xffffff : 0x42578c) : sunset ? 0xf69278 : 0xffffff,
+    );
+    if (rain) tint.multiplyScalar(0.64);
+    if (quay && !night) tint.multiplyScalar(2.15);
+    sun.color.copy(base.color);
+    if (time !== "Circuit")
+      sun.color.set(night ? 0x9dbcff : sunset ? 0xffab69 : 0xfff4df);
+    if (rain || mist) sun.color.lerp(new T.Color(0xd2e9ff), 0.72);
+    sun.intensity =
+      (night ? 1.22 : sunset ? 3.09 : 3.44) * (rain ? 0.49 : mist ? 0.61 : 1);
+    hemi.color.set(night ? 0x899afc : sunset ? 0xffc49a : 0xe5f4ff);
+    hemi.groundColor.set(night ? 0x553863 : 0xcbb6a0);
+    hemi.intensity = night ? (quay ? 1.22 : 0.82) : rain ? 1.84 : 1.22;
+    scene.environmentIntensity = night
+      ? quay
+        ? 1.04
+        : 0.51
+      : rain
+        ? 1.05
+        : 1.59;
+    const fog = scene.fog;
+    fog.color.copy(base.fog);
+    if (time !== "Circuit")
+      fog.color.set(night ? 0x19294f : sunset ? 0xf99c76 : 0xb7d6e2);
+    if (dust || mist || rain)
+      fog.color
+        .set(dust ? 0xd59964 : mist ? 0xd5dfeb : 0x869cad)
+        .multiplyScalar(night ? 0.115 : 1);
+    uniforms.haze.value.copy(fog.color);
+    fog.density = mist ? 0.019 : dust ? 0.0105 : rain ? 0.008 : base.density;
+    road.roughness = rain ? 0.22 : quay ? 0.27 : 0.83;
+    return strength;
+  };
+}
+
+// A camera-relative volume of streaks and a plume behind each rear axle.
+// The GPU advances each particle from its seed, without per-frame buffer uploads.
+function particles(count, rain) {
+  const g = new T.InstancedBufferGeometry();
+  const quad = new T.PlaneGeometry(1, 1);
+  g.index = quad.index;
+  g.setAttribute("position", quad.attributes.position);
+  const seeds = new Float32Array(count * 4);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+  g.setAttribute("seed", new T.InstancedBufferAttribute(seeds, 4));
+  const m = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    forceSinglePass: true,
+    uniforms: {
+      seconds: { value: 0 },
+      speed: { value: 0 },
+      tint: { value: new T.Color() },
+      opacity: { value: 0 },
+    },
+    vertexShader: `
+   attribute vec4 seed;
+   uniform float seconds,speed;
+   varying vec2 uvp;varying float fade;
+   void main(){
+     uvp=position.xy*2.;
+     ${
+       rain
+         ? `
+     float z=1.+mod(31.*seed.z-seconds*4.,31.);
+     float x=(seed.x-.5)*46.;
+     float y=mod(seed.y*18.-seconds*(10.+6.*seed.w),18.)-9.;
+     vec4 v=vec4(x+.075*y,y,-z,1.);
+     v.xy+=vec2(position.x*(.009+z*.0009)+position.y*(.039+x*.015*speed),position.y*(.24+seed.w*.36));
+     fade=(.32+.68*seed.w)*smoothstep(1.,4.,z);
+     `
+         : `
+     float t=fract(seed.x+seconds*1.55);
+     vec3 local=vec3((seed.y<.5?-1.:1.)*(.9+t*(seed.z-.18)*1.4),.13+t*(.18+seed.w*.89),1.53+t*(2.+speed*5.));
+     vec4 v=modelViewMatrix*vec4(local,1.);
+     v.xy+=position.xy*(.24+t*1.38)*(.55+seed.z);
+     fade=smoothstep(0.,.15,t)*(1.-t);
+     `
+     }
+     gl_Position=projectionMatrix*v;
+   }`,
+    fragmentShader: `
+    uniform vec3 tint;uniform float opacity;
+    varying vec2 uvp; varying float fade;
+    void main(){
+     float k=max(0.,1.-dot(uvp,uvp));
+     gl_FragColor=vec4(tint,k*k*fade*opacity);
+     #include <colorspace_fragment>
+    }`,
+  });
+  const mesh = new T.Mesh(g, m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = rain ? 80 : 60;
+  return mesh;
+}
+export function weatherFX(scene, id) {
+  const drops = particles(4100, true),
+    plumes = Array.from({ length: 4 }, () => particles(108, false));
+  scene.add(drops, ...plumes);
+  return (players, fleet, options, menu, seconds, night, viewer) => {
+    const rain = options.weather === "Rain",
+      dust = options.weather === "Dust";
+    const density = { Economy: 0.32, Balanced: 0.68, High: 1, Auto: 0.78 }[
+      options.quality
+    ];
+    const set = (mesh, count, speed, colour, opacity) => {
+      mesh.geometry.instanceCount = Math.round(count * density);
+      const u = mesh.material.uniforms;
+      u.seconds.value = seconds;
+      u.speed.value = speed;
+      u.tint.value.set(colour);
+      u.opacity.value = opacity;
+    };
+    drops.visible = rain;
+    if (rain) set(drops, 4100, viewer.v / 65, 0xe1f4ff, night ? 0.49 : 0.68);
+    plumes.forEach((mesh, i) => {
+      const p = players[i];
+      mesh.visible =
+        !!p &&
+        !menu &&
+        fleet[i].root.visible &&
+        p.v > 4 &&
+        (rain || dust || Math.abs(p.x) > 5.21 || (id === 2 && p.brake));
+      if (!mesh.visible) return;
+      mesh.position.copy(fleet[i].root.position);
+      mesh.quaternion.copy(fleet[i].root.quaternion);
+      set(
+        mesh,
+        108,
+        p.v / 65,
+        rain ? 0xdceaff : id === 2 || dust ? 0xd79960 : 0xc9b18c,
+        Math.min(0.27, p.v * 0.005) * (night ? 0.69 : 1),
+      );
+    });
+  };
+}

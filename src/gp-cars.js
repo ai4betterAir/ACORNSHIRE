@@ -1,6 +1,7 @@
+import { skyShader } from "./gp-weather.js";
 import * as T from "three";
 import { paint } from "./gp-model.js";
-import { part, batch } from "./gp-parts.js";
+import { part, batch, box } from "./gp-parts.js";
 export { V, part, box, batch, rod } from "./gp-parts.js";
 import { coachwork } from "./gp-signature.js";
 function lacquer(material, panorama, glass, model, livery = 0) {
@@ -17,6 +18,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           "vec3(1.,.19,.012)",
         ][livery];
   material.onBeforeCompile = (shader) => {
+    skyShader(shader, panorama);
     shader.uniforms.scenery = { value: panorama };
     shader.vertexShader =
       "varying vec3 chassis;\n" +
@@ -51,19 +53,25 @@ function lacquer(material, panorama, glass, model, livery = 0) {
   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
   float angle=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
   vec2 coord=vec2(atan(r.z,r.x)*.15915494+.5,asin(clamp(r.y,-1.,1.))*.31831+.5);
-  vec3 sceneryColor=texture2D(scenery,coord,1.).rgb;
+  vec3 sceneryColor=skyGrade(texture2D(scenery,coord,1.).rgb);
+  // The broad sky reflection breaks into narrower bands towards the horizon.
+  vec3 horizon=skyGrade(texture2D(scenery,vec2(coord.x,.505+.05*r.y),.46).rgb);
+  sceneryColor=mix(sceneryColor,horizon,.47*(1.-smoothstep(.07,.54,abs(r.y))));
   float shine=smoothstep(-.12,.055,r.y);
   vec3 reflected=mix(vec3(.018,.021,.025),sceneryColor,shine);
   ${
     glass
       ? `
-    outgoingLight=vec3(.004,.009,.017)+reflected*(.25+angle*.44);
+    outgoingLight=vec3(.004,.009,.017)+reflected*(.34+angle*.53);
     outgoingLight*=.6+.4*smoothstep(0.,.83,r.y);
     outgoingLight+=vec3(.049,.063,.078)*smoothstep(.85,.99,r.y);
     outgoingLight*=.58+.42*smoothstep(.78,1.35,chassis.y);
   `
       : `
 
+    float fleck=fract(sin(dot(floor(chassis*490.),vec3(21.43,37.61,47.02)))*17453.3);
+    outgoingLight*=.978+.045*fleck;
+    outgoingLight+=vec3(.078,.087,.091)*smoothstep(.976,1.,fleck)*max(r.y,0.);
     // The clear coat picks up narrow horizon highlights as the car turns.
     outgoingLight*=.51+.38*smoothstep(.19,.8,chassis.y);
     outgoingLight*=.71+.29*smoothstep(.13,.79,abs(normal.y)+.3);
@@ -73,7 +81,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     float seal=sideStep*(1.-smoothstep(.002,.009,doorLine))*step(${model === 4 ? ".47" : ".26"},chassis.y)*step(chassis.y,${model === 4 ? "1.18" : ".894"});
     outgoingLight*=1.-.89*seal;
 
-    outgoingLight+=reflected*(.036+angle*.41);
+    outgoingLight+=reflected*(.049+angle*.49)+horizon*.039;
     outgoingLight+=vec3(.13,.145,.17)*exp(-abs(r.y-.065)*65.);
     outgoingLight+=vec3(.032,.032,.034)*exp(-abs(r.y+.28)*35.);
 
@@ -178,6 +186,57 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     mat,
     kit,
   });
+  // Rolled titanium tips follow each model's outlet shape and spacing.
+  const [x, y, z, r, stretch] = [
+    [0.711, 0.31, 2.247, 0.095, 1.34],
+    [0.094, 0.311, 2.07, 0.074, 1],
+    [0.111, 0.481, 2.517, 0.09, 1],
+    [0.702, 0.259, 2.163, 0.067, 1.64],
+    [0.799, 0.333, 2.5, 0.061, 1],
+    [0.11, 0.516, 2.34, 0.095, 1],
+  ][index];
+  for (const sign of [-1, 1]) {
+    for (const [finish, radius, d] of [
+      [disc, r, 0],
+      [lip, r * 0.82, 0.004],
+    ]) {
+      part(
+        body,
+        new T.TorusGeometry(radius, 0.006, 6, 32),
+        finish,
+        sign * x,
+        y,
+        z + d,
+      ).scale.x = stretch;
+    }
+    // Underside channels and a satin leading edge on the diffuser vanes.
+    const offset = [0.36, 0.43, 0.52, 0.39, 0.42, 0.46][index];
+    const base = index === 4 ? 0.265 : 0.142;
+    for (const u of [offset, offset + 0.122]) {
+      const fin = box(
+        body,
+        lip,
+        sign * u,
+        base,
+        z - 0.395,
+        0.026,
+        0.109,
+        0.66,
+        0.01,
+      );
+      fin.rotation.x = -0.13;
+      box(
+        body,
+        disc,
+        sign * u,
+        base - 0.011,
+        z - 0.068,
+        0.028,
+        0.088,
+        0.013,
+      ).rotation.x = -0.13;
+    }
+  }
   batch(body);
   underbody(root);
   root.traverse((m) => {
@@ -190,8 +249,8 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     wheels,
     red,
     lightColor: led.color,
-    glow(brake, boost, turn, blinkSeconds) {
-      light(brake, boost);
+    glow(brake, boost, turn, blinkSeconds, strength = 0) {
+      light(brake, boost, strength);
       optics.indicate(turn, blinkSeconds);
     },
   };
@@ -240,8 +299,9 @@ function lamps(parent, optics, tint) {
       parent.add(sprite);
     }
   }
-  return (braking, boost) => {
-    rear.opacity = braking ? 1 : 0.49;
+  return (braking, boost, strength) => {
+    front.opacity = optics.strength + 0.34 * strength;
+    rear.opacity = braking ? 1 : 0.44 + 0.28 * strength;
     jet.opacity = boost > 0 ? 0.96 : 0;
   };
 }

@@ -225,6 +225,14 @@ The game requires WebGL 2. The published menu offers computer opponents and loca
 
 Build with `npm run build`, run `npm test`, then start the server with `npm start`. Run `python tests/gp-browser.py` with Python Playwright and Chromium installed. The test advances the simulation clock to finish races and checks simultaneous touch inputs and keyboard play.
 
+### Camera, sound and graphics
+
+Use **Settings** in the garage or pause a local race and choose **Settings**. The camera button or **C** cycles through Chase, Cinematic, Bonnet and Cockpit. Both split-screen drivers share the selected view, with independent steering, gauges and engine sound. **M** toggles sound. The volume starts at 35% and zero mutes it.
+
+Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Driving physics, goals and saved times are independent of the conditions. Each model has an original synthesised engine with a six-speed shift pattern. This audio simulation does not change the handling model.
+
+Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur and camera roll. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
+
 ### Circuits and progression
 
 The four track cards show the concept artwork. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The route lengths, boost pads, car handling and saved times are unchanged.

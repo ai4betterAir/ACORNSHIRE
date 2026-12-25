@@ -1,3 +1,6 @@
+import { climate, weatherFX } from "./gp-weather.js";
+import { interior, frameCamera, speedPass } from "./gp-camera.js";
+import { preferences } from "./gp-drive.js";
 import { canopyMap, driverShadows, weathered } from "./gp-surface.js";
 import {
   lightStation,
@@ -324,12 +327,19 @@ function terrain(scene, assets, renderer, id, sky, light) {
   });
   return {
     water,
+    road,
     shadows: road.userData.shadows,
     beams: road.userData.beams,
     tints: road.userData.tints,
   };
 }
-export async function circuit(canvas, id = 0, laps = 2, previous = null) {
+export async function circuit(
+  canvas,
+  id = 0,
+  laps = 2,
+  previous = null,
+  options = preferences(null),
+) {
   const assets = await loadCoast(id);
   const renderer =
     previous?.renderer ??
@@ -392,7 +402,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
   const light = sun.position.clone().sub(sun.target.position);
-  const { water, beams, tints, shadows } = terrain(
+  const { road, water, beams, tints, shadows } = terrain(
     scene,
     assets,
     renderer,
@@ -400,6 +410,12 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
     dome.material.map,
     light,
   );
+  scene.add(camera);
+  const cabin = interior(camera),
+    speedFX = speedPass(renderer);
+  const apply = climate(scene, sun, dome, id, road),
+    effects = weatherFX(scene, id);
+  let cameras;
   let fleet = [],
     angle = 0;
   function reset(players) {
@@ -417,6 +433,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
         }
       });
     }
+    cameras = players.map(() => ({ x: 0, roll: 0, valid: false }));
     fleet = players.map((p) => {
       const car = vehicle(p.car, p.color, dome.material.map, p.kit);
       scene.add(car.root);
@@ -426,15 +443,49 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   let blinkSeconds = 0;
   let factor = 1,
     slowFrames = 0;
+  let quality;
   function resize() {
+    quality = options.quality;
+    const target =
+      quality === "Economy"
+        ? 1024
+        : quality === "Balanced"
+          ? Math.min(side, 2048)
+          : side;
+    if (sun.shadow.mapSize.x !== target) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(target, target);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    const cap = { High: 2, Auto: 1.7, Economy: 1, Balanced: 1.35 }[quality];
+    const limit =
+      quality === "High" ? 2304 : quality === "Economy" ? 1050 : 1800;
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.7, 1800 / innerWidth, 1250 / innerHeight) *
-        factor,
+      Math.min(
+        devicePixelRatio,
+        cap,
+        limit / innerWidth,
+        (limit * 0.74) / innerHeight,
+      ) *
+        (quality === "Auto"
+          ? factor
+          : quality === "Balanced"
+            ? 0.91
+            : quality === "Economy"
+              ? 0.79
+              : 1),
     );
     renderer.setSize(innerWidth, innerHeight, false);
   }
   resize();
   function draw(players, menu, split, dt = 0) {
+    if (quality !== options.quality) {
+      factor = 1;
+      slowFrames = 0;
+      resize();
+    }
+    const strength = apply(options);
     blinkSeconds = (blinkSeconds + dt) % 0.9;
     // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
     if (menu) {
@@ -443,7 +494,7 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
         factor = 1;
         resize();
       }
-    } else if (dt > 0) {
+    } else if (quality === "Auto" && dt > 0) {
       slowFrames = Math.max(0, slowFrames + (dt > 0.043 ? 1 : -2));
       if (slowFrames > 22 && factor > 0.7) {
         slowFrames = 0;
@@ -462,21 +513,31 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
       car.root.rotateY(menu ? angle : -p.dx * 0.019);
-      car.glow(p.brake, p.boost, p.turn, blinkSeconds);
-      const load = p.v / 65;
-      car.body.rotation.z = load * (p.turn * 0.043 - bend(p.d) * 0.69);
-      // Suspension compression and pitch respond to speed, braking and kerbs.
-      car.body.position.y =
-        load *
-        (0.005 * Math.sin(p.d * 1.28) +
-          (Math.abs(p.x) > 5.37 ? 0.014 * Math.cos(4 * p.d) : 0));
-      car.body.rotation.x = (p.brake ? -0.026 : p.boost ? 0.014 : 0.003) * load;
-      car.red.color.set(p.brake ? 0xff9170 : 0xff1021);
+      car.glow(p.brake, p.boost, p.turn, blinkSeconds, strength);
+      const load = p.v / 65,
+        spring = 1 - Math.exp(-dt * 12);
+      const slope = clamp(bend(p.d) * 1.35, -0.052, 0.052);
+      const pitch = (p.brake ? -0.045 : p.boost ? 0.023 : 0.005) * load;
+      const tilt = load * (p.turn * 0.049 - slope);
+      car.body.rotation.z += (tilt - car.body.rotation.z) * spring;
+      car.body.rotation.x += (pitch - car.body.rotation.x) * spring;
+      car.red.color.set(p.brake ? 0xff9e72 : 0xff1021);
+      let travel = 0;
       for (const wheel of car.wheels) {
+        const contact = p.d - wheel.position.z,
+          edge = Math.abs(p.x + wheel.position.x);
+        const bump =
+          load *
+          (0.006 * Math.sin(contact * 1.28) +
+            (edge > 6.02 ? 0.024 * (1 + Math.cos(4 * contact)) : 0));
+        wheel.position.y = wheel.userData.radius + bump;
+        wheel.userData.brake.position.y = wheel.position.y;
+        travel += bump;
         wheel.rotation.order = "YXZ";
         wheel.rotation.y = wheel.position.z < 0 ? -p.turn * 0.18 : 0;
         wheel.rotation.x = -p.d / (wheel.userData.radius || 0.366);
       }
+      car.body.position.y += (travel * 0.25 - car.body.position.y) * spring;
     });
     renderer.setScissorTest(true);
     for (let i = 0; i < (split ? 2 : 1); i++) {
@@ -514,42 +575,43 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
           h,
         );
       } else {
-        camera.fov = clamp(Math.max(45, 63 / a) + p.v * 0.1, 45, 84);
-        const extra = clamp((1.2 - a) * 2.6, 0, 2.2) + (p.car === 4 ? 0.65 : 0);
-        camera.position.copy(
-          point(p.d - 7.15 - extra, p.x * 0.94, 2.38 + extra * 0.38),
-        );
-        camera.lookAt(point(p.d + 8, p.x * 0.8, 0.34));
+        frameCamera(camera, p, options, point, bend, cameras[i], dt);
       }
+      const inside = !menu && options.camera === "Cockpit";
+      cabin(p, inside);
       // A passing ghost must never obscure the local driver's view.
       players.forEach((other, index) => {
         const gap = p.d - other.d;
         fleet[index].root.visible =
-          i === index || gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
+          i === index
+            ? !inside
+            : gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
       });
       driverShadows(players, fleet, shadows, light, point, menu);
       dome.position.copy(camera.position);
       water.value = performance.now() / 1000;
-      if (id === 3)
+      if (strength)
         beams.forEach((beam, j) => {
           const car = players[j];
-          if (!car || !fleet[j].root.visible || menu) beam.set(0, 0, 0, 0);
+          if (!car || (!fleet[j].root.visible && j !== i) || menu)
+            beam.set(0, 0, 0, 0);
           else {
-            beam.set(car.x, car.d, 1, car.brake ? 1.7 : 0.36);
+            beam.set(car.x, car.d, strength, car.brake ? 1.7 : 0.36);
             tints[j].copy(fleet[j].lightColor);
           }
         });
       camera.updateProjectionMatrix();
       const seconds = water.value;
-      sun.intensity = id === 3 ? 1.22 : 3.38 + 0.16 * Math.sin(seconds * 0.113);
-      scene.environmentIntensity =
-        id === 3 ? 1.04 : 1.57 + 0.09 * Math.sin(seconds * 0.113);
+      if (!strength) for (const beam of beams) beam.z = 0;
+      effects(players, fleet, options, menu, seconds, strength === 1, p);
       renderer.render(scene, camera);
+      if (!menu && !inside) speedFX.draw(left, bottom, w, h, p, options);
     }
   }
   return {
     renderer,
     dispose() {
+      speedFX.dispose();
       reset([]);
       scene.traverse((m) => {
         m.geometry?.dispose();

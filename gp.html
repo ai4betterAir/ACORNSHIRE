@@ -8,8 +8,8 @@
     />
     <title>Coastline GP · Acorn Shire</title>
     <link rel="icon" href="art/shire.svg" />
-    <link rel="stylesheet" href="gp.css?v=7" />
-    <script defer src="gp.js?v=7"></script>
+    <link rel="stylesheet" href="gp.css?v=8" />
+    <script defer src="gp.js?v=8"></script>
   </head>
   <body>
     <canvas
@@ -27,6 +27,23 @@
           Shire</a
         >
         <button id="designs">Designs</button>
+        <button id="settings" aria-label="Driving settings">
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M3 6h4m5 0h9M3 18h9m5 0h4M3 12h10m5 0h3" />
+            <circle cx="9" cy="6" r="2" />
+            <circle cx="15" cy="12" r="2" />
+            <circle cx="14" cy="18" r="2" /></svg
+          ><span>Settings</span>
+        </button>
         <button id="help">How to race <b>?</b></button>
       </header>
       <section id="title">
@@ -77,9 +94,29 @@
     </main>
     <div id="race" hidden>
       <div id="views"></div>
+      <button id="camera" aria-label="Switch camera" title="Switch camera (C)">
+        <svg
+          width="22"
+          height="20"
+          viewBox="0 0 24 22"
+          stroke="currentColor"
+          stroke-width="2"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path d="M2 6h5l2-3h6l2 3h5v13H2z" />
+          <circle cx="12" cy="12" r="4" /></svg
+        ><span aria-live="polite">Chase</span>
+      </button>
       <button id="pause" aria-label="Pause race">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
-          <path d="M3 1h4v16H3zm8 0h4v16h-4z"/>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M3 1h4v16H3zm8 0h4v16h-4z" />
         </svg>
       </button>
       <div id="count" role="status"></div>
@@ -88,6 +125,62 @@
       <h2></h2>
       <div id="info"></div>
       <div id="actions"></div>
+    </dialog>
+    <dialog id="options" aria-labelledby="settingsTitle">
+      <form method="dialog">
+        <h2 id="settingsTitle">Driving settings</h2>
+        <p>Applies to both drivers on this device.</p>
+        <div class="tuning">
+          <label
+            >Camera<select id="lens">
+              <option>Chase</option>
+              <option>Cinematic</option>
+              <option>Bonnet</option>
+              <option>Cockpit</option>
+            </select></label
+          >
+          <label
+            >Graphics<select id="quality">
+              <option>Auto</option>
+              <option>Economy</option>
+              <option>Balanced</option>
+              <option>High</option>
+            </select></label
+          >
+          <label
+            >Weather<select id="weather">
+              <option>Clear</option>
+              <option>Rain</option>
+              <option>Mist</option>
+              <option>Dust</option>
+            </select></label
+          >
+          <label
+            >Time of day<select id="time">
+              <option value="Circuit">Track default</option>
+              <option>Day</option>
+              <option>Sunset</option>
+              <option>Night</option>
+            </select></label
+          >
+        </div>
+        <label class="volume"
+          >Race sound <output for="volume" id="soundLevel"></output>
+          <input type="range" id="volume" min="0" max="100" step="1" />
+        </label>
+        <label class="blur"
+          ><input id="motion" type="checkbox" />Speed blur and camera
+          roll</label
+        >
+        <p>
+          Press C to switch cameras and M to mute. Weather changes the view and
+          sound. Grip stays the same.
+        </p>
+        <div class="tuneActions">
+          <button id="defaults" type="button">Reset</button
+          ><button class="go" id="apply">Apply</button>
+        </div>
+      </form>
     </dialog>
     <noscript
       >Turn on JavaScript to race. <a href="./">Acorn Shire</a></noscript

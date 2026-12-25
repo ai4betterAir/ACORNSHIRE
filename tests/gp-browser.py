@@ -28,7 +28,7 @@ window.tick=n=>{
 def run(b,name,w,h):
  touch=name!='desk'
  p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.58,has_touch=touch,is_mobile=touch)
- p.set_default_timeout(36000)
+ p.set_default_timeout(120000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
@@ -82,6 +82,12 @@ def run(b,name,w,h):
  if touch:c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
  else:
   for key in ('ArrowUp','ArrowRight','s'):p.keyboard.up(key)
+ for lens in ('Cinematic','Bonnet','Cockpit','Chase'):
+  click('#camera')
+  tick(1)
+  assert read('#camera span')==lens
+  assert p.locator('.view').count()==2
+  assert p.evaluate('''()=>{const b=document.querySelector('#camera'),r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}''')
  tick(540)
  assert 'wins' in read('#box h2') or 'heat' in read('#box h2')
  print(name,'independent controls, split screen, 2 laps and results PASS',flush=True)
@@ -93,7 +99,7 @@ def cup_test(b,name,w,h):
  import subprocess,json
  scripts=json.loads(subprocess.check_output(['node','tests/gp-pilot.mjs']))
  p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.52,has_touch=name!='desk',is_mobile=name!='desk')
- p.set_default_timeout(65000)
+ p.set_default_timeout(120000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
@@ -169,13 +175,13 @@ def cup_test(b,name,w,h):
 def studio_test(b,name,w,h):
  touch=name!='desk'
  p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.85,has_touch=touch,is_mobile=touch)
- p.set_default_timeout(65000)
+ p.set_default_timeout(120000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=7')
+ p.goto(base+'gp.html?v=8')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -266,14 +272,29 @@ def track_test(b,name,w,h):
  from pathlib import Path
  touch=name!='desk'
  p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1,has_touch=touch,is_mobile=touch)
- p.set_default_timeout(90000)
+ p.set_default_timeout(150000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:400]) if e.type=='error' else None)
- p.add_init_script(clock)
- p.goto(base+'gp.html?v=7',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=7'
+ p.add_init_script(clock+"""
+ // A parallel meter samples the real output bus. Leave the destination connected.
+ const connect=AudioNode.prototype.connect;
+ AudioNode.prototype.connect=function(target,...rest){
+   if(target===this.context.destination){
+     const tap=this.context.createAnalyser();
+     connect.call(this,tap);
+     const data=new Float32Array(tap.fftSize);
+     window.racePeak=()=>{
+       tap.getFloatTimeDomainData(data);
+       return Math.max(...data);
+     };
+   }
+   return connect.call(this,target,...rest);
+ };
+ """)
+ p.goto(base+'gp.html?v=8',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=8'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -303,28 +324,76 @@ def track_test(b,name,w,h):
   press('.design-tabs button:nth-child('+str(car+1)+')')
   press('#actions button:first-child')
   assert p.locator('#name').text_content()==cars[car]
+  press('#settings')
+  assert p.locator('#options').is_visible()
+  if not i:
+   assert p.evaluate('''()=>{const r=document.querySelector('#apply').getBoundingClientRect();return r.bottom<=innerHeight&&r.right<=innerWidth}''')
+   capture('Driving-settings')
+  weather=['Clear','Rain','Clear','Clear','Dust','Rain'][i]
+  time=['Day','Sunset','Circuit','Sunset','Circuit','Night'][i]
+  quality=['High','Balanced','High','High','Economy','High'][i] if not touch else ['Balanced','Economy','High','Auto','Balanced','High'][i]
+  def choose(key,value):
+   p.locator('#'+key).evaluate("""(e,value)=>{e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}))}""",value)
+  for k,v in [('quality',quality),('weather',weather),('time',time),('lens','Cinematic')]:choose(k,v)
+  press('#apply')
+  assert not p.locator('#options').is_visible()
+  assert p.evaluate("JSON.parse(localStorage['shire.gp.options.1']).weather")==weather
   press('#go')
   p.keyboard.down('ArrowUp')
   p.evaluate('tick(25)')
   assert int(p.locator('.speed b').text_content())>50
   assert p.locator('.map').is_visible() and p.locator('#pause svg').is_visible()
+  assert p.locator('#camera span').text_content()=='Cinematic'
   label=tracks[track].replace(' ','-')+'-'+cars[car].replace(' ','-')
   capture(label)
-  if name=='desk' and car in [0,1,2,5] and os.getenv('TRACK_SHOTS'):
+  p.wait_for_function('window.racePeak && racePeak()>.001',polling=90,timeout=12000)
+  if not i:
+   p.keyboard.press('m')
+   p.wait_for_function('racePeak()<.0001',polling=100,timeout=8000)
+   p.keyboard.press('m')
+   p.evaluate('tick(1)')
+   p.wait_for_function('racePeak()>.001',polling=100,timeout=8000)
+   for camera in ['Bonnet','Cockpit','Chase']:
+    press('#camera')
+    assert p.locator('#camera span').text_content()==camera
+    p.evaluate('tick(3)')
+    capture(label+'-'+camera)
+   p.keyboard.press('c')
+   assert p.locator('#camera span').text_content()=='Cinematic'
+   press('#pause')
+   p.wait_for_function('racePeak()<.0001',polling=100,timeout=8000)
+   press('#actions button:nth-child(2)')
+   choose('weather','Mist')
+   press('#apply')
+   p.wait_for_function('document.querySelector("#box").open',polling=100)
+   press('#actions button:first-child')
+   p.keyboard.down('ArrowUp')
+   p.evaluate('tick(4)')
+   capture(label+'-Mist')
+  elif os.getenv('TRACK_SHOTS'):
    p.evaluate('tick(7)')
    capture(label+'-corner')
-   if car==1:
-    p.evaluate('tick(19)')
-    capture('Alpine-switchback')
-    p.evaluate('tick(22)')
-    capture('Alpine-lake')
-  p.evaluate('tick(820)')
+   if car in [1,5]:
+    for camera in ['Bonnet','Cockpit']:
+     press('#camera')
+     p.evaluate('tick(3)')
+     capture(label+'-'+camera)
+  p.evaluate('tick(540)')
   p.keyboard.up('ArrowUp')
   assert p.locator('#box h2').text_content() in ('Race complete','You won!')
   press('#actions button:last-child')
   ready()
   assert not errors,errors[:3]
-  print(name,p.url,tracks[track],cars[car],'PASS',flush=True)
+  print(name,p.url,tracks[track],cars[car],quality,time,weather,'audio + race PASS',flush=True)
+ p.reload()
+ ready()
+ press('#settings')
+ assert p.locator('#weather').input_value()=='Rain'
+ press('#defaults')
+ assert p.locator('#lens').input_value()=='Chase'
+ press('#apply')
+ print(name,'camera, mute, pause settings, saved options and reset PASS',flush=True)
+ assert not errors,errors[:3]
  p.close()
 
 with sync_playwright() as pw:

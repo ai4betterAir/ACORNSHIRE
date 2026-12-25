@@ -1083,7 +1083,7 @@ header {
 #box:has(#concept) #info {
   margin: 10px 0;
 }
-@media (max-width: 390px) {
+@media (max-width: 420px) {
   header b {
     display: none;
   }
@@ -1211,5 +1211,185 @@ header {
   }
   #garage:has(#normal[hidden]) #panel {
     margin-top: 44px;
+  }
+}
+#settings {
+  margin-right: 8px;
+}
+#camera {
+  position: absolute;
+  top: 14px;
+  right: 227px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #061631d9;
+  border: 1px solid #fff3;
+  border-radius: 15px;
+  font-size: 14px;
+}
+#camera svg,
+#options output {
+  color: var(--yellow);
+}
+#options {
+  width: min(440px, 95vw);
+  max-height: 94dvh;
+  padding: 24px;
+  overflow-y: auto;
+}
+#options p {
+  color: #b5cee4;
+  font-size: 14px;
+  margin: 6px 0 16px;
+}
+.tuning {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.tuning label,
+.volume {
+  font-size: 14px;
+  color: #e8f4ff;
+}
+.tuning select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 7px;
+  border: 1px solid #ffffff21;
+  color: white;
+}
+.volume {
+  display: block;
+  margin-top: 18px;
+}
+.volume output {
+  float: right;
+}
+#options input {
+  accent-color: var(--yellow);
+  cursor: pointer;
+  margin: 0;
+}
+#volume {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+.blur,
+.tuneActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.blur {
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 14px;
+}
+#motion {
+  width: 20px;
+  height: 20px;
+}
+.tuneActions button {
+  flex: 1;
+}
+#apply {
+  flex: 2;
+}
+@media (max-width: 740px), (max-height: 525px), (orientation: portrait) {
+  #settings span {
+    display: none;
+  }
+  #settings {
+    padding: 7px 10px;
+    margin-right: 4px;
+  }
+}
+@media (max-width: 650px), (max-height: 525px) {
+  #camera {
+    top: 6px;
+    right: 52px;
+    height: 39px;
+    padding: 0 11px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  #options {
+    padding: 16px;
+  }
+}
+@media (max-width: 370px) {
+  #camera span {
+    display: none;
+  }
+  header a,
+  header button {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  #settings {
+    padding: 6px;
+  }
+  .tuning {
+    gap: 7px;
+  }
+  .tuning select {
+    font-size: 13px;
+  }
+}
+@media (min-aspect-ratio: 1380/1000) {
+  #views.two ~ #camera {
+    top: 14px;
+    right: 70px;
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  #views.two ~ #camera span {
+    display: none;
+  }
+}
+@media (max-height: 525px) and (min-aspect-ratio: 1380/1000) {
+  #views.two ~ #camera {
+    top: 6px;
+    right: 52px;
+    width: 39px;
+  }
+}
+
+#views.cockpit .speed {
+  visibility: hidden;
+}
+#views.cockpit .note {
+  top: 20%;
+  bottom: auto;
+}
+#box:has(#actions button:nth-child(4)) #actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-height: 525px) {
+  #options {
+    width: min(680px, 95vw);
+    padding: 12px 20px;
+  }
+  #options p {
+    display: none;
+  }
+  .tuning {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .volume {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 525px) and (max-width: 535px) {
+  .tuning {
+    grid-template-columns: 1fr 1fr;
   }
 }

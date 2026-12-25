@@ -1,3 +1,4 @@
+import { skyShader } from "./gp-weather.js";
 import { grove } from "./gp-grove.js";
 import { roadFinish } from "./gp-surface.js";
 import * as T from "three";
@@ -166,7 +167,8 @@ export function asphalt(map, renderer, id, sky) {
         "#include <begin_vertex>\nlineX=apex;",
       );
     s.fragmentShader = "varying float lineX;\n" + s.fragmentShader;
-    if (id === 3) {
+    {
+      skyShader(s, sky);
       s.uniforms.harbour = { value: sky };
       s.uniforms.beams = { value: beams };
       s.uniforms.tints = { value: m.userData.tints };
@@ -177,11 +179,17 @@ export function asphalt(map, renderer, id, sky) {
           `#include <emissivemap_fragment>
        // Broken highlights from the quay lamps and the lit warehouse frontage.
        float shimmer=clamp(.38+4.5*(grain.r-.065)+1.6*(cloudy-.08),.05,1.);
-       float ripple=(grain.g-.08)*3.5;
+       if(wet>0. || ${id === 3 ? "true" : "false"}){
+       float ripple=(grain.g-.08)*3.5+wet*.15*sin(x*20.+d*5.);
        vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 skyUv=vec2(fract(atan(reflected.z,-reflected.x)*.159155+1.+ripple*.008),.5+.21*abs(reflected.y)+ripple*.058);
        vec3 city=texture2D(harbour,skyUv,-1.6).rgb;
-       totalEmissiveRadiance+=city*(.19+.82*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       totalEmissiveRadiance+=skyGrade(city)*(${id === 3 ? "1." : ".34"}+.22*wet)*(.19+.82*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       diffuseColor.rgb*=1.-wet*.42;
+       }
+       ${
+         id === 3
+           ? `float ripple=(grain.g-.08)*3.5;
        float span=mod(d+20.,40.)-20.;
        float ice=exp(-.013*span*span);
        float amber=exp(-.014*(abs(span)-20.)*(abs(span)-20.));
@@ -190,6 +198,9 @@ export function asphalt(map, renderer, id, sky) {
        totalEmissiveRadiance+=shimmer*(
         vec3(.72,.84,1.)*ice*(.042+1.9*exp(-3.6*coldBand))+
         vec3(1.,.66,.28)*amber*(.025+1.4*exp(-3.5*warmBand)));
+       `
+           : ""
+       }
        for(int i=0;i<4;i++){
         vec4 car=beams[i];
         float ahead=mod(vMapUv.y-car.y+${lap.toFixed(1)}+30.,${lap.toFixed(1)})-30.;
@@ -197,7 +208,7 @@ export function asphalt(map, renderer, id, sky) {
         float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
         float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
         float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-8.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
-        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(62.,.17,.03)*tail*car.w*shimmer);
+        totalEmissiveRadiance+=car.z*(tints[i]*.185*light+vec3(.63,.008,.001)*tail*car.w*shimmer);
        }
      `,
         );
@@ -236,6 +247,7 @@ export function ocean(root, id, sky) {
   const water = new T.MeshBasicMaterial({ color: 0x117f9c, fog: false });
   const clock = { value: 0 };
   water.onBeforeCompile = (s) => {
+    skyShader(s, sky);
     s.uniforms.waveTime = clock;
     s.uniforms.horizonMap = { value: sky };
     s.vertexShader =
@@ -269,7 +281,7 @@ export function ocean(root, id, sky) {
    float foam=smoothstep(.78,1.,wave)*(.11+.78*sun);
    lit+=foam*vec3(.92,.97,1.)*(1.-smoothstep(40.,115.,dist));
    float merge=smoothstep(38.,178.,dist);
-   diffuseColor.rgb=mix(lit,texture2D(horizonMap,uvSky+ripples*.31*(1.-merge)).rgb,merge);
+   diffuseColor.rgb=skyGrade(mix(lit,texture2D(horizonMap,uvSky+ripples*.31*(1.-merge)).rgb,merge));
    `,
       );
   };
