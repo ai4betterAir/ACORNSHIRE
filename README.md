@@ -8,13 +8,29 @@ A playable WebGL prototype for one to four pilots. Fly to the lighthouse, build 
 
 ## Play
 
-[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play as Guest** to start. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
+[Play SPOOLWING in your browser](https://ai4betterair.github.io/KITEVERSE/) on GitHub Pages. Choose **Play Campaign** for the three solo deliveries or **Play as Guest** for the harbour and the original modes. Solo flights and two-leg pass and play work directly on the site. For separate devices, use the private server below.
 
 Use a recent browser with WebGL 2 and hardware acceleration enabled. Landscape gives phones the largest flight view. Portrait has a separate control layout.
 
-- **Solo or pass and play** — download and extract this repository and open `index.html`. The checked-in game bundle includes its runtime dependencies. For a single self-contained file, run `node offline.mjs` and open `dist/Spoolwing.html`.
+- **Solo or pass and play** — download and extract this repository and open `index.html`. The checked-in game bundle includes its runtime dependencies. For a single self-contained file of the original harbour modes, run `node offline.mjs` and open `dist/Spoolwing.html`.
 - **Private room** — use Node.js 22 or newer. Run `npm start` and open [the local game](http://127.0.0.1:4173/). Try two browser profiles. Choose **Invite → Create room** on one and **Invite → Join room** on the other. Enter the host’s eight-character code before joining. The host can start a relay or a team treasure hunt.
 - **Local network play** — the server binds to loopback by default. For devices on a trusted private network, set the environment variable `HOST` to the computer’s LAN address before starting the server. Both players open the same address and port. Keep the room code private. Static file hosting alone supports solo and shared-device play.
+
+## The Beacon Run
+
+[Open the campaign](https://ai4betterair.github.io/KITEVERSE/campaign.html). The campaign keeps one local save per browser, independent of harbour profiles and the earlier offline trials. Clear each level to unlock the next. A station saves completed legs. A reload during a leg takes you back to its start.
+
+| Level | Route | Spools needed in each leg | Unlock |
+| --- | --- | --- | --- |
+| Lighthouse Post | Drive, glide | 4 of 8 | Coastal kit and coral |
+| Reef Run | Boat, glide | 5 of 8 | Alpine kit and plum |
+| Summit Signal | Drive, boat, glide | 6 of 8 | Gold |
+
+Tap once per lane or use Left and Right. Hold the action button or Space for a blue raised ring. Brake for orange water rings and release for gold. The cart slows on climbs and picks up speed downhill. Boats drift in currents, and gliders bank in crosswinds. Driving allows one road change before the fifth ring. Collected spools carry over.
+
+The Coastal kit reduces drift and the Alpine kit sharpens steering. Preview each vehicle under Accessories. Equip the brass hook for one rescue or the tempo dial for 25% slower travel. Collect the seventh spool directly to earn a rescue for the next leg. Release the brake at this ring on water.
+
+A delivery earns one star. Collect six or more spools on every leg for another. Completing an entire short route earns the third. Replay to improve your best result.
 
 ## Controls
 

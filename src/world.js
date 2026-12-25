@@ -1,3 +1,4 @@
+import { grade, surface } from "./motion.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -1366,5 +1367,804 @@ export function draw(s, time) {
       }
     }
   } else return;
+  renderer.render(scene, camera);
+}
+
+// Beacon Run campaign. Distances use the same units as the courier models.
+let craft, wheels, waterSurface, wake, roadShadow, localGates, guide;
+const sea = "#038288",
+  iron = "#163842";
+export const turnAt = (d, short) =>
+  short
+    ? 4.2 * Math.sin(d * 0.058) + 1.18 * Math.sin(d * 0.115)
+    : 3.25 * Math.sin(d * 0.035);
+function pathStrip(g, color, f, a, b, y, from, to, n = 30) {
+  fabric(
+    g,
+    color,
+    (u, v) => {
+      const d = from + u * (to - from);
+      return V(turnAt(d, f.fast) + a + (b - a) * v, y + grade(d, f), -d);
+    },
+    n,
+    1,
+  );
+}
+function bridge(g, f) {
+  const short = f.fast,
+    end = f.finish + 12,
+    track = group(g);
+  for (let i = 0; i < Math.ceil((end + 12) / 0.82); i++) {
+    const a = i * 0.82 - 12,
+      x = turnAt(a, short),
+      base = grade(a, f);
+    pathStrip(
+      track,
+      short
+        ? ["#708593", "#718f9c", "#7b96a1"][i % 3]
+        : ["#b47646", "#ce9152", "#d9a166", "#bf8759"][i % 4],
+      f,
+      -5,
+      5,
+      0,
+      a,
+      a + 0.795,
+      1,
+    );
+    if (i % 3 !== 0)
+      for (const s of sides)
+        pathStrip(
+          track,
+          white,
+          f,
+          1.45 * s - 0.045,
+          1.45 * s + 0.045,
+          0.024,
+          a,
+          a + 0.82,
+          1,
+        );
+    for (const s of sides) {
+      if (i % 7 === 0) {
+        cyl(
+          track,
+          short ? iron : brown,
+          x + s * 4.83,
+          base + 0.07,
+          -a,
+          0.12,
+          0.145,
+          2.04,
+          8,
+        );
+        cyl(track, gold, x + s * 4.83, base + 1.08, -a, 0.14, 0.14, 0.168, 10);
+        if (i % 21 === 0) {
+          cyl(track, wood, x + s * 4.83, base + 1.9, -a, 0.05, 0.05, 1.82, 8);
+          fabric(
+            track,
+            s === -1 ? coral : sea,
+            (u, v) =>
+              V(
+                x + s * (4.83 + 1.3 * u),
+                base + 2.76 - 0.75 * (1 - u) * v,
+                -a + 0.16 * Math.sin(6 * u),
+              ),
+            7,
+            1,
+          );
+        }
+      }
+    }
+  }
+  for (const s of sides) {
+    pathStrip(track, gold, f, 4.46 * s, 4.62 * s, 0.025, -12, end, 130);
+    for (let h of [0.42, 0.9])
+      line(
+        track,
+        h === 0.9 ? white : tan,
+        Array.from({ length: 65 }, (_, j) => {
+          const d = -12 + (j * (end + 12)) / 64;
+          return V(turnAt(d, short) + 4.83 * s, h + grade(d, f), -d);
+        }),
+        0.05,
+        115,
+      );
+  }
+  bake(track);
+}
+function buggy(parent, c) {
+  const chassis = group(parent);
+  wheels = [];
+  box(chassis, iron, 0, 0.48, 0, 1.88, 0.42, 2.67, 0.15);
+  box(chassis, c, 0, 0.77, 0.02, 1.96, 0.37, 2.8, 0.12);
+  box(chassis, gold, 0, 0.92, 0.02, 2, 0.072, 2.8, 0.03);
+  box(chassis, wood, 0, 1.02, 0.78, 1.66, 0.32, 0.31, 0.075);
+  for (let i = 0; i < 5; i++)
+    box(chassis, i % 2 ? tan : wood, 0, 0.98, -1.14 + i * 0.5, 1.8, 0.08, 0.48);
+  for (let s of sides) {
+    box(chassis, coral, 0.708 * s, 0.715, 1.414, 0.32, 0.155, 0.082, 0.036);
+    box(chassis, tan, 0.85 * s, 1.075, 0.06, 0.174, 0.211, 2.49, 0.07);
+    for (let z of [-0.86, 0.86]) {
+      const w = group(parent, s * 1.028, 0.474, z);
+      wheels.push(w);
+      for (const [color, r, len] of [
+        [iron, 0.462, 0.316],
+        [tan, 0.34, 0.342],
+        [gold, 0.142, 0.408],
+      ]) {
+        cyl(w, color, 0, 0, 0, r, r, len, 20).rotation.z = Math.PI / 2;
+      }
+      for (let a = 0; a < 6; a++)
+        box(w, white, 0.177 * s, 0, 0, 0.024, 0.61, 0.046).rotation.x =
+          (a * Math.PI) / 6;
+      bake(w);
+    }
+  }
+  box(chassis, white, 0, 0.721, 1.43, 0.54, 0.218, 0.041, 0.013);
+  box(chassis, sea, 0, 0.721, 1.465, 0.133, 0.133, 0.041).rotation.z = 0.785;
+  bake(chassis);
+  roadShadow = shadow(scene, 0.018, 1.08);
+}
+function skiff(parent, c) {
+  const hull = group(parent);
+  for (const s of sides) {
+    const pos = (u, v) =>
+      V(
+        s * (1.27 - 0.42 * u) * (1 - 0.976 * Math.pow(v, 3)),
+        0.92 - u * 1.27 + 0.53 * v * v,
+        1.87 - 4.58 * v,
+      );
+    fabric(hull, c, pos, 4, 28);
+    for (const [t, color, r] of [
+      [0.02, tan, 0.097],
+      [0.15, white, 0.052],
+      [0.287, gold, 0.037],
+    ]) {
+      line(
+        hull,
+        color,
+        Array.from({ length: 24 }, (_, i) => pos(t, i / 23)),
+        r,
+        32,
+      );
+    }
+    for (let i = 0; i < 3; i++)
+      oval(hull, white, s * 1.19, 0.48, 1.52 - 0.76 * i, 0.15, 0.26, 0.16);
+  }
+  box(hull, c, 0, 0.47, 1.83, 2.36, 0.815, 0.138, 0.064);
+  box(hull, tan, 0, 0.9, 1.86, 2.65, 0.13, 0.19, 0.055);
+  for (let i = 0; i < 12; i++)
+    box(
+      hull,
+      i % 2 ? tan : wood,
+      0,
+      0.53,
+      1.62 - 0.314 * i,
+      2.17 - 0.92 * (i / 11) ** 3,
+      0.12,
+      0.303,
+    );
+  box(hull, iron, 0, 0.481, 2.054, 0.632, 0.884, 0.49, 0.088);
+  for (let i = 0; i < 3; i++)
+    box(hull, gold, 0, 0.542 + i * 0.099, 2.315, 0.423, 0.044, 0.038);
+  for (const x of [-0.787, 0.787]) {
+    hoop(hull, coral, x, 0.532, 1.964, 0.286, 0.083);
+    for (let k = -1; k <= 1; k += 2)
+      box(hull, white, x, 0.531 + k * 0.286, 1.964, 0.115, 0.171, 0.169);
+  }
+  bake(hull);
+  wake = group(scene);
+  for (let i = 0; i < 46; i++) {
+    const b = mesh(wake, new T.CircleGeometry(1, 9), "#ccffff", 0, 0, 0);
+    b.rotation.x = -Math.PI / 2;
+    b.material.transparent = true;
+    b.material.depthWrite = false;
+  }
+}
+function ocean(g, f) {
+  waterSurface = new T.Mesh(
+    new T.PlaneGeometry(96, 260, 96, 320),
+    new T.ShaderMaterial({
+      uniforms: { t: { value: 0 }, warm: { value: f.level === 2 ? 1 : 0 } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        "uniform float t;varying vec3 pos;void main(){vec4 w=modelMatrix*vec4(position,1.); w.y+=.115*sin(w.z*.89+w.x*.49+2.06*t)+.075*sin(w.x*1.33-w.z*.55+t*1.73); pos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
+      fragmentShader: `uniform float t;uniform float warm;varying vec3 pos;
+      void main(){
+      vec2 p=pos.xz;
+      float d=length(cameraPosition-pos);
+      float a=sin(p.y*3.4+sin(p.x*1.9+t)+1.4*t)+.53*sin(p.x*3.8+p.y*5.-t*1.5)+.24*sin(12.*p.y+t+cos(5.*p.x+2.*t));
+      float b=sin(1.4*p.x+.75*p.y+.7*t);
+      float shine=.15*max(0.,pos.y*4.)+smoothstep(1.23,1.83,a)*(.56+.41*b);
+      vec3 base=mix(vec3(.018,.37,.52),vec3(.03,.76,.76),.43+.23*a+.13*b);
+      base=mix(base,vec3(.13,.31,.39),warm*.62);
+      float fade=pos.y<-.4?1.-smoothstep(6.,17.,length(p)):1.-smoothstep(11.,49.,d);
+      gl_FragColor=vec4(base+vec3(.67,.78,.68)*shine,.92*fade);
+      }`,
+    }),
+  );
+  waterSurface.rotation.x = -Math.PI / 2;
+  waterSurface.position.z = -86;
+  g.add(waterSurface);
+  if (f.kind === "fly") {
+    waterSurface.position.y = -0.69;
+    waterSurface.scale.y = 0.18;
+    waterSurface.position.z = 6;
+    return;
+  }
+  const markers = group(g);
+  for (let d = 4; d < f.finish + 3; d += 9)
+    for (const s of sides) {
+      const x = turnAt(d, f.fast) + 5.18 * s;
+      cyl(markers, s === -1 ? coral : sea, x, 0.37, -d, 0.163, 0.43, 0.813, 10);
+      cyl(markers, white, x, 0.45, -d, 0.255, 0.292, 0.168, 10);
+      oval(markers, gold, x, 0.864, -d, 0.15);
+    }
+  bake(markers);
+}
+function spoolGate(o, f) {
+  const g = group(
+    scene,
+    turnAt(o.d, f.fast) + o.lane * 2.92,
+    grade(o.d, f) + (o.high ? 3.76 : 1.68),
+    -o.d,
+  );
+  const frame = group(g);
+  const rim = o.slow ? "#ff5317" : o.high ? "#23ffff" : gold;
+  hoop(frame, "#723711", 0, 0, 0, 1.48, 0.115);
+  hoop(frame, rim, 0, 0, 0.044, 1.48, 0.106);
+  hoop(frame, white, 0, 0, 0.12, 1.442, 0.034);
+  for (const s of sides) {
+    box(frame, iron, s * 1.49, 0, 0, 0.25, 0.25, 0.25, 0.025).rotation.z = 0.78;
+    box(frame, rim, s * 1.49, 0, 0.132, 0.14, 0.14, 0.022).rotation.z = 0.78;
+  }
+  if (o.slow) {
+    for (const side of sides)
+      box(frame, white, side * 0.16, 1, 0.16, 0.17, 0.47, 0.1);
+  }
+  if (o.high) {
+    for (let s of sides)
+      box(
+        frame,
+        white,
+        0.155 * s,
+        0.938,
+        0.14,
+        0.445,
+        0.106,
+        0.091,
+      ).rotation.z = -s * 0.641;
+  }
+  bake(frame);
+  const reel = group(g);
+  cyl(reel, sea, 0, 0, 0, 0.262, 0.262, 0.505);
+  for (let j = -2; j <= 2; j++)
+    cyl(reel, "#ffc321", 0, j * 0.078, 0, 0.295, 0.295, 0.062);
+  for (let s of sides) cyl(reel, brown, 0, 0.257 * s, 0, 0.385, 0.385, 0.078);
+  bake(reel);
+  glow(g, 0, 0, -0.3, 1.86, "#ffd85a", 0.76);
+  return { g, reel };
+}
+// The same fittings are mounted in the workshop and on the moving vehicle.
+function outfit(parent, kind, rig, c) {
+  if (!rig) return;
+  const kit = group(parent),
+    accent = rig === 1 ? sea : "#79397d";
+  for (const s of sides) {
+    if (kind === "boat") {
+      if (rig === 1) {
+        for (const z of [-0.7, 1.1])
+          bar(kit, gold, V(0.91 * s, 0.72, z), V(1.66 * s, 0.3, z), 0.061);
+        oval(kit, c, 1.66 * s, 0.21, 0.16, 0.21, 0.23, 1.72);
+        for (const z of [-0.7, 1.1])
+          cyl(kit, white, 1.66 * s, 0.21, z, 0.216, 0.216, 0.145).rotation.x =
+            Math.PI / 2;
+      } else {
+        box(
+          kit,
+          accent,
+          0.89 * s,
+          0.84,
+          1.83,
+          0.12,
+          1.06,
+          0.64,
+          0.055,
+        ).rotation.z = -s * 0.29;
+        box(kit, gold, 1.03 * s, 1.32, 1.83, 0.14, 0.092, 0.64);
+      }
+    } else if (kind === "drive") {
+      if (rig === 2) {
+        for (const z of [-0.86, 0.86]) {
+          hoop(kit, gold, 1.222 * s, 0.475, z, 0.321, 0.048).rotation.y =
+            Math.PI / 2;
+          box(kit, accent, 1.01 * s, 0.995, z, 0.55, 0.105, 0.91, 0.04);
+        }
+        box(kit, iron, 0.64 * s, 1.22, 1.19, 0.058, 0.52, 0.071);
+      } else {
+        box(kit, accent, 1.01 * s, 0.91, 0.04, 0.29, 0.24, 2.69, 0.052);
+        box(kit, gold, 1.01 * s, 0.91, 1.38, 0.31, 0.14, 0.04);
+      }
+    } else {
+      fabric(
+        kit,
+        accent,
+        (u, v) =>
+          V(
+            s * (2.8 + u * (rig === 2 ? 0.71 : 0.26) * (1 - 0.13 * v)),
+            2.53 + u * (rig === 2 ? 0.21 : 0.66) - 0.19 * v,
+            0.74 + v * 0.44 + u * 0.37,
+          ),
+        5,
+        4,
+      );
+      bar(
+        kit,
+        gold,
+        V(s * 2.8, 2.53, 0.74),
+        V(s * (rig === 2 ? 3.51 : 3.06), rig === 2 ? 2.74 : 3.19, 1.11),
+        0.034,
+      );
+    }
+  }
+  if (kind === "drive" && rig === 2)
+    box(kit, c, 0, 1.48, 1.19, 1.96, 0.125, 0.33, 0.043);
+  bake(kit);
+}
+function pinTool(root, tool) {
+  const pin = group(root, 0, 1.09, 0.91);
+  oval(pin, iron, 0, 0, 0, 0.158, 0.158, 0.033);
+  hoop(pin, gold, 0, 0, 0.025, 0.157, 0.022);
+  if (tool) {
+    oval(pin, white, 0, 0, 0.03, 0.131, 0.131, 0.017);
+    bar(pin, iron, V(0, 0, 0.061), V(0.067, -0.018, 0.061), 0.014);
+    bar(pin, iron, V(0, 0, 0.061), V(0, 0.093, 0.061), 0.014);
+  } else
+    line(
+      pin,
+      gold,
+      [
+        V(-0.027, 0.098, 0.05),
+        V(0.037, 0.037, 0.05),
+        V(0.052, -0.064, 0.05),
+        V(-0.043, -0.071, 0.05),
+        V(-0.075, -0.029, 0.05),
+      ],
+      0.02,
+      12,
+    );
+  bake(pin);
+}
+export function kitPicture(look, preview, rig, tool) {
+  setup("trip", {});
+  const kind = ["drive", "boat", "fly"][preview],
+    fly = preview === 2,
+    c = dyes[look[4]];
+  camera = new T.PerspectiveCamera(34, 1.68, 0.1, 60);
+  const body = courier(scene, look, fly),
+    vehicle = group(scene);
+  pinTool(body.root, tool);
+  if (!preview) buggy(vehicle, c);
+  if (preview === 1) skiff(vehicle, c);
+  outfit(fly ? body.wing : vehicle, kind, rig, c);
+  body.root.position.y = [0.96, 0.56, 0][preview];
+  if (!fly) body.arms.forEach((a) => (a.rotation.x = 1.04));
+  if (fly) body.legs.forEach((l) => (l.rotation.x = -0.5));
+  camera.position.set(fly ? 3.1 : 5.4, fly ? 4.8 : 4.33, fly ? 7.76 : 5.24);
+  camera.lookAt(0, 1.53, 0);
+  renderer.setPixelRatio(1);
+  renderer.setSize(630, 375, false);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL();
+}
+function shoreline(f) {
+  const rand = randomFor(f.level * 111 + (f.fast ? 6 : 19));
+  const isles = group(scene);
+  const alpine = f.level === 2;
+  for (let i = 0; i < 11; i++) {
+    const d = 12 + i * 16 + rand() * 7,
+      sign = i % 2 === 0 ? -1 : 1;
+    const x = turnAt(d, f.fast) + sign * (10 + rand() * 6),
+      z = -d;
+    const y =
+      f.kind === "fly"
+        ? -6 - rand() * 4
+        : f.kind === "boat"
+          ? 0.08
+          : grade(d, f) - 2.2;
+    const r = 2.35 + rand() * 1.75;
+
+    // Irregular ledges taper below the ridge, leaving a clear navigable channel.
+    const layers = alpine
+      ? ["#393941", "#544d45", "#756551", "#968152"]
+      : ["#75452f", "#935838", "#c58147", "#ebbc71"];
+    for (let k = 0; k < 4; k++) {
+      fabric(
+        isles,
+        layers[k],
+        (u, v) => {
+          const a = u * tau,
+            h = (k + v) / 4;
+          const ridges =
+            0.93 +
+            0.09 * Math.sin(a * 3 + i) +
+            0.054 * Math.cos(a * 7) +
+            0.074 * Math.sin(a * 12 + i);
+          const radius =
+            r * ridges * (0.31 + 0.73 * Math.sin(1.91 * h) + 0.036 * v);
+          return V(
+            x + radius * Math.cos(a),
+            y - 4.3 + 5.37 * h + 0.14 * Math.sin(a * 5 + i),
+            z + radius * Math.sin(a),
+          );
+        },
+        34,
+        2,
+      );
+    }
+    cyl(
+      isles,
+      alpine ? "#819343" : "#74ae42",
+      x,
+      y + 1.07,
+      z,
+      r * 0.91,
+      r * 0.95,
+      0.33,
+      22,
+    );
+    oval(
+      isles,
+      alpine ? "#96a545" : "#62ad3f",
+      x,
+      y + 1.15,
+      z,
+      r * 0.92,
+      0.35,
+      r * 0.91,
+    );
+    for (let j = 0; j < 18; j++) {
+      const a = (tau * j) / 18;
+      const b = mesh(
+        isles,
+        new T.IcosahedronGeometry(1, 0),
+        ["#40733a", "#6f9b28", "#eeb640", "#589645"][j % 4],
+        x + Math.cos(a) * r * 0.73,
+        y + 1.04,
+        z + Math.sin(a) * r * 0.7,
+      );
+      b.scale.set(0.22, 0.18 + (j % 5) * 0.078, 0.26);
+    }
+    if (f.kind === "boat") {
+      for (let j = 0; j < 18; j++) {
+        const a = (j * tau) / 18;
+        const foam = mesh(
+          isles,
+          new T.IcosahedronGeometry(1, 0),
+          "#a7efdb",
+          x + Math.cos(a) * r,
+          y + 0.055,
+          z + Math.sin(a) * r * 0.93,
+        );
+        foam.scale.set(0.24, 0.086, 0.55);
+        foam.rotation.y = -a;
+      }
+    }
+    if (alpine) {
+      for (let j = 0; j < 4; j++) {
+        const tx = x + rand() * 3 - 1.5,
+          tz = z + rand() * 2 - 1,
+          h = 2 + rand() * 4;
+        cyl(isles, brown, tx, y + 1.45, tz, 0.12, 0.22, 1.9, 7);
+        for (let k = 0; k < 6; k++) {
+          const radius = h * (0.253 - 0.027 * k);
+          fabric(
+            isles,
+            ["#163f34", "#195741", "#28684c", "#397a4b", "#368655", "#6d9955"][
+              k
+            ],
+            (u, v) => {
+              const a = tau * u + k * 0.8;
+              const length = radius * v * (0.86 + 0.14 * Math.cos(9 * a));
+              return V(
+                tx + Math.cos(a) * length,
+                y +
+                  1.84 +
+                  h * (0.39 + k * 0.13 - 0.4 * v) +
+                  0.09 * Math.cos(9 * a) * v,
+                tz + Math.sin(a) * length,
+              );
+            },
+            18,
+            2,
+          );
+        }
+      }
+    } else {
+      const top = V(x + 0.75 * sign, y + 5.5, z);
+      line(isles, wood, [V(x, y + 0.6, z), V(x, y + 3.7, z), top], 0.19, 9);
+      for (let j = 0; j < 9; j++) {
+        const angle = (j * tau) / 9,
+          len = 2.4 + rand();
+        fabric(
+          isles,
+          j % 2 ? "#259447" : "#76be32",
+          (u, v) => {
+            const off =
+              (v - 0.5) *
+              Math.sin(u * Math.PI) *
+              (1.12 + 0.16 * Math.cos(u * 15 * Math.PI));
+            return V(
+              top.x + Math.cos(angle) * u * len + Math.sin(angle) * off,
+              top.y +
+                Math.sin(u * 3.8) * 0.84 -
+                u * 0.18 +
+                Math.sin(v * Math.PI) * 0.18,
+              z + Math.sin(angle) * u * len - Math.cos(angle) * off,
+            );
+          },
+          21,
+          2,
+        );
+      }
+    }
+  }
+  bake(isles);
+}
+export function loadLeg(f) {
+  setup("trip", {});
+  camera = new T.PerspectiveCamera(56, 1, 0.1, 260);
+  resize();
+  scene.fog = new T.FogExp2(f.level === 2 ? "#ffe8be" : "#abe9ff", 0.0095);
+  hero = courier(scene, f.look, f.kind === "fly");
+  pinTool(hero.root, f.tool);
+  const c = dyes[f.look[4]];
+  craft = group(scene);
+  roadShadow = null;
+  wake = null;
+  waterSurface = null;
+  if (f.kind === "boat") {
+    ocean(scene, f);
+    skiff(craft, c);
+  }
+  if (f.kind === "drive") {
+    bridge(scene, f);
+    buggy(craft, c);
+  }
+  if (f.kind === "fly") {
+    clouds();
+    if (!f.level) {
+      pontoon(-2, true);
+      buggy(craft, c);
+    } else {
+      ocean(scene, f);
+      skiff(craft, c);
+      outfit(craft, "boat", f.rig, c);
+    }
+  }
+  if (f.level > 0) shoreline(f);
+  if (f.level > 0 && f.kind === "fly") {
+    // Gold fabric streamers track the last few metres of each wing tip.
+    f.tails = sides.map((side) => {
+      const geo = new T.PlaneGeometry(1, 1, 1, 13);
+      const tail = mesh(scene, geo, "#ffbb24", 0, 0, 0);
+      tail.frustumCulled = false;
+      tail.material.transparent = true;
+      tail.material.opacity = 0.9;
+      return { tail, side, history: [] };
+    });
+  }
+  outfit(f.kind === "fly" ? hero.wing : craft, f.kind, f.rig, c);
+  for (let i = 0; i < 4; i++)
+    balloon(
+      scene,
+      [coral, sea, gold, coral][i],
+      (i % 2 ? 1 : -1) * (13 + 3 * i),
+      7 + i * 1.61,
+      -32 - 26 * i,
+      1.92 + i * 0.15,
+    );
+  tower(f.finish);
+  localGates = f.goals.map((o) => spoolGate(o, f));
+  const end = group(
+    scene,
+    turnAt(f.finish, f.fast),
+    grade(f.finish, f),
+    -f.finish,
+  );
+  for (let s of sides) cyl(end, brown, 5 * s, 3, 0, 0.1, 0.154, 7.22, 9);
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 2; j++)
+      box(
+        end,
+        (i + j) % 2 ? coral : white,
+        -4.6875 + i * 0.625,
+        6.09 + j * 0.36,
+        0,
+        0.625,
+        0.36,
+        0.12,
+      );
+  bake(end);
+  guide = document.querySelector("#backdrop");
+}
+export function renderLeg(f, t) {
+  const boat = f.kind === "boat",
+    fly = f.kind === "fly",
+    k = turnAt(f.d, f.fast),
+    x = k + f.x;
+  const bearing = Math.atan(
+    (turnAt(f.d + 1, f.fast) - turnAt(f.d - 1, f.fast)) * 0.5,
+  );
+  const steer = 10 * Math.tanh(f.slide / 10);
+  const height = grade(f.d, f);
+  const slope = Math.atan(0.5 * (grade(f.d + 1, f) - grade(f.d - 1, f)));
+  const yaw = -bearing - steer * 0.032;
+  const dock = fly;
+  const spread = dock ? T.MathUtils.smoothstep(f.launch, 0.09, 0.66) : 1;
+  const lift = dock ? T.MathUtils.smoothstep(f.launch, 0.49, 1) : 1;
+  const sway = dock ? 0.51 * Math.sin(lift * Math.PI) : 0;
+  craft.position.set(x, boat ? surface(x, -f.d, t) : height + f.y, -f.d);
+  const trim = 0.42 * (surface(x, -f.d - 1, t) - surface(x, -f.d + 1, t));
+  const roll = 0.35 * (surface(x + 1, -f.d, t) - surface(x - 1, -f.d, t));
+  craft.rotation.set(
+    boat ? trim + 0.007 * f.speed : 0,
+    yaw,
+    boat ? (roll - steer * 0.024) * (f.rig === 1 ? 0.65 : 1) : 0,
+    "YXZ",
+  );
+  const player = hero.root;
+  if (fly) {
+    if (dock) {
+      craft.rotation.set(0, 0, 0);
+      if (f.level === 0) {
+        craft.position.set(0, -1.078, 0);
+        roadShadow.position.set(0, -1.063, 0);
+        roadShadow.material.opacity = 0.65;
+        roadShadow.visible = craft.visible = f.d < 12;
+      } else {
+        waterSurface.material.uniforms.t.value = t;
+        waterSurface.position.y = -0.69 - 2.2 * lift - f.d * 0.34;
+        waterSurface.visible = f.d < 34;
+        craft.visible = f.d < 12;
+        craft.position.set(0, waterSurface.position.y + surface(0, 0, t), 0);
+        craft.rotation.z = 0.028 * Math.sin(t * 2.48);
+        craft.rotation.x = 0.04 * Math.cos(2 * t);
+      }
+      hero.wing.visible = f.launch > 0.075;
+      hero.wing.scale.set(0.085 + 0.915 * spread, 1, 0.27 + 0.73 * spread);
+      player.scale.setScalar(0.93 + 0.07 * lift);
+      hero.arms.forEach((arm, i) => {
+        arm.rotation.x = 1.04 - 1.335 * spread;
+        arm.rotation.z = (i === 0 ? -1 : 1) * (0.23 + 2.69 * spread);
+      });
+    }
+    player.position.set(
+      x,
+      f.y -
+        0.105 +
+        0.155 * lift +
+        sway +
+        (f.level ? surface(0, 0, t) * (1 - lift) : 0) +
+        Math.sin(t * 2.8) * 0.04 * lift,
+      -f.d,
+    );
+    player.rotation.set(
+      -0.32 * lift + 0.017 * f.vy,
+      yaw * lift,
+      -steer * 0.043 + f.drift * 0.14,
+      "YXZ",
+    );
+    hero.wing.rotation.x = 0.38 * spread;
+    hero.wing.position.set(0, 0.08 * spread, 0.44 - 1.23 * spread);
+    hero.legs.forEach((l) => (l.rotation.x = -0.69 * lift));
+    if (f.tails) {
+      hero.wing.updateWorldMatrix(true, false);
+      for (const { tail, side, history } of f.tails) {
+        tail.visible = f.d > 0.25;
+        if (!tail.visible) continue;
+        const tip = V(side * 2.84, 2.38, 1.04).applyMatrix4(
+          hero.wing.matrixWorld,
+        );
+        if (!history.length || history[0].distanceTo(tip) > 0.17)
+          history.unshift(tip);
+        if (history.length > 14) history.pop();
+        const pos = tail.geometry.attributes.position;
+        for (let j = 0; j < 14; j++) {
+          const pt = j ? history[Math.min(j, history.length - 1)] : tip;
+          const width = 0.066 * (1 - j / 14);
+          const y = pt.y + 0.011 * j * Math.sin(8 * t - 0.51 * j) - 0.01 * j;
+          for (let i = 0; i < 2; i++)
+            pos.setXYZ(j * 2 + i, pt.x + (i ? width : -width), y, pt.z);
+        }
+        pos.needsUpdate = true;
+        tail.geometry.computeVertexNormals();
+      }
+    }
+    for (const [cloud, x] of drifts) {
+      cloud.material.opacity = 0.34;
+      cloud.position.x = x + 0.4 * Math.sin(t * 0.36 + x);
+    }
+  } else {
+    if (!boat) {
+      const bounce =
+        Math.sin(f.d * (f.fast ? 5.5 : 7.66)) * 0.013 * (1 - Math.min(1, f.y));
+      craft.rotation.x = slope + f.vy * 0.014;
+      craft.rotation.z = -steer * 0.008;
+      craft.children[0].position.y = bounce;
+      for (const w of wheels)
+        if (w.position.z < 0) w.rotation.y = -steer * 0.022;
+    }
+    player.scale.setScalar(0.93);
+    player.position.copy(craft.position);
+    player.position.y += boat ? 0.58 : 0.94;
+    player.rotation.copy(craft.rotation);
+    if (!boat) {
+      player.position.y += craft.children[0].position.y;
+      player.rotation.z -= steer * 0.012;
+      player.rotation.x -= (0.08 * f.speed) / 10;
+    }
+    hero.arms.forEach((l) => (l.rotation.x = 1.04));
+    if (boat) {
+      waterSurface.material.uniforms.t.value = t;
+      // Leave each crest behind at the previous stern position as the skiff turns.
+      if (!f.track) f.track = [];
+      const history = f.track;
+      if (!history.length || f.d - history[0].d > 0.19)
+        history.unshift({ x, d: f.d });
+      while (history.length > 2 && history.at(-1).d < f.d - 10) history.pop();
+      wake.children.forEach((w, i) => {
+        const v = (i / 46 + f.d * 0.118) % 1;
+        const back = v * 7.5 + 1.13;
+        const old =
+          history.find((q) => q.d <= f.d - back + 1) || history.at(-1);
+        const wx =
+          old.x +
+          (i % 2 ? 1 : -1) *
+            (0.69 + 1.74 * v + 0.19 * Math.sin(i * 11 + v * 19));
+        const wz = -f.d + back;
+        w.position.set(wx, surface(wx, wz, t) + 0.07, wz);
+        w.scale.set(0.14 + v * 0.28, 0.49 + 0.55 * v, 1);
+        w.material.opacity =
+          0.95 * (1 - v) * Math.min(1, f.speed / 8) * Math.min(1, f.d / back);
+      });
+    } else {
+      roadShadow.position.set(x, height + 0.029, -f.d);
+      roadShadow.rotation.x = -Math.PI / 2 + slope;
+      roadShadow.material.opacity = 0.7 - 0.19 * f.y;
+      wheels.forEach((w) => (w.rotation.x = -f.d / 0.47));
+    }
+  }
+  hero.ribbon.rotation.z = 0.15 * Math.sin(t * 8) + f.drift * 0.36;
+  for (let [b, y] of balloons)
+    b.position.y = y + 0.49 * Math.sin(t * 0.56 + b.position.x);
+  localGates.forEach(({ g, reel }, i) => {
+    const o = f.goals[i],
+      d = o.d - f.d;
+    g.visible = i >= f.at && d > 0 && d < 90;
+    reel.rotation.set(0.35, t * 2.35, 0.46);
+  });
+  const portrait = width / height < 0.9;
+  const dz =
+    (portrait ? Math.max(9.75, ((fly ? 4.85 : 3.9) * height) / width) : 8.4) +
+    (boat ? 1.1 : 0);
+  const h = fly ? 5.66 : boat ? 4.8 : 5.65;
+  camera.position.set(
+    k + 0.8 * f.x - 2.9 * bearing * lift + 2.95 * (1 - lift),
+    h + height + 0.65 * f.y + 0.22 * (dz - 8.4) - 1.93 * (1 - lift),
+    dz - f.d - 1.05 * (1 - lift),
+  );
+  camera.lookAt(
+    turnAt(f.d + 10, f.fast) * lift + 0.59 * f.x,
+    (boat ? -0.64 : 0.59) +
+      0.6 * f.y +
+      0.55 * (1 - lift) +
+      0.65 * height +
+      0.35 * grade(f.d + 12, f),
+    -f.d - 14 * lift,
+  );
+  camera.rotateZ(-0.0027 * steer);
+  guide.style.transform = "scale(1.055) translateX(" + -0.14 * x + "%)";
   renderer.render(scene, camera);
 }

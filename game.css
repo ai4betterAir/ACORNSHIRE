@@ -1357,3 +1357,34 @@ progress::-moz-progress-bar {
     background-image: url(art/treasuretall.webp);
   }
 }
+.entry .accounts {
+  display: grid;
+  grid-template-columns: 1fr 1.64fr;
+  gap: 0.6em;
+  width: 90%;
+}
+.entry .accounts button {
+  font-size: clamp(12px, 1.54vw, 3.4dvh);
+  width: 100%;
+  height: clamp(38px, 4.5vw, 8.7dvh);
+  padding: 0 3px;
+}
+.entry .accounts button:before,
+.entry .accounts button:after {
+  display: none;
+}
+.entry [data-do="campaign"] {
+  font-size: min(2.45vw, 4.5dvh);
+}
+@media (max-aspect-ratio: 9/10) {
+  .entry .accounts {
+    width: min(84%, 420px);
+  }
+  .entry .accounts button {
+    font-size: clamp(14px, 4vw, 22px);
+    height: 6.75dvh;
+  }
+  .entry [data-do="campaign"] {
+    font-size: clamp(21px, 3dvh, 35px);
+  }
+}

@@ -13,11 +13,11 @@ const notices = await Promise.all(
 page = page
   .replace(/<link rel="preload".*?\/>/g, "")
   .replace(
-    '<link rel="stylesheet" href="game.css?v=coast1" />',
+    '<link rel="stylesheet" href="game.css?v=beacon2" />',
     () => "<style>" + styles + "</style>",
   )
   .replace(
-    '<script defer src="game.js?v=coast1"></script>',
+    '<script defer src="game.js?v=beacon2"></script>',
     () => "<script>" + code.replace(/<\/script/gi, "<\\/script") + "</script>",
   );
 for (const asset of new Set(page.match(/art\/[a-z0-9]+\.(?:webp|woff2)/g))) {

@@ -24,3 +24,9 @@ To select a subset, append one or more of `pc`, `phone`, `tablet` and `rooms`. T
 ### Flight artwork and controls
 
 Run `python tests/flight_art.py` with the server running. The optional arguments are `desktop`, `phone`, `landscape`, `tablet` and `portrait`. Set `SPOOLWING_URL` to the deployed site to test GitHub Pages. The suite checks the six screens, the expected landscape or portrait image, WebGL availability, visible button bounds and pause/return navigation for Beacon Flight, Island Relay, Treasure Hunt and a Studio test flight. Use the room test above on a Node server.
+
+## Campaign checks
+
+Run `python tests/campaign.py` against the local server after `npm run build`. Optional arguments are `phone`, `tablet` and `desk`. Set `SHOTS` for the screenshot directory or `DPR` for render scale. The three Chromium viewports are 390 × 844, 1024 × 768 and 1366 × 768. The phone and tablet use touch input for the menus. The pilot follows on-screen instructions with lane buttons and Space using an accelerated clock. The checks cover seven legs, equipment locks, route images, checkpoint reloads, all three rewards, nine stars and returning to the title. The run checks gameplay and layout. It does not benchmark physical hardware.
+
+`npm test` also checks all fourteen routes, tool and kit combinations, brake thresholds, drift, slope acceleration and wave height. The independent runs use three simulation step sizes.

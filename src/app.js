@@ -296,9 +296,14 @@ function render() {
     h =
       '<div class="entry">' +
       logo +
-      btn("guest", "Play as Guest", "Play", "gold primary") +
-      btn("signin", "Sign In", "KeyRound", "teal") +
-      btn("create", "Create Account", "Plus") +
+      (document.querySelector('script[src*="game.js"]')
+        ? btn("campaign", "Play Campaign", "Flag", "gold primary")
+        : "") +
+      btn("guest", "Play as Guest", "Play", "teal") +
+      '<div class="accounts">' +
+      btn("signin", "Sign In") +
+      btn("create", "Create Account") +
+      "</div>" +
       '</div><div class="sound">' +
       round(
         "audio",
@@ -731,7 +736,8 @@ function action(a) {
   } else if (a === "saveexit" || a === "losestudio") {
     if (a === "saveexit") persist();
     go("start");
-  } else if (a === "guest") enter("Guest");
+  } else if (a === "campaign") location.assign("campaign.html");
+  else if (a === "guest") enter("Guest");
   else if (a === "signin" || a === "create") profileDialog(a === "create");
   else if (a.startsWith("name") && aliases.includes(a.slice(4)))
     enter(a.slice(4));
