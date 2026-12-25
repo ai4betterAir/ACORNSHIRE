@@ -11,7 +11,7 @@ let frameId=0, queue=new Map(), t;
 window.requestAnimationFrame=fn=>{queue.set(++frameId,fn);return frameId};
 window.cancelAnimationFrame=id=>queue.delete(id);
 let fast=false;
-for(const f of ['drawElements','drawArrays']){
+for(const f of ['drawElements','drawArrays','drawArraysInstanced','drawElementsInstanced']){
  const gl=WebGL2RenderingContext.prototype, orig=gl[f];
  gl[f]=function(...args){if(!fast)return orig.apply(this,args)};
 }
@@ -175,7 +175,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=5')
+ p.goto(base+'gp.html?v=6')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -195,14 +195,21 @@ def studio_test(b,name,w,h):
  p.evaluate("document.fonts.ready")
  cars=[('Marlin GT',0,0,0),('Kestrel R',1,1,1),('Skyrill S',2,2,2),('Solara RS',3,5,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3)]
  indexes=[1,2,3] if os.getenv('SERIES_ONLY') else range(6)
+ tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay']
+ surfaces=['villa','lodge','workshop','warehouse']
  current=0
  for i in indexes:
   car,index,color,route=cars[i]
   if route!=current:
    current=route
    press('#routes')
+   p.evaluate('Promise.all(Array.from(document.querySelectorAll("#box img"),i=>i.decode()))')
+   assert p.locator('#box img').count()==4
    p.locator('#route'+str(route)).evaluate('el=>el.click()')
    wait()
+  assert tracks[route].upper() in p.locator('#where').text_content()
+  assert p.locator('#road').get_attribute('aria-label')=='3D race on '+tracks[route]
+  assert p.evaluate('key=>performance.getEntriesByType("resource").some(r=>r.name.endsWith("/art/gp-"+key+".webp"))',surfaces[route])
   press('#designs')
   press('.design-tabs button:nth-child('+str(i+1)+')')
   p.evaluate('document.querySelector("#concept").decode()')
@@ -241,7 +248,7 @@ def studio_test(b,name,w,h):
   assert p.locator('#box h2').text_content() in ('Race complete','You won!')
   press('#actions button:last-child')
   wait()
-  print(name,car,'design + kit + reset + race PASS',flush=True)
+  print(name,tracks[route],car,'design + kit + reset + race PASS',flush=True)
  p.reload()
  wait()
  assert prefs()['car']==indexes[-1] and prefs()['kit'][1]==1

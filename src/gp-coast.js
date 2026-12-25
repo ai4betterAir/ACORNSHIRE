@@ -1,14 +1,16 @@
 import * as T from "three";
 import { V, part, box, rod } from "./gp-cars.js";
+import { uphill, bankHeight, frontage, stations } from "./gp-landmarks.js";
 import { lap } from "./gp-model.js";
 
 export async function loadCoast(id) {
   const keys = [
-    ["bay", "port", "track", "palm", "bush"],
-    ["alps", "track", "fir", "bush"],
-    ["mesa", "track"],
-    ["night", "track"],
+    ["bay", "port", "palm", "bush", "plane", "flowers", "villa", "granite"],
+    ["alps", "fir", "lodge", "granite"],
+    ["mesa", "workshop", "juniper", "yucca", "sandstone"],
+    ["night", "warehouse", "plane"],
   ][id];
+  keys.push("track", "stone", "ground");
   const loader = new T.TextureLoader();
   return Object.fromEntries(
     await Promise.all(
@@ -82,11 +84,23 @@ export function atmosphere(scene, assets, id) {
     r.translate(file.width, 0);
     r.scale(-1, 1);
     r.drawImage(file, 0, 0);
-    layer(file, -48, horizon, 790, false);
-    layer(reversed, 2000, horizon, 790, true);
+    // Compress the vertical field to put the mountain crests below the HUD.
+    const h = [0, 424, 452, 472][id];
+    for (const x of [-390, 1658, 3706]) {
+      g.save();
+      g.translate(x, 0);
+      g.scale(0.5, 1);
+      layer(file, -48, horizon, h, false);
+      layer(reversed, 2000, horizon, h, true);
+      g.restore();
+    }
+    if (id === 3) {
+      g.fillStyle = "rgba(3,12,29,.29)";
+      g.fillRect(0, 0, 4096, 2048);
+    }
   } else {
-    layer(assets.port.image, -48, 0.715, 848, false);
-    layer(assets.bay.image, 2000, 0.627, 862, true);
+    layer(assets.port.image, -48, 0.715, 619, false);
+    layer(assets.bay.image, 2000, 0.627, 647, true);
   }
   const backdrop = new T.CanvasTexture(canvas);
   backdrop.colorSpace = T.SRGBColorSpace;
@@ -123,13 +137,13 @@ export function atmosphere(scene, assets, id) {
   return dome;
 }
 
-export function asphalt(map, renderer, id) {
+export function asphalt(map, renderer, id, sky) {
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const m = new T.MeshStandardMaterial({
     map,
-    color: [0xe3e5e9, 0xdfdfed, 0xe9b69e, 0xa5bce2][id],
-    roughness: id === 3 ? 0.39 : 0.83,
+    color: [0xe3e5e9, 0xdfdfed, 0xcac8c6, 0x566179][id],
+    roughness: id === 3 ? 0.27 : 0.83,
     metalness: 0.03,
     side: T.DoubleSide,
   });
@@ -139,22 +153,45 @@ export function asphalt(map, renderer, id) {
   m.userData.tints = beams.map(() => new T.Color());
   m.customProgramCacheKey = () => (id === 3 ? "night-asphalt" : "day-asphalt");
   m.onBeforeCompile = (s) => {
+    s.vertexShader =
+      "attribute float apex; varying float lineX;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nlineX=apex;",
+      );
+    s.fragmentShader = "varying float lineX;\n" + s.fragmentShader;
     if (id === 3) {
+      s.uniforms.harbour = { value: sky };
       s.uniforms.beams = { value: beams };
       s.uniforms.tints = { value: m.userData.tints };
       s.fragmentShader =
-        "uniform vec4 beams[4];uniform vec3 tints[4];\n" +
+        "uniform sampler2D harbour; uniform vec4 beams[4];uniform vec3 tints[4];\n" +
         s.fragmentShader.replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
+       // Broken highlights from the quay lamps and the lit warehouse frontage.
+       float shimmer=clamp(.38+4.5*(grain.r-.065)+1.6*(cloudy-.08),.05,1.);
+       float ripple=(grain.g-.08)*3.5;
+       vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+       vec2 skyUv=vec2(fract(atan(reflected.z,-reflected.x)*.159155+1.+ripple*.008),.5+.21*abs(reflected.y)+ripple*.058);
+       vec3 city=texture2D(harbour,skyUv,-1.6).rgb;
+       totalEmissiveRadiance+=city*(.21+.58*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       float span=mod(d+20.,40.)-20.;
+       float ice=exp(-.013*span*span);
+       float amber=exp(-.014*(abs(span)-20.)*(abs(span)-20.));
+       float coldBand=abs(x+3.6+ripple+.65*sin(d*.09));
+       float warmBand=abs(x-3.5+ripple*.75+.42*sin(d*.17));
+       totalEmissiveRadiance+=shimmer*(
+        vec3(.6,.77,1.)*ice*(.062+1.1*exp(-3.2*coldBand))+
+        vec3(1.,.52,.19)*amber*(.038+.81*exp(-3.*warmBand)));
        for(int i=0;i<4;i++){
         vec4 car=beams[i];
         float ahead=mod(vMapUv.y-car.y+${lap.toFixed(1)}+30.,${lap.toFixed(1)})-30.;
         float sideway=abs(vMapUv.x-car.x);
         float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
         float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
-        float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-6.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
-        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(2.3,.06,.01)*tail*car.w);
+        float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-8.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
+        totalEmissiveRadiance+=car.z*diffuseColor.rgb*(tints[i]*1.91*light+vec3(32.,.12,.03)*tail*car.w*shimmer);
        }
      `,
         );
@@ -162,14 +199,20 @@ export function asphalt(map, renderer, id) {
     s.fragmentShader = s.fragmentShader.replace(
       "#include <map_fragment>",
       `
-  vec3 grain=texture2D(map,vMapUv*vec2(.34,.32)).rgb;
   float x=vMapUv.x, d=vMapUv.y;
-  float cloudy=texture2D(map,vMapUv*.057).g;
-  float line=abs(abs(x+.43*sin(d*.037)+.14*sin(d*.135))-3.1);
-  float rubber=1.-smoothstep(.0,.42,abs(line-.86));
-  float edges=smoothstep(5.4,6.21,abs(x));
-  float tint=.88+1.3*cloudy+.19*edges-rubber*(.18+.12*sin(d*.12));
-  diffuseColor.rgb*=mix(grain,vec3(.085),.21)*tint;
+  vec3 grain=texture2D(map,vMapUv*vec2(.26,.25)).rgb;
+  float cloudy=texture2D(map,vMapUv*.047).g;
+  float striping=texture2D(map,vMapUv*vec2(.57,.019)).g;
+  float pathX=x-lineX-.26*sin(d*.078);
+  float groove=abs(abs(pathX)-.89);
+  float tyre=1.-smoothstep(.0,.54,groove);
+  float braking=1.-smoothstep(.06,.16,abs(abs(pathX+.47*sin(d*.17))-.85));
+  float rubber=.26*tyre+.31*braking*smoothstep(.52,1.,sin(d*.1))+.19*(1.-smoothstep(.7,2.4,abs(pathX)));
+  float edges=smoothstep(5.45,6.4,abs(x));
+  float tint=.73+1.25*cloudy+1.54*striping+.14*edges-rubber;
+  diffuseColor.rgb*=mix(grain,vec3(.078),.17)*tint;
+  float paint=1.-smoothstep(.066,.079+fwidth(x),abs(abs(x)-6.1));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.85,.82)*(.52+3.*grain.r),paint*clamp(.78+1.8*cloudy,0.,1.));
   `,
     );
   };
@@ -200,7 +243,7 @@ export function ocean(root, id) {
    vec3 nearSea=mix(vec3(.004,.42,.42),vec3(.004,.135,.251),smoothstep(12.,98.,dist));
    diffuseColor.rgb=mix(nearSea,vec3(.045,.25,.49),smoothstep(120.,405.,dist))+
    vec3(.017*swell+.019*wave+(sun+.14)*smoothstep(.79,1.,wave)*1.25)*(1.-smoothstep(45.,160.,dist));
-   ${id === 3 ? "diffuseColor.rgb*=vec3(.15,.095,.26);diffuseColor.rgb+=vec3(.045,.014,.090)*pow(max(0.,wave),2.);" : id === 2 ? "diffuseColor.rgb=diffuseColor.rgb*vec3(1.1,.41,.32)+vec3(.14,.022,.005);" : id === 1 ? "diffuseColor.rgb*=vec3(.84,.86,.82);" : ""}`,
+   ${id === 3 ? "diffuseColor.rgb*=vec3(.15,.095,.26);diffuseColor.rgb+=vec3(.045,.014,.090)*pow(max(0.,wave),2.);" : id === 2 ? "diffuseColor.rgb=diffuseColor.rgb*vec3(.64,.55,.47)+vec3(.056,.02,.02);" : id === 1 ? "diffuseColor.rgb*=vec3(.84,.86,.82);" : ""}`,
       );
   };
   const mesh = part(
@@ -217,50 +260,79 @@ export function ocean(root, id) {
 
 // Large, alpha-tested foliage cards keep fill cost down in both split-screen views.
 export function landscaping(scene, assets, point, id) {
-  const palms = [],
-    shrubs = [];
-  for (const d of id === 0 ? [51, 602, 1090] : []) {
-    const c = point(d, -31, -7);
-    for (let j = 0; j < 32; j++) {
-      const a = j * 2.4,
-        r = 5 + (j % 7) * 1.31;
-      const y =
-        -7 + (c.y + 16.6) * Math.sqrt(Math.max(0.001, 1 - (r / 16) ** 2));
-      shrubs.push([
-        V(c.x + r * Math.cos(a), y - 0.88, c.z + r * 0.81 * Math.sin(a)),
-        3.1,
-        6.3,
-        j % 2 === 1,
-      ]);
-    }
+  const layers = new Map();
+  function plant(type, p, h, ratio, tint = 0xffffff) {
+    if (!layers.has(type)) layers.set(type, []);
+    layers.get(type).push([p, h, h * ratio, tint]);
   }
-  for (let d = 0; d < lap; d += 11) {
-    for (const s of [-1, 1]) {
-      if (id === 1 || (s > 0 && d % 33 === 0) || (s < 0 && d % 55 === 0)) {
-        const height = 9.4 + 2 * Math.sin(d * 2.1) + 1.1 * s;
-        palms.push([
-          point(d, 10.8 * s, -0.59),
-          height,
-          height * 0.667,
-          d % 2 === 0,
-        ]);
+  const side = uphill(id);
+  for (let d = 0; d < lap; d += 4) {
+    const n = Math.sin(d * 71.31),
+      f = Math.cos(d * 4.34);
+    const base = bankHeight(d, id);
+    if (base < 0.42) continue;
+    const plot = frontage(d, id);
+    const at = (x, y = 0) => point(d, side * x, y);
+    if (id === 0) {
+      if (d % 24 === 0) plant("palm", at(9.85), 10.6 + n * 2, 0.69);
+      if (d % 44 === 8) plant("plane", at(10.9), 11.5 + 2 * f, 1.12);
+      if (f > -0.63)
+        plant(
+          n > 0 ? "flowers" : "bush",
+          at(9.2 + 0.67 * f, -0.25),
+          1.67 + 0.74 * n,
+          1.91,
+        );
+      if (d % 8 === 0) plant("bush", at(14, base - 0.58), 2.57 + n, 1.93);
+    } else if (id === 1) {
+      if (f > 0.15 && plot > 0.72)
+        plant("fir", at(10.3 + 0.92 * n, -0.29), 10 + 5 * n, 0.58);
+      if (d % 8 === 0 && plot > 0.64)
+        plant(
+          "fir",
+          at(14.4, base - 0.84),
+          12 + f * 6,
+          0.64,
+          f > 0.44 ? 0xffb13b : 0xddedeb,
+        );
+      if (n > -0.21 && plot > 0.34)
+        plant("fir", at(20, base - 0.3), 14 + 6 * n, 0.61);
+      if (d % 64 === 0) plant("fir", point(d, -8.05, -0.5), 11 + 4 * n, 0.57);
+    } else if (id === 2) {
+      if (d % 36 === 0 && plot > 0.3)
+        plant("juniper", at(10.86, -0.13), 7 + n * 2, 1.24);
+      if (f > -0.44)
+        plant("yucca", at(9.31 + 0.71 * f, -0.15), 1.4 + 0.52 * n, 1.61);
+      if (d % 12 === 4) plant("yucca", at(14, base - 0.18), 2 + n, 1.5);
+    } else if (d % 20 === 8)
+      plant(
+        "plane",
+        at(10, 0.01),
+        10.4 + n * 2,
+        1.05,
+        d % 40 === 8 ? 0x838e96 : 0xcb995d,
+      );
+  }
+  if (id === 0)
+    for (const d of stations) {
+      const centre = point(d, 34, -7);
+      for (let k = 0; k < 38; k++) {
+        const r = 0.52 + 0.31 * Math.cos(k * 7.91);
+        const y = -7 + (centre.y + 16.6) * Math.sqrt(1 - r * r);
+        plant(
+          "bush",
+          V(
+            centre.x + 17 * r * Math.cos(k * 2.4),
+            y - 0.85,
+            centre.z + 15 * r * Math.sin(k * 2.4),
+          ),
+          2.5 + 0.7 * Math.sin(k),
+          2,
+        );
       }
-      if (Math.sin(d * 0.039 + s * 1.2) > -0.07 || d < 40 || d > 1130)
-        for (let j = 0; j < 3; j++) {
-          const h = 1.4 + 0.6 * Math.sin(d * 1.22 + s * j);
-          shrubs.push([
-            point(d + 3.66 * j, s * (9.7 + Math.sin(d * 0.64 + j)), -0.56),
-            h,
-            h * 2.08,
-            j === 2,
-          ]);
-        }
     }
-  }
-  for (const [items, texture] of [
-    [palms, assets.fir || assets.palm],
-    [shrubs, assets.bush],
-  ]) {
+  for (const [key, items] of layers) {
+    const texture = assets[key];
     const mat = new T.MeshBasicMaterial({
       map: texture,
       alphaTest: 0.42,
@@ -269,15 +341,15 @@ export function landscaping(scene, assets, point, id) {
     });
     const group = new T.InstancedMesh(new T.PlaneGeometry(), mat, items.length);
     const obj = new T.Object3D();
-    items.forEach(([p, h, w, flip], i) => {
+    items.forEach(([p, h, w, colour], i) => {
       obj.position.copy(p);
       obj.position.y += h / 2;
-      obj.scale.set(flip ? -w : w, h, 1);
+      obj.scale.set(i % 2 ? -w : w, h, 1);
       obj.rotation.y = i * 0.57;
       obj.updateMatrix();
       group.setMatrixAt(i, obj.matrix);
       const tint = 0.77 + 0.21 * (0.5 + 0.5 * Math.sin(i * 47.1));
-      group.setColorAt(i, new T.Color(tint, tint, 0.94 * tint));
+      group.setColorAt(i, new T.Color(colour).multiplyScalar(tint));
     });
     group.material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace(
@@ -338,24 +410,6 @@ export function raceDetails(root, point, mat) {
       part(root, f, side === 1 ? orange : white);
     }
   }
-  // Trackside flags and marshals' distance boards.
-  for (let d = 0; d < lap; d += 6) {
-    if (![0, 1, 2, 3].includes((d / 6) % 25)) continue;
-    const s = d % 300 < 150 ? 1 : -1;
-    const p = point(d, s * 8.4);
-    rod(root, grey, p, p.clone().add(V(0, 5, 0)), 0.046, 6);
-    const c = point(d + 1, s * 8.48);
-    const geometry = new T.BufferGeometry().setFromPoints([
-      p.clone().add(V(0, 5, 0)),
-      p.clone().add(V(0, 1.54, 0)),
-      c.clone().add(V(0, 2.4, 0.08)),
-      p.clone().add(V(0, 5, 0)),
-      c.clone().add(V(0, 2.4, 0.08)),
-      c.clone().add(V(0, 4.93, 0.08)),
-    ]);
-    geometry.computeVertexNormals();
-    part(root, geometry, d % 12 ? orange : navy);
-  }
 }
 
 export function lightStation(root, mat, x, h, z) {
@@ -372,7 +426,7 @@ export function lightStation(root, mat, x, h, z) {
       const l = V(x + c * 1.98, h + 17.57, z + s * 1.98);
       rod(root, iron, l, l.clone().add(V(0, 2.78, 0)), 0.102, 6);
     }
-    const g = new T.DodecahedronGeometry(1.8 + Math.sin(j * 49) * 0.6, 0);
+    const g = new T.DodecahedronGeometry(1.1 + Math.sin(j * 49) * 0.5, 1);
     g.scale(1.53, 1.49, 1.2);
     g.rotateZ(j * 51.6);
     part(
@@ -397,7 +451,7 @@ export function lightStation(root, mat, x, h, z) {
     const w = 3.66 - y * 0.103;
     rod(
       root,
-      y === 0 ? stone : iron,
+      y === 0 ? stone : white,
       V(x, h + y, z),
       V(x, h + y + 0.102, z),
       w,

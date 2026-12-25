@@ -180,7 +180,7 @@ function browse(cup) {
     button.innerHTML =
       '<img alt="" src="art/gp-card-' +
       route.scene +
-      '.webp"><div><b>' +
+      '.webp?v=6"><div><b>' +
       (cup ? i + 1 + ". " + item.title : route.name) +
       "</b><small>" +
       (cup

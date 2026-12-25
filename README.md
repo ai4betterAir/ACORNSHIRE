@@ -227,6 +227,15 @@ Build with `npm run build`, run `npm test`, then start the server with `npm star
 
 ### Circuits and progression
 
+The four track cards show the concept artwork. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The route lengths, boost pads, car handling and saved times are unchanged.
+
+| Circuit | Roadside details |
+| --- | --- |
+| Lighthouse Loop | Palm trees, flowering shrubs, terraced villas, white lighthouses and sailboats |
+| Alpine Crest | Granite cuts, stone walls, mountain lodges, fir trees and gondola crossings |
+| Copper Canyon | Sandstone ledges, juniper, yucca, pit garages and reservoir viaducts in late sunlight |
+| Midnight Quay | Brick warehouses, a cable-stayed crossing and wet asphalt reflecting the skyline, floodlights and tail lamps |
+
 Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
 
 **Designs** shows the original front and rear artwork for all six cars. Choose a model to see the playable 3D version. The Marlin has ruby paint and graphite stripes. The Ridgeline has teal bodywork, an ivory roof, amber roof lights, a roll bar and a strapped spare. The Vortex has a pearl silver finish, teal accents, a carbon wing and a finned diffuser.

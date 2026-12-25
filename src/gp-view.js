@@ -13,7 +13,7 @@ import { lap, pads, clamp } from "./gp-model.js";
 
 import { circuits } from "./gp-tour.js";
 import { course } from "./gp-model.js";
-import { landmarks } from "./gp-landmarks.js";
+import { landmarks, banks, uphill, stations } from "./gp-landmarks.js";
 let samples, mapBounds;
 export function configure(id, laps) {
   course(id, laps);
@@ -82,7 +82,7 @@ export function bend(d) {
     b = sample(d + 4).t;
   return (a.x * b.z - a.z * b.x) / 8;
 }
-function terrain(scene, assets, renderer, id) {
+function terrain(scene, assets, renderer, id, sky) {
   const root = new T.Group();
   scene.add(root);
   const cache = new Map(),
@@ -98,9 +98,19 @@ function terrain(scene, assets, renderer, id) {
     red = mat(0xf03a28),
     dark = mat(0x132641),
     gold = mat(0xffbe19),
-    metal = mat(0x88949c);
-  const road = asphalt(assets.track, renderer, id);
-  const roadUV = [];
+    metal = new T.MeshStandardMaterial({
+      color: 0x9a9fa4,
+      metalness: 0.61,
+      roughness: 0.44,
+      side: T.DoubleSide,
+    }),
+    reflector = new T.MeshBasicMaterial({
+      color: id === 3 ? 0xffce8a : 0xff4624,
+      side: T.DoubleSide,
+    });
+  const road = asphalt(assets.track, renderer, id, sky);
+  const roadUV = [],
+    pathOffset = [];
   // All ribbons share distance samples with physics and the minimap.
   const strips = new Map();
   function strip(m, d, e, x, y, h = 0, k = h) {
@@ -115,43 +125,63 @@ function terrain(scene, assets, renderer, id) {
   for (let d = 0; d < lap; d += 2) {
     strip(road, d, d + 2, -7, 7);
     roadUV.push(-7, d, 7, d, -7, d + 2, 7, d, 7, d + 2, -7, d + 2);
-    if (d % 8 < 4) strip(white, d, d + 2, -0.069, 0.069, 0.018);
+    // Smooth across the apex and the lap seam using the same curvature as steering.
+    const line = (m) =>
+      3.5 * Math.tanh(23 * (bend(m - 12) + bend(m) + bend(m + 12)));
+    const u = line(d),
+      v = line(d + 2);
+    pathOffset.push(u, u, v, u, v, v);
     for (const s of [-1, 1]) {
-      strip(white, d, d + 2, 6.06 * s, 6.21 * s, 0.019);
-      strip(d % 4 ? red : white, d, d + 2, 6.21 * s, 7 * s, 0.018, 0.09);
-      strip(
-        mat([0x698440, 0x628439, 0xd18a4c, 0x303b54][id]),
-        d,
-        d + 2,
-        s * 7,
-        s * 13,
-        0.05,
-        -0.44,
-      );
-      strip(mat(0xa49d89), d, d + 2, s * 13, s * 13, -0.44, -1.2);
-      strip(mat(0x645f56), d, d + 2, s * 12.87, s * 12.87, -1.2, -1.53);
-      strip(mat(0x898477), d, d + 2, s * 12.7, s * 12.7, -1.53, -1.95);
-      if (d % 14 === 0) {
-        const p = point(d, s * 11.43, -1.2);
-        rod(root, mat(0x837f74), V(p.x, -5, p.z), p, 1.07, 10, 1.42);
-        rod(
-          root,
-          mat(0x524e44),
-          V(p.x, -4.9, p.z),
-          V(p.x, -3.88, p.z),
-          1.4,
-          10,
-        );
+      const e = d + 2,
+        land = s === uphill(id);
+      if (s * (bend(d - 8) + bend(d) + bend(d + 8)) > 0.019) {
+        const curb = d % 4 ? red : white;
+        strip(curb, d, e, s * 6.22, s * 6.78, 0.012, 0.103);
+        strip(curb, d, e, s * 6.78, s * 7, 0.103, 0.018);
       }
-      strip(metal, d, d + 2, s * 7.48, s * 7.48, 0.36, 0.72);
-      strip(white, d, d + 2, s * 7.44, s * 7.56, 0.73);
-      strip(mat(0x4e5961), d, d + 2, s * 7.45, s * 7.45, 0.5, 0.58);
-      strip(mat(0xbac6ca), d, d + 2, s * 7.43, s * 7.43, 0.37, 0.41);
-      if (d % 12 === 0) strip(red, d, d + 1, s * 7.4, s * 7.4, 0.51, 0.69);
-      if (d % 6 === 0) {
-        const v = point(d, s * 7.5, 0.4);
-        box(root, d % 18 ? dark : gold, ...v.toArray(), 0.12, 1.06, 0.12);
+      // Dark seal and intermittent drainage grates between track and shoulder.
+      strip(mat(0x454443), d, e, s * 7, s * 7.36, 0, -0.02);
+      if (d % 24 === 0) strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
+      if (!land) {
+        // Underside of the viaduct, supported on tapered concrete piers.
+        strip(mat(0xa49d89), d, e, s * 8.12, s * 8.12, -0.06, -0.85);
+        strip(mat(0x645f56), d, e, s * 8.12, s * 7.7, -0.85, -1.3);
+        strip(mat(0x898477), d, e, s * 7.7, s * 7.7, -1.3, -1.82);
+        if (d % 20 === 0) {
+          const p = point(d, s * 6.3, -1.28);
+          rod(root, mat(0x837f74), V(p.x, -5, p.z), p, 1.08, 8, 1.43);
+          box(root, mat(0x898477), ...p.toArray(), 3.28, 1.42, 2.9);
+        }
       }
+      if (!land && (id === 3 || id === 2)) {
+        strip(mat(0x918e86), d, e, s * 7.31, s * 7.52, 0, 0.62);
+        strip(mat(0xa39e94), d, e, s * 7.52, s * 7.52, 0.62, 0.79);
+        strip(metal, d, e, s * 7.52, s * 7.9, 0.79, 0.8);
+      }
+      if (id !== 3 || land) {
+        // A folded W-beam. Alternating normals catch the sunlight through bends.
+        for (const [x, h, y, k] of [
+          [7.52, 0.28, 7.41, 0.37],
+          [7.41, 0.37, 7.41, 0.44],
+          [7.41, 0.44, 7.53, 0.52],
+          [7.53, 0.52, 7.41, 0.6],
+          [7.41, 0.6, 7.41, 0.67],
+          [7.41, 0.67, 7.52, 0.77],
+          [7.52, 0.77, 7.66, 0.77],
+        ])
+          strip(metal, d, e, s * x, s * y, h, k);
+        if (d % 4 === 0)
+          box(
+            root,
+            mat(0x525356),
+            ...point(d, s * 7.62, 0.34).toArray(),
+            0.16,
+            0.91,
+            0.16,
+          );
+      }
+      if (d % 8 === 0)
+        strip(reflector, d, d + 0.21, s * 7.38, s * 7.38, 0.605, 0.68);
     }
   }
   for (let i = -10; i < 10; i++)
@@ -178,22 +208,32 @@ function terrain(scene, assets, renderer, id) {
     g.setAttribute("position", new T.Float32BufferAttribute(arr, 3));
     g.computeVertexNormals();
     if (m === road) {
+      g.setAttribute("apex", new T.Float32BufferAttribute(pathOffset, 1));
       g.setAttribute("uv", new T.Float32BufferAttribute(roadUV, 2));
       part(scene, g, m).receiveShadow = true;
     } else part(root, g, m);
   }
   const water = ocean(scene, id);
-  if (id < 2) landscaping(scene, assets, point, id);
+  banks(scene, assets, point, id);
+  landscaping(scene, assets, point, id);
+  landmarks(scene, root, id, point, mat, assets);
   if (id === 0) raceDetails(root, point, mat);
-  else landmarks(root, id, point, mat);
-  function hill(x, z, w, h, color) {
-    const g = new T.SphereGeometry(1, 12, 7);
-    g.scale(w, h, w * 0.81);
-    part(root, g, mat(color), x, -7, z);
-  }
-  for (const d of id === 0 ? [51, 602, 1090] : []) {
-    const base = point(d, -31, -7);
-    hill(base.x, base.z, 16, base.y + 16.6, 0x719b51);
+  for (const d of id === 0 ? stations : []) {
+    const base = point(d, 34, -7);
+    const g = new T.SphereGeometry(1, 36, 16);
+    g.scale(17, base.y + 16.6, 15);
+    const island = part(
+      scene,
+      g,
+      new T.MeshLambertMaterial({ map: assets.granite }),
+      base.x,
+      -7,
+      base.z,
+    );
+    island.receiveShadow = true;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 3);
     const h = base.y + 8.6,
       x = base.x,
       z = base.z;
@@ -201,7 +241,7 @@ function terrain(scene, assets, renderer, id) {
     for (let i = 0; i < 5; i++)
       rod(
         root,
-        i % 2 ? red : white,
+        white,
         V(x, h + i * 3.4, z),
         V(x, h + (i + 1) * 3.4, z),
         3.6 - i * 0.35,
@@ -219,14 +259,14 @@ function terrain(scene, assets, renderer, id) {
     const k = bend(d);
     if (Math.abs(k) < 0.008) continue;
     const s = Math.sign(k),
-      v = point(d, -s * 7.94, 1.66),
+      v = point(d, -s * 8.24, 1.42),
       panel = new T.Group();
     panel.position.copy(v);
     panel.quaternion.copy(sample(d).q);
-    box(panel, dark, 0, 0, 0, 2.9, 1.24, 0.16);
-    for (const x of [-0.86, 0, 0.86])
+    box(panel, id === 2 ? gold : white, 0, 0, 0, 1.53, 1.03, 0.11);
+    for (const x of [-0.32, 0.32])
       for (const y of [-1, 1])
-        box(panel, gold, x, y * 0.207, 0.107, 0.62, 0.199, 0.041).rotation.z =
+        box(panel, dark, x, y * 0.201, 0.072, 0.65, 0.23, 0.032).rotation.z =
           -s * y * 0.76;
     box(panel, dark, 0, -0.94, 0, 0.15, 1, 0.16);
     panel.updateMatrix();
@@ -298,13 +338,13 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   const dome = atmosphere(scene, assets, id);
   scene.fog = new T.FogExp2(
     [0xb7d6e2, 0xcde4f5, 0xffc792, 0x19294f][id],
-    0.0032,
+    [0.0036, 0.0037, 0.0041, 0.0027][id],
   );
   const sun = new T.DirectionalLight(
     [0xffe2b1, 0xeef9ff, 0xffbe80, 0x9bbfff][id],
-    id === 3 ? 1.22 : 2.7,
+    id === 3 ? 1.22 : 2.95,
   );
-  sun.position.set(450, 226, -122);
+  sun.position.set(id === 0 ? -205 : 520, id === 2 ? 180 : 272, -158);
   sun.target.position.set(180, 0, -4);
   scene.add(
     sun,
@@ -333,18 +373,24 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(side, side);
   Object.assign(sun.shadow.camera, {
-    left: -345,
-    right: 345,
-    bottom: -296,
-    top: 296,
-    near: 55,
-    far: 710,
+    left: -375,
+    right: 375,
+    bottom: -320,
+    top: 320,
+    near: 5,
+    far: 900,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.061;
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
-  const { water, beams, tints } = terrain(scene, assets, renderer, id);
+  const { water, beams, tints } = terrain(
+    scene,
+    assets,
+    renderer,
+    id,
+    dome.material.map,
+  );
   let fleet = [],
     angle = 0;
   function reset(players) {
@@ -459,9 +505,12 @@ export async function circuit(canvas, id = 0, laps = 2, previous = null) {
           h,
         );
       } else {
-        camera.fov = clamp(Math.max(48, 64 / a) + p.v * 0.14, 48, 84);
-        camera.position.copy(point(p.d - 8.7, p.x * 0.91, 2.93));
-        camera.lookAt(point(p.d + 7.5, p.x * 0.8, 0.13));
+        camera.fov = clamp(Math.max(45, 63 / a) + p.v * 0.1, 45, 84);
+        const extra = clamp((1.2 - a) * 2.6, 0, 2.2) + (p.car === 4 ? 0.65 : 0);
+        camera.position.copy(
+          point(p.d - 7.15 - extra, p.x * 0.94, 2.38 + extra * 0.38),
+        );
+        camera.lookAt(point(p.d + 8, p.x * 0.8, 0.34));
       }
       // A passing ghost must never obscure the local driver's view.
       players.forEach((other, index) => {
