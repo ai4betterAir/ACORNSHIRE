@@ -97,23 +97,32 @@ def run(b,name,w,h):
 # progress is seeded. Keyboard events drive the production game to the finish.
 def cup_test(b,name,w,h):
  import subprocess,json
+ from pathlib import Path
+ late=bool(os.getenv("LATE_CUP"))
+ shots=os.getenv("CUP_SHOTS")
  scripts=json.loads(subprocess.check_output(['node','tests/gp-pilot.mjs']))
- p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=.52,has_touch=name!='desk',is_mobile=name!='desk')
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1 if shots else .52,has_touch=name!='desk',is_mobile=name!='desk')
  p.set_default_timeout(120000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:150]) if e.type=='error' else None)
  p.add_init_script(clock+"""
- window.drive=(script,gas)=>{
-   t=performance.now();
+ // Match the initial race timestamp to the replay clock. Layout and GPU
+ // setup time must not consume steering inputs during the countdown.
+ window.alignClock=()=>{t=performance.now();performance.now=()=>t};
+ window.drive=(script,gas,capture,continuation=false)=>{
+   if(!continuation)t=performance.now();
    const press=(key,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}));
    const advance=()=>{t+=100;const tasks=[...queue.values()];queue.clear();for(const fn of tasks)fn(t)};
    fast=true;
-   for(let j=0;j<30;j++)advance();
+   if(!continuation)for(let j=0;j<30;j++)advance();
    press("ArrowUp",gas);
-   for(const c of script+'--------------------'){
+   let frame=0;
+   for(const c of script+'-'.repeat(220)){
+     fast=++frame!==capture;
      press("ArrowRight",c==="R");press("ArrowLeft",c==="L");advance();
+     if(frame===capture)break;
      if(document.getElementById('box').open)break;
    }
    fast=false;
@@ -124,13 +133,37 @@ def cup_test(b,name,w,h):
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def text(s):return p.locator(s).text_content()
- p.goto(base+'gp.html');wait()
- click('#fit')
- assert p.locator('#part0 option').nth(3).evaluate('e=>e.disabled')
- p.locator('#part0').evaluate("e=>{e.value='1';e.dispatchEvent(new Event('change'))}")
- click('#doneKit')
- click('#cup');assert p.locator('#route1').is_disabled();click('#route0');wait()
+ def capture(label):
+  if shots:p.screenshot(path=Path(shots)/(label+'-'+name+'.png'))
+ if late:
+  # An isolated returning player's local profile. New levels are driven with the public UI.
+  p.add_init_script('''if(!localStorage.getItem('shire.gp.cup.1')){
+    localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:8,times:{'0-2':82},drivers:[{car:1,color:1,kit:[3,0,0,0,0,0,0]}]}));
+    localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
+  }''')
+ p.goto(base+'gp.html?v=9');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=9'
+ if late:
+  assert text('#cup')=='Cup 8/16'
+  click('#fit')
+  assert p.locator('#part0').input_value()=='3',p.locator('#part0').input_value()
+  assert p.locator('#part0 option').nth(5).evaluate('e=>e.disabled')
+  click('#doneKit')
+  click('#cup')
+  assert p.locator('#route9').is_disabled()
+  capture('Cup-continued')
+  click('#route8');wait()
+  click('#settings')
+  assert p.locator('#weather').is_disabled() and p.locator('#weather').input_value()=='Rain'
+  click('#apply')
+ else:
+  click('#fit')
+  assert p.locator('#part0 option').nth(3).evaluate('e=>e.disabled')
+  p.locator('#part0').evaluate("e=>{e.value='1';e.dispatchEvent(new Event('change'))}")
+  click('#doneKit')
+  click('#cup');assert p.locator('#route1').is_disabled();click('#route0');wait()
  for n,run in enumerate(scripts):
+  if late and n<8:continue
   if n:click('#next')
   assert 'level '+str(n+1) in text('#go'),text('#go')
   assert p.evaluate('()=>document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight+1')
@@ -141,16 +174,46 @@ def cup_test(b,name,w,h):
    click('#cup');assert p.locator('#route3').is_disabled()
    click('#actions button:last-child')
   assert run['passed']
+  p.evaluate("alignClock()")
   click('#go')
-  p.evaluate("args=>drive(...args)",[run['script'],n!=4])
-  assert text('#box h2') in ('Level complete!','Cup champion!'),(n,text('#box h2'),text('#info'))
+  assert text('.telemetry span')=='LV '+str(n+1)
+  assert text('.telemetry b')==(['CLEAR']*8+['RAIN','MIST','DUST','RAIN','CLEAR','RAIN','DUST','RAIN'])[n]
+  if shots and n>=8:
+   mark=[35,43,42,45,36,51,42,39][n-8]
+   p.evaluate("args=>drive(...args)",[run['script'],True,mark])
+   assert int(text('.speed b'))>0
+   capture('Level-%02d'%(n+1))
+   p.evaluate("args=>drive(...args)",[run['script'][mark:],True,-1,True])
+  else:p.evaluate("args=>drive(...args)",[run['script'],n!=4,-1])
+  assert p.locator('#box').is_visible(),(n,text('.hud'),text('.speed'),errors)
+  assert text('#box h2')==('Cup champion!' if n==15 else 'Level complete!'),(n,text('#box h2'),text('#info'))
   assert 'Unlocked' in text('#info')
+  assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).completed")==n+1
+  if n==15:capture('Cup-champion')
   print(name,'Cup',n+1,'goal + reward PASS',flush=True)
-  if n<7:click('#actions button:first-child');wait()
+  if n<len(scripts)-1:click('#actions button:first-child');wait()
   else:click('#actions button:last-child');wait()
  p.reload();wait()
- assert text('#cup')=='Cup 8/8'
- click('#prev');assert text('#name')=='Marlin GT'
+ assert text('#cup')=='Cup 16/16'
+ if late:
+  assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length")==8
+  assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).times['0-2']")==82
+  click('#settings')
+  assert p.locator('#weather').input_value()=='Dust' and p.locator('#skill').input_value()=='Expert'
+  click('#apply');click('#fit')
+  for key,value in [('part0','7'),('part1','6'),('part3','5')]:
+   el=p.locator('#'+key)
+   assert not el.locator('option').nth(int(value)).evaluate('e=>e.disabled')
+   el.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))}",value)
+  click('#doneKit')
+  capture('Final-rewards')
+  assert not errors,errors[:4]
+  print(name,'returning driver, levels 9–16, rewards and reload PASS',flush=True)
+  p.close()
+  return
+ assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length") == 16
+ for _ in range((len(scripts)-1)%6):click('#prev')
+ assert text('#name')=='Marlin GT'
  click('#fit');assert p.locator('#part0').input_value()=='1'
  for g in range(6):
   assert not p.locator('#part'+str(g)+' option').nth(3).evaluate('e=>e.disabled')
@@ -181,7 +244,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=8')
+ p.goto(base+'gp.html?v=9')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -293,8 +356,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=8',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=8'
+ p.goto(base+'gp.html?v=9',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=9'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -329,12 +392,13 @@ def track_test(b,name,w,h):
   if not i:
    assert p.evaluate('''()=>{const r=document.querySelector('#apply').getBoundingClientRect();return r.bottom<=innerHeight&&r.right<=innerWidth}''')
    capture('Driving-settings')
+  skill=['Rookie','Expert','Club'][i%3]
   weather=['Clear','Rain','Clear','Clear','Dust','Rain'][i]
   time=['Day','Sunset','Circuit','Sunset','Circuit','Night'][i]
   quality=['High','Balanced','High','High','Economy','High'][i] if not touch else ['Balanced','Economy','High','Auto','Balanced','High'][i]
   def choose(key,value):
    p.locator('#'+key).evaluate("""(e,value)=>{e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}))}""",value)
-  for k,v in [('quality',quality),('weather',weather),('time',time),('lens','Cinematic')]:choose(k,v)
+  for k,v in [('skill',skill),('quality',quality),('weather',weather),('time',time),('lens','Cinematic')]:choose(k,v)
   press('#apply')
   assert not p.locator('#options').is_visible()
   assert p.evaluate("JSON.parse(localStorage['shire.gp.options.1']).weather")==weather
@@ -344,6 +408,8 @@ def track_test(b,name,w,h):
   assert int(p.locator('.speed b').text_content())>50
   assert p.locator('.map').is_visible() and p.locator('#pause svg').is_visible()
   assert p.locator('#camera span').text_content()=='Cinematic'
+  assert p.locator('.telemetry span').text_content()==skill.upper()
+  assert p.locator('.telemetry b').text_content()==weather.upper()
   label=tracks[track].replace(' ','-')+'-'+cars[car].replace(' ','-')
   capture(label)
   p.wait_for_function('window.racePeak && racePeak()>.001',polling=90,timeout=12000)
@@ -381,6 +447,7 @@ def track_test(b,name,w,h):
   p.evaluate('tick(540)')
   p.keyboard.up('ArrowUp')
   assert p.locator('#box h2').text_content() in ('Race complete','You won!')
+  if not i:assert 'Weather changed' in p.locator('#info').text_content()
   press('#actions button:last-child')
   ready()
   assert not errors,errors[:3]
@@ -402,6 +469,9 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('LATE_CUP'):
+    cup_test(b,*size)
+    continue
    if os.getenv('TRACKS_ONLY'):
     if size[0]=='desk' and os.getenv('WIDE_CAPTURE'):
      size=('desk',1672,941)

@@ -1,7 +1,14 @@
 // Generate keyboard input from the real road and vehicle model for browser replays.
-import { configure, bend } from "../src/gp-view.js";
+import { configure, bend, grade } from "../src/gp-view.js";
 import { levels, passed } from "../src/gp-tour.js";
-import { lap, pads, driver, advance, bot } from "../src/gp-model.js";
+import {
+  lap,
+  pads,
+  driver,
+  raceStep,
+  difficulty,
+  surfaces,
+} from "../src/gp-model.js";
 export function simulate(n, car) {
   const event = levels[n];
   configure(event.track, event.laps);
@@ -10,7 +17,8 @@ export function simulate(n, car) {
     if (i > 1) p.d = -6.4;
     return p;
   });
-  const p = players[0];
+  const p = players[0],
+    road = surfaces[event.weather || "Clear"];
   let script = "";
   for (let frame = 0; frame < 1500 && !p.done; frame++) {
     const next = pads.find(([m]) => m >= p.d % lap);
@@ -25,16 +33,16 @@ export function simulate(n, car) {
     };
     script += input.left ? "L" : input.right ? "R" : "-";
     for (let j = 0; j < 9; j++)
-      players.forEach((v, i) => {
-        const k = bend(v.d);
-        advance(
-          v,
-          i ? bot(v, i - 1, k, Math.floor(n / 2) - 3) : input,
-          k,
-          1 / 90,
-          frame / 10 + (j + 1) / 90,
-        );
-      });
+      raceStep(
+        players,
+        [input],
+        bend,
+        grade,
+        1 / 90,
+        frame / 10 + (j + 1) / 90,
+        road,
+        difficulty(n),
+      );
   }
   const place =
     1 + players.slice(1).filter((o) => o.done && o.done < p.done).length;
@@ -43,6 +51,9 @@ export function simulate(n, car) {
     script,
     time: p.done,
     place,
+    fast: p.fastest,
+    peak: p.peak,
+    rivals: players.slice(1).map((o) => o.done || -Math.round(o.d)),
     hits: p.hits,
     boosts: p.boosts,
   };

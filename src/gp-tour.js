@@ -90,10 +90,29 @@ export const circuits = [
   },
 ];
 export const equipment = [
-  ["Wheels", "Factory", "Graphite", "Bronze", "Champion gold", "Silver"],
-  ["Stripes", "Factory", "Clean", "Ice white", "Sunset"],
+  [
+    "Wheels",
+    "Factory",
+    "Graphite",
+    "Bronze",
+    "Champion gold",
+    "Silver",
+    "Glacier blue",
+    "Crimson",
+    "Emerald",
+  ],
+  [
+    "Stripes",
+    "Factory",
+    "Clean",
+    "Ice white",
+    "Sunset",
+    "Ocean",
+    "Ember",
+    "Crown gold",
+  ],
   ["Rear aero", "Factory", "Carbon lip", "Race wing", "Twin wing"],
-  ["Lights", "Clear", "Ice blue", "Amber", "Violet"],
+  ["Lights", "Clear", "Ice blue", "Amber", "Violet", "Mint", "Rose"],
   ["Trim", "Standard", "Tow loops", "Rally lamps", "Carbon fins"],
   ["Spokes", "Original", "Six spoke", "Cross mesh", "Turbine"],
 ];
@@ -115,6 +134,14 @@ export const prizes = [
   [3, 3],
   [4, 3],
   [0, 3],
+  [0, 5],
+  [1, 4],
+  [3, 4],
+  [0, 6],
+  [1, 5],
+  [3, 5],
+  [0, 7],
+  [1, 6],
 ];
 export const levels = [
   { track: 0, laps: 1, title: "First flag", goal: "Finish one lap" },
@@ -167,6 +194,83 @@ export const levels = [
     goal: "Win the night race",
     place: 1,
   },
+  {
+    track: 0,
+    laps: 1,
+    title: "Coastal shower",
+    weather: "Rain",
+    time: "Day",
+    goal: "Finish with no rail hits",
+    hits: 0,
+  },
+  {
+    track: 1,
+    laps: 2,
+    title: "Cloud line",
+    weather: "Mist",
+    time: "Day",
+    goal: "Set a lap under 36 s",
+    fast: 36,
+  },
+  {
+    track: 2,
+    laps: 2,
+    title: "Dust runner",
+    weather: "Dust",
+    time: "Sunset",
+    goal: "Reach 185 km/h and finish",
+    peak: 185,
+  },
+  {
+    track: 3,
+    laps: 2,
+    title: "Neon spray",
+    weather: "Rain",
+    time: "Night",
+    goal: "Top three with four boosts",
+    place: 3,
+    boosts: 4,
+  },
+  {
+    track: 0,
+    laps: 3,
+    title: "Golden hour",
+    weather: "Clear",
+    time: "Sunset",
+    goal: "Three laps within 88 s",
+    limit: 88,
+  },
+  {
+    track: 1,
+    laps: 3,
+    title: "Mountain storm",
+    weather: "Rain",
+    time: "Day",
+    goal: "Six boosts, at most four hits",
+    boosts: 6,
+    hits: 4,
+  },
+  {
+    track: 2,
+    laps: 3,
+    title: "Canyon rally",
+    weather: "Dust",
+    time: "Day",
+    goal: "Top two and a lap under 43 s",
+    place: 2,
+    fast: 43,
+  },
+  {
+    track: 3,
+    laps: 3,
+    title: "Midnight crown",
+    weather: "Rain",
+    time: "Night",
+    goal: "Win · 6 boosts · max 3 hits",
+    place: 1,
+    boosts: 6,
+    hits: 3,
+  },
 ];
 export function passed(event, p, place) {
   return (
@@ -174,7 +278,9 @@ export function passed(event, p, place) {
     place <= (event.place ?? 4) &&
     p.done <= (event.limit ?? Infinity) &&
     p.boosts >= (event.boosts ?? 0) &&
-    p.hits <= (event.hits ?? Infinity)
+    p.hits <= (event.hits ?? Infinity) &&
+    (!event.fast || p.fastest < event.fast) &&
+    (!event.peak || p.peak >= event.peak)
   );
 }
 export function requirement(group, option) {
@@ -194,11 +300,30 @@ export function prize(level) {
   return names.join(" and ");
 }
 export function challenge(event, p, time) {
-  if (event.boosts) return "Boosts " + p.boosts + "/" + event.boosts;
-  if (event.hits != null) return "Rail hits " + p.hits + "/" + event.hits;
+  const goals = [];
+  if (event.place) goals.push(event.place === 1 ? "Win" : "Top " + event.place);
+  if (event.boosts) goals.push("Boosts " + p.boosts + "/" + event.boosts);
+  if (event.hits === 0)
+    goals.push(p.hits ? "Rail touched" : "Keep clear of rails");
+  else if (event.hits != null) goals.push("Hits " + p.hits + "/" + event.hits);
+  if (event.peak) goals.push("Peak " + p.peak + "/" + event.peak + " km/h");
+  if (event.fast)
+    goals.push(
+      "Lap " +
+        (Number.isFinite(p.fastest) ? p.fastest.toFixed(2) : "–") +
+        " / " +
+        event.fast +
+        " s",
+    );
   if (event.limit)
-    return Math.max(0, event.limit - Math.max(0, time)).toFixed(1) + " s left";
-  return event.goal;
+    goals.push(
+      Math.max(0, event.limit - Math.max(0, time)).toFixed(1) + " s left",
+    );
+  return goals.join(" · ") || event.goal;
+}
+export function recordKey(track, rounds, weather, level) {
+  if (level >= 0) return "cup-" + level;
+  return track + "-" + rounds + (weather === "Clear" ? "" : "-" + weather);
 }
 export function restore(raw) {
   const result = { completed: 0, times: {}, drivers: [] };
@@ -213,7 +338,11 @@ export function restore(raw) {
   )
     result.completed = user.completed;
   for (const [key, value] of Object.entries(user.times || {}))
-    if (/^[0-3]-[12]$/.test(key) && Number.isFinite(value) && value > 0)
+    if (
+      /^(?:[0-3]-[12](?:-Rain|-Dust|-Mist)?|cup-(?:[0-9]|1[0-5]))$/.test(key) &&
+      Number.isFinite(value) &&
+      value > 0
+    )
       result.times[key] = value;
   const valid = (n) => Number.isInteger(n) && n >= 0 && n < 6;
   function loadSetup(d, car) {

@@ -81,6 +81,9 @@ export function point(d, x = 0, h = 0) {
     .addScaledVector(a.right, x)
     .addScaledVector(a.up, h);
 }
+export function grade(d) {
+  return sample(d).t.y;
+}
 export function bend(d) {
   const a = sample(d - 4).t,
     b = sample(d + 4).t;
@@ -512,13 +515,14 @@ export async function circuit(
       const car = fleet[i];
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
-      car.root.rotateY(menu ? angle : -p.dx * 0.019);
+      car.root.rotateY(menu ? angle : -p.dx * 0.019 + p.slip * bend(p.d) * 1.1);
       car.glow(p.brake, p.boost, p.turn, blinkSeconds, strength);
       const load = p.v / 65,
         spring = 1 - Math.exp(-dt * 12);
       const slope = clamp(bend(p.d) * 1.35, -0.052, 0.052);
-      const pitch = (p.brake ? -0.045 : p.boost ? 0.023 : 0.005) * load;
-      const tilt = load * (p.turn * 0.049 - slope);
+      const pitch =
+        clamp(p.accel * 0.0022, -0.048, 0.034) * Math.min(1, p.v / 5);
+      const tilt = load * (p.turn * 0.049 - slope * (1 + p.slip * 0.48));
       car.body.rotation.z += (tilt - car.body.rotation.z) * spring;
       car.body.rotation.x += (pitch - car.body.rotation.x) * spring;
       car.red.color.set(p.brake ? 0xff9e72 : 0xff1021);

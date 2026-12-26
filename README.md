@@ -6,7 +6,7 @@ Acorn Shire is a community games collection from Acorn & Shine. The home page fe
 
 | Game | How to play |
 | --- | --- |
-| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive six cars across four circuits, race a friend or complete the eight-level solo Cup. |
+| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive six cars across four circuits, race a friend or complete the 16-level solo Cup. |
 | [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
 | [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
 | [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
@@ -229,13 +229,21 @@ Build with `npm run build`, run `npm test`, then start the server with `npm star
 
 Use **Settings** in the garage or pause a local race and choose **Settings**. The camera button or **C** cycles through Chase, Cinematic, Bonnet and Cockpit. Both split-screen drivers share the selected view, with independent steering, gauges and engine sound. **M** toggles sound. The volume starts at 35% and zero mutes it.
 
-Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Driving physics, goals and saved times are independent of the conditions. Each model has an original synthesised engine with a six-speed shift pattern. This audio simulation does not change the handling model.
+Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Each Cup event has fixed weather, time of day and rival difficulty. Returning to a quick race restores the preferred conditions. Each model has an original synthesised engine with a six-speed shift pattern. This audio simulation does not change the handling model.
 
 Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur and camera roll. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
 
+### Handling and rivals
+
+Steering assistance and automatic cruise stay on. Holding GO opens the throttle progressively. Speed depends on gradient, aerodynamic drag and tyre load. Braking cancels turbo. Tyres have less braking force available during hard cornering. The red warning shows the direction of a tight bend. Brake on approach and ease back onto GO at the exit. Rail contact costs speed and briefly limits acceleration.
+
+The grip percentage is a game tuning value. Clear roads start at 100%, mist at 91%, dust at 81% and rain at 72%. Kerbs and hard turns further reduce available control. Mist limits how far ahead drivers anticipate a turn. Weather changes during a quick race exclude that run from personal records.
+
+Select Rookie, Club or Expert in Settings for quick races. Apex, Comet and Reef use different target speeds, lines, braking thresholds and boost strategies. They anticipate bends, check traffic and commit to a passing lane. Close following in the same lane between 4.6 m and 22 m gives a slipstream benefit to human and computer drivers. The race remains contact-free.
+
 ### Circuits and progression
 
-The four track cards show the concept artwork. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The route lengths, boost pads, car handling and saved times are unchanged.
+The four track cards show the concept artwork. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The original routes and boost pads remain in place. Earlier best times are retained, although the handling model has changed.
 
 | Circuit | Roadside details |
 | --- | --- |
@@ -246,12 +254,12 @@ The four track cards show the concept artwork. In the race, tyre marks follow th
 
 The road uses variable surface roughness, grain, tyre polish and repair seams. Car shadows follow each driver and respect split-screen visibility. Foreground trees combine 3D trunks and branches with crossed foliage. Distant foliage uses lighter textured planes. The water blends reflections into the panorama with distance, and the roadway uses a separate wet shader at night.
 
-Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
+Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. Levels 9–12 introduce wet clean driving, a timed lap in mist, a peak speed target on dust and a wet podium with a boost target. Levels 13–16 combine time, control, boosts and finishing position over three laps. Win the final rain race at Midnight Quay with six or more boosts and at most three rail hits. Each new level unlocks a wheel finish, stripe or light colour. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
 
 **Designs** shows the original front and rear artwork for all six cars. Choose a model to see the playable 3D version. The Marlin has ruby paint and graphite stripes. The Ridgeline has teal bodywork, an ivory roof, amber roof lights, a roll bar and a strapped spare. The Vortex has a pearl silver finish, teal accents, a carbon wing and a finned diffuser.
 
 The Kestrel R rally hatch pairs azure paint, white wheels and a white bonnet stripe with a high rear wing. The Skyrill S has a gold long-tail body, graphite wheels and a V-shaped rear light. The open Solara RS has violet bodywork, bronze rims, twin roll hoops and a transparent windscreen.
 
-**Accessories** changes wheel finish, stripes, rear aero, lights, trim and spokes. The seventh menu on the Kestrel changes its roof scoop. On the Skyrill it changes rim, brake and sill accents. On the Solara it changes the upholstery between caramel, espresso and ivory. All three choices in each of these menus are available immediately. Win Cup levels to unlock more common parts. Each player can keep a separate setup for each of the six cars. Use **Factory look** to restore only the selected car's original paint and parts. Changes save automatically and have no effect on top speed, acceleration or grip. The garage saves setups, completed levels and best solo times by circuit and lap count in this browser under `shire.gp.cup.1`. The first load imports your earlier Lighthouse Loop best. Clearing browser data removes local progress.
+**Accessories** changes wheel finish, stripes, rear aero, lights, trim and spokes. The seventh menu on the Kestrel changes its roof scoop. On the Skyrill it changes rim, brake and sill accents. On the Solara it changes the upholstery between caramel, espresso and ivory. All three choices in each of these menus are available immediately. Win Cup levels to unlock more common parts. Each player can keep a separate setup for each of the six cars. Use **Factory look** to restore only the selected car's original paint and parts. Changes save automatically and have no effect on top speed, acceleration or grip. The garage saves setups, completed levels and best solo times by Cup event or quick-race circuit and weather in this browser under `shire.gp.cup.1`. The first load imports your earlier Lighthouse Loop best. Clearing browser data removes local progress.
 
 The automated Cup test replays steering inputs derived from the track and physics, checks a failed attempt, then verifies each level and accessory unlock. It reloads the game to check persistence and completes split-screen races on the additional tracks. Run the tests from the repository root with Node installed.

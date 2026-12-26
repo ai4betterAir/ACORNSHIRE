@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cars } from "../src/gp-model.js";
-import { fittings, originalLook, restore, changeCar } from "../src/gp-tour.js";
+import {
+  levels,
+  fittings,
+  originalLook,
+  restore,
+  changeCar,
+} from "../src/gp-tour.js";
 import { vehicle } from "../src/gp-cars.js";
 
 // Only the two small sprite textures need a canvas. The actual 3D geometry,
@@ -31,12 +37,16 @@ for (const car of [1, 2, 3]) {
       const { color, kit } = originalLook(car);
       assert.equal(color, [null, 1, 2, 5][car]);
       assert.deepEqual(kit, [0, 0, 0, 0, 0, 0, 0]);
-      for (let i = 0; i < 5; i++) {
+      for (
+        let i = 0;
+        i < Math.max(...options.map((row) => row.length - 1));
+        i++
+      ) {
         // Cycle through every option in every category, including silver.
         const fitted = options.map((row) => i % (row.length - 1));
         const saved = restore(
           JSON.stringify({
-            completed: 8,
+            completed: levels.length,
             drivers: [{ car, color, kit: fitted }],
           }),
         );

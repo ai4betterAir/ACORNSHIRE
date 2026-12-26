@@ -16,6 +16,9 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           "vec3(0.)",
           "vec3(.93,.95,1.)",
           "vec3(1.,.19,.012)",
+          "vec3(.014,.69,.86)",
+          "vec3(.94,.016,.031)",
+          "vec3(.98,.60,.048)",
         ][livery];
   material.onBeforeCompile = (shader) => {
     skyShader(shader, panorama);
@@ -42,6 +45,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     ${model === 5 && !livery ? "width=.038; stripe=abs(chassis.x+.13)+.023;" : ""}
     ${whiteSlash ? "topPanel*=step(chassis.z,-.72)*step(.661,chassis.y);" : ""}
     float centreBand=${whiteSlash ? "1." : "step(.021,stripe)"}*(1.-smoothstep(width-.003,width+.002,stripe))*topPanel;
+    ${livery === 4 ? "centreBand=(1.-smoothstep(.034,.041,abs(stripe-.34)))*topPanel;" : livery === 5 ? "centreBand=(1.-smoothstep(.08,.087,abs(chassis.x+.31)))*topPanel;" : livery === 6 ? "centreBand=max(centreBand,(1.-smoothstep(.009,.013,abs(stripe-width-.033)))*topPanel);" : ""}
     diffuseColor.rgb=mix(diffuseColor.rgb,${stripeColor},centreBand*${clean ? "0." : ".96"});
     diffuseColor.rgb*=.67+.33*smoothstep(.19,.53,chassis.y);
   `
@@ -150,7 +154,10 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     trim = mat(0x101621),
     tyre = mat(0x0e1014, 0.91),
     rim = mat(
-      [0xc4ccd5, 0x414652, 0xd88650, 0xffcd47, 0xdbe0eb][alloy],
+      [
+        0xc4ccd5, 0x414652, 0xd88650, 0xffcd47, 0xdbe0eb, 0x74c9ff, 0xde2846,
+        0x1ee0a4,
+      ][alloy],
       0.2,
       0.67,
     ),
@@ -160,7 +167,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   const lip = mat(0x171c21, 0.26, 0.49),
     brass = mat(0xdf9033, 0.34, 0.45);
   const led = new T.MeshBasicMaterial({
-      color: [0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff][lights],
+      color: [0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff, 0x65ffbe, 0xff77a3][
+        lights
+      ],
     }),
     red = new T.MeshBasicMaterial({ color: 0xff2538 });
   if (!alloy)

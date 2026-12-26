@@ -4,6 +4,7 @@ export const cameras = ["Chase", "Cinematic", "Bonnet", "Cockpit"];
 export function preferences(raw, reduced = false) {
   const defaults = {
     camera: "Chase",
+    skill: "Club",
     quality: "Auto",
     weather: "Clear",
     time: "Circuit",
@@ -19,6 +20,7 @@ export function preferences(raw, reduced = false) {
   if (!saved) return defaults;
   for (const [key, values] of Object.entries({
     camera: cameras,
+    skill: ["Rookie", "Club", "Expert"],
     quality: ["Auto", "Economy", "Balanced", "High"],
     weather: ["Clear", "Rain", "Mist", "Dust"],
     time: ["Circuit", "Day", "Sunset", "Night"],
@@ -156,7 +158,7 @@ export function engine() {
                 ? 0.27
                 : p.boost
                   ? 0.18
-                  : 0.03 + Math.abs(p.turn) * 0.08),
+                  : 0.03 + Math.abs(p.turn) * 0.08 + p.slip * 0.13),
         );
       });
     },

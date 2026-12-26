@@ -8,8 +8,8 @@
     />
     <title>Coastline GP · Acorn Shire</title>
     <link rel="icon" href="art/shire.svg" />
-    <link rel="stylesheet" href="gp.css?v=8" />
-    <script defer src="gp.js?v=8"></script>
+    <link rel="stylesheet" href="gp.css?v=9" />
+    <script defer src="gp.js?v=9"></script>
   </head>
   <body>
     <canvas
@@ -164,6 +164,14 @@
             </select></label
           >
         </div>
+        <label class="opponents"
+          >Rival skill
+          <select id="skill">
+            <option>Rookie</option>
+            <option>Club</option>
+            <option>Expert</option>
+          </select></label
+        >
         <label class="volume"
           >Race sound <output for="volume" id="soundLevel"></output>
           <input type="range" id="volume" min="0" max="100" step="1" />
@@ -172,10 +180,7 @@
           ><input id="motion" type="checkbox" />Speed blur and camera
           roll</label
         >
-        <p>
-          Press C to switch cameras and M to mute. Weather changes the view and
-          sound. Grip stays the same.
-        </p>
+        <p id="roadHint" aria-live="polite"></p>
         <div class="tuneActions">
           <button id="defaults" type="button">Reset</button
           ><button class="go" id="apply">Apply</button>

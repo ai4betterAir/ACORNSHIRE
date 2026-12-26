@@ -1393,3 +1393,162 @@ header {
     grid-template-columns: 1fr 1fr;
   }
 }
+.opponents {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.opponents select {
+  width: 49%;
+  border: 1px solid #fff2;
+  padding: 8px;
+}
+#options select:disabled {
+  opacity: 0.8;
+}
+#roadHint {
+  min-height: 42px;
+}
+.telemetry {
+  position: absolute;
+  top: 78px;
+  left: 14px;
+  min-width: 144px;
+  padding: 9px 12px;
+  border: 1px solid #ffffff35;
+  border-radius: 13px;
+  background: #061631db;
+  box-shadow: 0 3px 12px #0002;
+  letter-spacing: 1px;
+  font-size: 11px;
+  color: white;
+}
+.telemetry > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.telemetry span {
+  color: #ffdb57;
+}
+.telemetry small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.25px;
+  color: #d6e5fa;
+}
+.grip {
+  height: 4px;
+  background: #ffffff29;
+  margin: 6px 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.grip i {
+  display: block;
+  height: 100%;
+  background: #58f0d1;
+}
+.telemetry[data-state="brake"],
+.telemetry[data-state="slide"] {
+  background: #821f23ed;
+  border-color: #ffae79;
+}
+.telemetry[data-state="brake"] .grip i,
+.telemetry[data-state="slide"] .grip i {
+  background: #ffb18f;
+}
+.telemetry[data-state="draft"] {
+  background: #064d5beb;
+  border-color: #46ffe3;
+}
+.raceStats {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  border-block: 1px solid #fff2;
+  padding: 10px 0;
+  margin: 12px 0;
+}
+.raceStats span {
+  font-size: 12px;
+}
+.raceStats b {
+  display: block;
+  font-size: 14px;
+}
+.events .current {
+  border-color: var(--yellow);
+}
+#box:has(.raceStats) {
+  max-height: 94dvh;
+  overflow: auto;
+}
+@media (max-width: 650px), (max-height: 525px) {
+  .telemetry {
+    left: 7px;
+    top: 51px;
+    min-width: 104px;
+    font-size: 9px;
+    padding: 6px 9px;
+  }
+  .telemetry small {
+    font-size: 11px;
+  }
+  .grip {
+    margin: 4px 0;
+    height: 3px;
+  }
+  #views.two .note,
+  #views.cockpit.two .note {
+    top: 29%;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  #views.two .telemetry {
+    min-width: 88px;
+  }
+  #views.two .telemetry span {
+    display: none;
+  }
+}
+@media (max-height: 525px) {
+  .opponents {
+    float: left;
+    width: 46%;
+    margin-top: 6px;
+  }
+  .opponents select {
+    width: 62%;
+  }
+  #options:has(.opponents:not([hidden])) .volume {
+    margin-left: 51%;
+  }
+  .blur {
+    clear: both;
+  }
+}
+@media (min-width: 651px) and (max-height: 760px) {
+  #views.two .note {
+    top: 40%;
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  #where {
+    letter-spacing: 0.4px;
+  }
+  #toolbar button {
+    padding-inline: 3px;
+  }
+  #box:has(.raceStats) {
+    padding: 15px;
+  }
+  #box:has(.raceStats) #actions button {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+}

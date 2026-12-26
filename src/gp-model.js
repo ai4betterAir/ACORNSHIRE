@@ -66,42 +66,177 @@ export function driver(car, color, side) {
     brake: false,
     boosts: 0,
     hits: 0,
+    throttle: 0,
+    slip: 0,
+    accel: 0,
+    draft: 0,
+    peak: 0,
+    splits: [],
+    last: 0,
+    fastest: Infinity,
+    passLane: 0,
+    passUntil: -Infinity,
   };
 }
-// Steering assist follows the general direction of the road. At speed,
-// centrifugal drift pushes the car outwards through tighter bends.
-export function advance(p, input, bend, dt, elapsed) {
+// Arcade scale. Tyres share a finite budget between braking, accelerating
+// and cornering. Mist has less moisture than rain but a shorter sight line.
+export const surfaces = {
+  Clear: { grip: 1, drive: 1, stop: 1, sight: 115, pace: 1 },
+  Rain: { grip: 0.72, drive: 0.81, stop: 0.71, sight: 83, pace: 0.916 },
+  Mist: { grip: 0.91, drive: 0.95, stop: 0.91, sight: 58, pace: 0.962 },
+  Dust: { grip: 0.81, drive: 0.86, stop: 0.82, sight: 75, pace: 0.944 },
+};
+export const rivals = [
+  {
+    name: "Apex",
+    pace: 48.8,
+    line: 1.1,
+    vision: 1,
+    attack: 0.95,
+    pads: [0, 2, 3, 5],
+  },
+  {
+    name: "Comet",
+    pace: 47.5,
+    line: -1.9,
+    vision: 0.84,
+    attack: 1.12,
+    pads: [1, 2, 4],
+  },
+  {
+    name: "Reef",
+    pace: 44.6,
+    line: 2.3,
+    vision: 1.1,
+    attack: 0.86,
+    pads: [0, 3, 4],
+  },
+];
+export function difficulty(n, skill = "Club") {
+  return n < 0
+    ? ({ Rookie: -10, Club: 0, Expert: 7 }[skill] ?? 0)
+    : n < 8
+      ? -8 + n * 1.3
+      : -4 + (n - 8) * 1.35;
+}
+function traction(p, road) {
+  return (
+    road.grip *
+    (1 + (cars[p.car].grip - 1) * 0.55) *
+    (Math.abs(p.x) > 5.19 ? 0.8 : 1)
+  );
+}
+export function cornerSpeed(p, turn, road) {
+  return Math.sqrt((31 * traction(p, road)) / Math.max(0.001, Math.abs(turn)));
+}
+// Estimate a safe entry speed by working backwards from the approaching apex.
+export function approach(p, road, bend, vision = 1) {
+  let speed = 72,
+    curve = 0,
+    distance = 0;
+  const horizon = Math.min(road.sight, 14 + p.v * 1.72 * vision);
+  for (let offset = 0; offset <= horizon; offset += 9) {
+    const k = bend(p.d + offset),
+      v = cornerSpeed(p, k, road);
+    const allowed = Math.sqrt(
+      v * v + 2 * 14 * road.stop * Math.max(0, offset - p.v * 0.19),
+    );
+    if (allowed < speed) {
+      speed = allowed;
+      curve = k;
+      distance = offset;
+    }
+  }
+  return { speed, curve, distance };
+}
+export function slipstream(p, field) {
+  if (p.v < 16) return 0;
+  let pull = 0;
+  for (const o of field) {
+    const gap = o.d - p.d;
+    if (o.done || gap < 4.6 || gap > 22) continue;
+    pull = Math.max(
+      pull,
+      (1 - Math.abs(o.x - p.x) / 1.65) * (1 - (gap - 4.6) / 17.4),
+    );
+  }
+  return pull;
+}
+export function advance(
+  p,
+  input,
+  bend,
+  dt,
+  elapsed,
+  road = surfaces.Clear,
+  grade = 0,
+  draft = 0,
+) {
   if (p.done) return;
   const spec = cars[p.car],
-    speed = p.v;
+    speed = p.v,
+    grip = traction(p, road);
+  p.draft = draft;
   p.boost = Math.max(0, p.boost - dt);
   p.hit = Math.max(0, p.hit - dt);
-  p.brake = input.brake;
-  let cap = p.boost ? 65 : spec.max * (input.gas ? 1 : 0.6);
-  const a = p.brake
-    ? -25
-    : p.v > cap
-      ? -9
-      : spec.acc * (1 - (0.42 * p.v) / cap) + (p.boost ? 11 : 0);
-  p.v = clamp(p.v + a * dt, 0, a > 0 ? cap : 65);
-  const steer = Number(input.right) - Number(input.left);
-  p.turn += (steer - p.turn) * Math.min(1, dt * 9);
-  const drift = clamp((-bend * p.v * p.v * 0.092) / spec.grip, -6.4, 6.4);
-  p.dx +=
-    (p.turn * 9.6 * spec.grip * Math.min(1, p.v / 7) +
-      drift -
-      (steer === 0 ? Math.min(1, p.v / 6) * p.x * (p.v < 35 ? 0.8 : 0.39) : 0) -
-      p.dx) *
-    Math.min(1, dt * 7);
+  p.brake = !!input.brake;
+  if (p.brake) p.boost = 0;
+  const steer = input.steer ?? Number(!!input.right) - Number(!!input.left);
+  p.turn +=
+    (steer - p.turn) * (1 - Math.exp(-dt * (12 - speed * 0.085) * road.grip));
+  const limit = cornerSpeed(p, bend, road);
+  const demand = speed / limit;
+  const use = clamp(0.59 * demand * demand + 0.18 * Math.abs(p.turn), 0, 0.93);
+  const reserve = Math.sqrt(1 - use * use);
+  const cap = p.boost ? 65 : spec.max * road.pace * (input.gas ? 1 : 0.6);
+  // Progressive throttle, rolling loss, air resistance and the pitch of the road.
+  const target = input.gas || p.boost ? 1 : 0.59;
+  p.throttle = p.brake
+    ? 0
+    : p.throttle + (target - p.throttle) * (1 - Math.exp(-dt * 10));
+  const drag = 0.34 + speed * speed * 0.00131 * (1 - 0.55 * draft);
+  const power =
+    spec.acc * p.throttle * (1 - (0.16 * speed) / spec.max) +
+    (p.boost ? 11 : 0) +
+    draft * 1.55;
+  const push = Math.min(power, (p.boost ? 24 : 14) * road.drive * reserve);
+  const brake = 20.5 * road.stop * (0.42 + 0.58 * reserve);
+  const slide = clamp((demand - 1) * 1.4, 0, 1);
+  const kerb = Math.abs(p.x) > 5.19;
+  const accel =
+    (p.brake ? -brake : speed > cap + 0.01 ? -4.8 : push) -
+    drag -
+    grade * 9.81 -
+    slide * 9 -
+    (kerb ? 2.65 : 0);
+  p.v = clamp(
+    speed + (p.hit > 0 ? Math.min(-3, accel) : accel) * dt,
+    0,
+    Math.max(speed, cap),
+  );
+  p.accel = (p.v - speed) / dt;
+  p.slip = slide;
+  p.peak = Math.max(p.peak, Math.round(p.v * 3.6));
+  const drift = clamp(
+    (-bend * speed * speed * (0.063 + 0.039 * slide)) / grip,
+    -8,
+    8,
+  );
+  const authority = (1 - 0.39 * slide) * (p.brake ? 0.81 : 1);
+  const centre =
+    Math.abs(steer) < 0.01 ? clamp(p.x * (speed < 35 ? 0.89 : 0.43), -4, 4) : 0;
+  const desired =
+    (p.turn * 9.9 * grip * authority - centre) * Math.min(1, p.v / 7) + drift;
+  p.dx += (desired - p.dx) * (1 - Math.exp(-dt * 7.8 * grip));
   p.x += p.dx * dt;
   if (Math.abs(p.x) > 5.8) {
     if (!p.hit) {
-      p.v *= 0.64;
+      p.v *= clamp(0.84 - Math.abs(p.dx) * 0.055, 0.42, 0.67);
       p.hits++;
+      p.hit = 0.84;
     }
     p.x = Math.sign(p.x) * 5.64;
-    p.dx = -Math.sign(p.x) * 5;
-    if (!p.hit) p.hit = 0.65;
+    p.dx = -Math.sign(p.x) * Math.min(4, 1.9 + Math.abs(p.dx) * 0.22);
     p.boost = 0;
   }
   const before = p.d;
@@ -109,31 +244,137 @@ export function advance(p, input, bend, dt, elapsed) {
   for (const [m, x] of pads) {
     const pad = m + Math.floor(before / lap) * lap;
     if (before < pad && p.d >= pad && Math.abs(x - p.x) < 1.85) {
-      p.boost = 2.15;
+      if (!p.brake) p.boost = 2.15;
       p.boosts++;
     }
   }
-  if (p.d >= finish) {
-    p.done = elapsed - (p.d - finish) / Math.max(0.1, p.v);
-    p.d = finish;
-    p.v = 0;
+  const line = (p.splits.length + 1) * lap;
+  if (p.d >= line) {
+    const stamp = elapsed - (p.d - line) / Math.max(0.1, (speed + p.v) * 0.5);
+    const duration = stamp - p.last;
+    p.splits.push(duration);
+    p.fastest = Math.min(p.fastest, duration);
+    p.last = stamp;
+    if (p.d >= finish) {
+      p.done = stamp;
+      p.d = finish;
+      p.v = 0;
+    }
   }
 }
-export function bot(p, i, bend, difficulty = 0) {
-  const at = p.d % lap,
-    next = pads.find(([m]) => m >= at);
-  const m = pads.indexOf(next);
-  const target =
-    next &&
-    next[0] - at < 65 &&
-    (i === 0 ? m !== 1 && m !== 4 : i === 1 && m === 2)
-      ? next[1]
-      : [1.3, -2, 3][i] + Math.sin(p.d * 0.022 + i) * 1.1;
-  const diff = target - p.x - p.dx * 0.18 + bend * p.v * p.v * 0.018;
+// CPU drivers steer, lift and brake through the same inputs as human drivers.
+// Reconsider a passing lane only after the current manoeuvre has had time to work.
+export function bot(
+  p,
+  i,
+  k,
+  skill = 0,
+  road = surfaces.Clear,
+  bend = () => k,
+  field = [],
+) {
+  const style = rivals[i],
+    plan = approach(p, road, bend, style.vision);
+  const at = ((p.d % lap) + lap) % lap;
+  const next = pads.findIndex(([m]) => m > at);
+  const pad = next < 0 ? 0 : next,
+    remaining = pads[pad][0] - at + (next < 0 ? lap : 0);
+  const inside = clamp(bend(p.d + 9) * 115, -2.65, 2.65);
+  let target = style.line * 0.58 + inside;
+  if (plan.distance > 30)
+    target = style.line * 0.42 - Math.sign(plan.curve) * 2.3;
+  if (
+    remaining < 62 &&
+    (style.pads.includes(pad) || (skill > 2 && i === 0)) &&
+    plan.speed > 24
+  )
+    target = pads[pad][1];
+  let pace = Math.min(style.pace + skill, cars[p.car].max) * road.pace;
+  let leader = null,
+    gap = Infinity;
+  for (const other of field) {
+    if (other === p || other.done) continue;
+    const ahead = other.d - p.d;
+    if (
+      ahead > 0 &&
+      ahead < gap &&
+      ahead < 22 &&
+      Math.abs(other.x - p.x) < 2.45
+    ) {
+      leader = other;
+      gap = ahead;
+    }
+  }
+  if (leader && p.d >= p.passUntil && (p.v > leader.v - 0.8 || gap < 10)) {
+    const lanes = [leader.x - 2.93, leader.x + 2.93].filter(
+      (x) =>
+        Math.abs(x) < 4.83 &&
+        !field.some(
+          (o) =>
+            o !== p &&
+            !o.done &&
+            Math.abs(o.d - p.d) < 13 &&
+            Math.abs(x - o.x) < 2.32,
+        ),
+    );
+    if (lanes.length) {
+      p.passLane = lanes.sort(
+        (a, b) => Math.abs(target - a) - Math.abs(target - b),
+      )[0];
+      p.passUntil = p.d + Math.max(25, p.v * 1.24);
+    } else pace = Math.min(pace, Math.max(0, leader.v + (gap - 8) * 0.73));
+  }
+  if (p.d < p.passUntil) target = p.passLane;
+  // Avoid cutting back across a car that is still alongside.
+  for (const o of field) {
+    if (
+      o === p ||
+      o.done ||
+      Math.abs(o.d - p.d) > 5.3 ||
+      Math.abs(o.x - target) > 2.42
+    )
+      continue;
+    target = clamp(o.x + (p.x >= o.x ? 2.55 : -2.55), -4.85, 4.85);
+  }
+  const offset =
+    target - p.x - p.dx * 0.23 + (k * p.v * p.v * 0.016) / road.grip;
+  const safe = plan.speed * (style.attack + 0.17 + skill * 0.026);
+  const desired = Math.min(pace, safe);
+  const braking = p.v > safe + 2.1 || (leader && gap < 7 && p.v > pace + 2);
   return {
-    left: diff < -0.32,
-    right: diff > 0.32,
-    gas: p.v < [44, 40, 36][i] + difficulty - Math.min(7, Math.abs(bend) * 190),
-    brake: false,
+    steer: clamp(offset * 0.56, -1, 1),
+    gas: !braking && p.v < desired,
+    brake: braking,
   };
+}
+// Sample the entire field before integrating so that neither split-screen
+// driver gets an advantage from being updated first.
+export function raceStep(
+  players,
+  inputs,
+  bend,
+  grade,
+  dt,
+  elapsed,
+  road,
+  skill,
+  online = false,
+) {
+  const active = online ? players.slice(0, 1) : players;
+  const decisions = active.map(
+    (p, i) => inputs[i] || bot(p, i - 1, bend(p.d), skill, road, bend, players),
+  );
+  const wakes = active.map((p) => (online ? 0 : slipstream(p, players)));
+  active.forEach((p, i) =>
+    advance(
+      p,
+      decisions[i],
+      bend(p.d),
+      dt,
+      elapsed,
+      road,
+      grade(p.d),
+      wakes[i],
+    ),
+  );
 }

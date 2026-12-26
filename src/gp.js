@@ -11,10 +11,22 @@ import {
   passed,
   restore,
   challenge,
+  recordKey,
 } from "./gp-tour.js";
 import { minimap } from "./gp-view.js";
-import { cars, paint, lap, finish, driver, advance, bot } from "./gp-model.js";
-import { circuit, point, bend } from "./gp-view.js";
+import {
+  cars,
+  paint,
+  lap,
+  finish,
+  driver,
+  raceStep,
+  difficulty,
+  surfaces,
+  approach,
+  rivals,
+} from "./gp-model.js";
+import { circuit, point, bend, grade } from "./gp-view.js";
 const $ = (id) => document.getElementById(id);
 const names = [
   "Ruby red",
@@ -40,7 +52,8 @@ let track = 0,
   storeOK = true;
 const cupEvent = () => levels[level];
 const laps = () => cupEvent()?.laps || 2;
-const timeKey = () => track + "-" + laps();
+const timeKey = () => recordKey(track, laps(), conditions.weather, level);
+let changedWeather = false;
 function save() {
   if (online) return;
   try {
@@ -127,7 +140,7 @@ async function selectCourse(id, n = -1) {
   const rounds = levels[n]?.laps || 2;
   try {
     if (id !== track)
-      view = await circuit($("road"), id, rounds, view, options);
+      view = await circuit($("road"), id, rounds, view, conditions);
     else course(id, rounds);
     level = n;
     track = id;
@@ -159,7 +172,7 @@ function browse(cup) {
   popup(
     cup ? "Coastline Cup" : "Quick race",
     cup
-      ? "Complete each goal to open the next level and earn parts."
+      ? "Win parts in 16 events. Levels 9–16 add weather and endurance racing."
       : "Pick a circuit for two laps. All tracks support split screen.",
     [["Back", () => {}]],
   );
@@ -177,7 +190,7 @@ function browse(cup) {
       "aria-pressed",
       cup ? level === i : level < 0 && track === id,
     );
-    const record = profile.times[id + "-2"];
+    const record = profile.times[recordKey(id, 2, options.weather, -1)];
     const suffix = record ? " · " + format(record) : "";
     button.innerHTML =
       '<img alt="" src="art/gp-card-' +
@@ -186,7 +199,11 @@ function browse(cup) {
       (cup ? i + 1 + ". " + item.title : route.name) +
       "</b><small>" +
       (cup
-        ? route.name + " · " + item.laps + (item.laps === 1 ? " lap" : " laps")
+        ? route.name +
+          (item.weather ? " · " + item.weather : "") +
+          " · " +
+          item.laps +
+          (item.laps === 1 ? " lap" : " laps")
         : route.tag +
           " · " +
           ((route.length * 2) / 1000).toFixed(1) +
@@ -201,6 +218,14 @@ function browse(cup) {
     list.append(button);
   });
   $("info").append(list);
+  if (cup) {
+    list.classList.add("events");
+    const open = list.querySelector(
+      "#route" + Math.min(profile.completed, levels.length - 1),
+    );
+    open.classList.add("current");
+    if (level < 0) open.scrollIntoView({ block: "center" });
+  }
   list
     .querySelector("button:not(:disabled)[aria-pressed=true]")
     ?.scrollIntoView({ block: "nearest" });
@@ -227,6 +252,27 @@ try {
 } catch {}
 const options = preferences(savedOptions, reduced),
   motor = engine();
+// Keep fixed Cup conditions separate from the driver's quick-race preferences.
+const conditions = Object.create(options, {
+  weather: {
+    get: () => (cupEvent() ? cupEvent().weather || "Clear" : options.weather),
+  },
+  time: {
+    get: () => (cupEvent() ? cupEvent().time || "Circuit" : options.time),
+  },
+});
+const hints = {
+  Clear: "Dry road. Brake before tight bends and accelerate out.",
+  Rain: "Wet road. Brake early and steer gently to avoid sliding.",
+  Mist: "Damp road. Visibility is short, so watch the corner warning.",
+  Dust: "Loose surface. Ease off before bends and leave room to stop.",
+};
+function roadHint() {
+  $("roadHint").textContent =
+    (cupEvent() ? "Cup conditions are fixed. " : "") +
+    hints[$("weather").value];
+}
+$("weather").onchange = roadHint;
 let lastVolume = options.volume || 35;
 function remember() {
   try {
@@ -249,6 +295,13 @@ function fillSettings(values) {
   $("lens").value = values.camera;
   for (const key of ["quality", "weather", "time", "volume"])
     $(key).value = values[key];
+  $("skill").value = values.skill;
+  $("skill").parentElement.hidden = !!cupEvent() || split || online;
+  for (const key of ["weather", "time"]) {
+    $(key).disabled = !!cupEvent();
+    if (cupEvent()) $(key).value = conditions[key];
+  }
+  roadHint();
   $("motion").checked = values.motion;
   $("volume").oninput();
 }
@@ -266,13 +319,18 @@ $("volume").oninput = () => {
 };
 $("defaults").onclick = () => fillSettings(preferences(null, reduced));
 $("options").querySelector("form").onsubmit = () => {
+  if (phase === "paused" && conditions.weather !== $("weather").value)
+    changedWeather = true;
   options.camera = $("lens").value;
-  for (const key of ["quality", "weather", "time"]) options[key] = $(key).value;
+  if (!cupEvent() && !split && !online) options.skill = $("skill").value;
+  for (const key of ["quality", "weather", "time"])
+    if (!$(key).disabled) options[key] = $(key).value;
   options.motion = $("motion").checked;
   options.volume = +$("volume").value;
   if (options.volume) lastVolume = options.volume;
   remember();
-  view.draw(players, phase === "garage", split && phase !== "garage");
+  if (phase === "garage") showCar();
+  else view.draw(players, false, split);
 };
 $("options").onclose = () => {
   if (phase === "paused") pauseMenu();
@@ -338,7 +396,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for eight solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Stay off the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 16 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -347,8 +405,10 @@ function showCar() {
     circuits[track].name.toUpperCase() +
     "  /  " +
     laps() +
-    (laps() === 1 ? " LAP" : " LAPS");
-  $("cup").textContent = "Cup " + profile.completed + "/8";
+    (laps() === 1 ? " LAP" : " LAPS") +
+    "  /  " +
+    conditions.weather.toUpperCase();
+  $("cup").textContent = "Cup " + profile.completed + "/" + levels.length;
   $("cup").setAttribute("aria-pressed", !!cupEvent());
   $("routes").setAttribute("aria-pressed", !cupEvent());
   $("road").setAttribute("aria-label", "3D race on " + circuits[track].name);
@@ -514,7 +574,7 @@ function hud(i) {
   const wrap = document.createElement("section");
   wrap.className = "view";
   wrap.innerHTML =
-    '<div class="hud"><strong></strong><span></span><time></time></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
+    '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
   const keys = wrap.querySelector(".keys");
   fields.forEach((key, j) => {
     const el = document.createElement("button");
@@ -565,6 +625,38 @@ function hud(i) {
     ref("span").textContent =
       "LAP " + Math.min(laps(), 1 + Math.floor(p.d / lap)) + "/" + laps();
     ref("time").textContent = format(p.done || Math.max(0, elapsed));
+    const road = surfaces[conditions.weather],
+      upcoming = approach(p, road, bend);
+    const warning = p.v > upcoming.speed * 1.08 + 1 && !p.done;
+    const state = warning
+      ? "brake"
+      : p.slip > 0.18
+        ? "slide"
+        : p.draft > 0.18
+          ? "draft"
+          : "normal";
+    ref(".telemetry").dataset.state = state;
+    ref(".telemetry b").textContent = conditions.weather.toUpperCase();
+    ref(".telemetry span").textContent = cupEvent()
+      ? "LV " + (level + 1)
+      : split || online
+        ? "DUEL"
+        : options.skill.toUpperCase();
+    ref(".grip i").style.width =
+      Math.max(5, Math.round(road.grip * (1 - 0.68 * p.slip) * 100)) + "%";
+    ref(".telemetry small").textContent = p.done
+      ? "Finish"
+      : warning
+        ? upcoming.curve > 0
+          ? "Brake  ↱"
+          : "↰  Brake"
+        : state === "slide"
+          ? "Sliding"
+          : state === "draft"
+            ? "Slipstream"
+            : p.splits.length && elapsed - p.last < 4
+              ? "Lap " + format(p.splits.at(-1))
+              : "Grip " + Math.round(road.grip * 100) + "%";
     ref(".speed b").textContent = Math.round(p.v * 3.6);
     ref(".speed").style.setProperty("--power", (p.v / 65) * 100 + "%");
     ref(".speed").classList.toggle("turbo", p.boost > 0);
@@ -602,6 +694,8 @@ function hud(i) {
 let update = [];
 function start(match) {
   clear();
+  changedWeather = false;
+  best = profile.times[timeKey()] || 0;
   motor.start(options.volume);
   phase = "race";
   elapsed = match ? match.ms / 1000 : -3;
@@ -741,18 +835,17 @@ function frame(now) {
     left -= step;
     elapsed += step;
     if (elapsed <= 0) continue;
-    for (const [i, p] of players.entries()) {
-      if (online && i === 1) continue;
-      const k = bend(p.d);
-      advance(
-        p,
-        inputs[i] ||
-          bot(p, i - 1, k, cupEvent() ? Math.floor(level / 2) - 3 : 0),
-        k,
-        Math.min(step, elapsed),
-        elapsed,
-      );
-    }
+    raceStep(
+      players,
+      inputs,
+      bend,
+      grade,
+      Math.min(step, elapsed),
+      elapsed,
+      surfaces[conditions.weather],
+      difficulty(level, options.skill),
+      online,
+    );
   }
   if (online && peer) {
     const o = players[1];
@@ -763,7 +856,7 @@ function frame(now) {
     o.x += (peer.x - o.x) * Math.min(1, delta * 5);
     o.done = peer.peerTime / 1000;
   }
-  motor.update(players, inputs, options);
+  motor.update(players, inputs, conditions);
   view.draw(players, false, split, delta);
   update.forEach((fn, i) => fn(players[i]));
   $("count").textContent =
@@ -786,7 +879,7 @@ function end() {
     cupEvent() && passed(cupEvent(), players[0], order.indexOf(players[0]) + 1);
   const unlocked = cleared && profile.completed === level;
   if (unlocked) profile.completed++;
-  const pb = !split && (!best || t < best);
+  const pb = !changedWeather && !split && (!best || t < best);
   if (pb) {
     best = t;
     profile.times[timeKey()] = t;
@@ -794,7 +887,7 @@ function end() {
   save();
   const result = cupEvent()
     ? cleared
-      ? level === 7
+      ? level === levels.length - 1
         ? "Cup champion!"
         : "Level complete!"
       : "Try again"
@@ -817,7 +910,7 @@ function end() {
             ? "Player " + (players.indexOf(p) + 1)
             : p === players[0]
               ? "You"
-              : "CPU " + players.indexOf(p)) +
+              : rivals[players.indexOf(p) - 1].name) +
           "</b> · " +
           cars[p.car].name +
           " · " +
@@ -825,11 +918,28 @@ function end() {
           "</p>",
       )
       .join("") +
+      (!split
+        ? '<div class="raceStats"><span>Best lap<b>' +
+          format(players[0].fastest) +
+          "</b></span><span>Peak<b>" +
+          players[0].peak +
+          " km/h</b></span><span>Boosts<b>" +
+          players[0].boosts +
+          "</b></span><span>Rail hits<b>" +
+          players[0].hits +
+          "</b></span></div>"
+        : "") +
+      (changedWeather && !split
+        ? "<p>Weather changed mid-race. Best time unchanged.</p>"
+        : "") +
       (pb ? "<p><b>New personal best!</b></p>" : "") +
       (cupEvent()
         ? "<p>" +
           cupEvent().goal +
-          (cupEvent().boosts || cupEvent().hits != null
+          (cupEvent().boosts ||
+          cupEvent().hits != null ||
+          cupEvent().fast ||
+          cupEvent().peak
             ? " · " + challenge(cupEvent(), players[0], t)
             : "") +
           "</p>"
@@ -839,7 +949,7 @@ function end() {
         ? "<p>Storage unavailable. Progress lasts for this session.</p>"
         : ""),
     [
-      ...(cleared && level < 7
+      ...(cleared && level < levels.length - 1
         ? [
             [
               "Next level",
@@ -993,7 +1103,7 @@ async function exchange(req, token) {
 addEventListener("pagehide", () => closeRace());
 async function init() {
   try {
-    view = await circuit($("road"), 0, 2, null, options);
+    view = await circuit($("road"), 0, 2, null, conditions);
     $("load").hidden = true;
     $("garage").hidden = false;
     if (online) {

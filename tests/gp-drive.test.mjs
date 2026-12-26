@@ -22,6 +22,7 @@ test("Driving settings ignore corrupt data and honour reduced motion", () => {
     time: "Sunset",
     motion: false,
     volume: 0,
+    skill: "Club",
   };
   assert.deepEqual(
     preferences(JSON.stringify({ ...valid, completed: 8 })),
