@@ -167,18 +167,31 @@ function wheelSet(
     circular(caliper, 0.046, 0.161, 0.014);
     circular(lip, 0.031, 0.171, 0.015);
   }
-  const spokes = [hatch ? 12 : truck ? 8 : hyper ? 9 : 5, 6, 12, 7, 10][style];
+  const spokes = [hatch ? 12 : truck ? 8 : hyper ? 9 : 5, 6, 12, 7, 10, 8, 16][
+    style
+  ];
   for (let i = 0; i < spokes; i++) {
     const a = (i * TAU) / spokes;
     for (const branch of style === 1 ||
     style === 3 ||
     style === 4 ||
+    style === 6 ||
     (!style && (truck || hatch))
       ? [0]
       : sides) {
       const v = (r, angle, x) => [x, Math.cos(angle) * r, Math.sin(angle) * r];
       const sweep =
-        style === 3 ? 0.37 : style === 2 ? 0.185 : truck ? 0.09 : 0.055;
+        style === 6
+          ? -0.24
+          : style === 5
+            ? 0.204
+            : style === 3
+              ? 0.37
+              : style === 2
+                ? 0.185
+                : truck
+                  ? 0.09
+                  : 0.055;
       const w = branch
         ? index === 3
           ? 0.017
@@ -1353,7 +1366,10 @@ export function coachwork(ctx) {
   const raceCar = index === 2 || hyper;
   const width = raceCar ? 0.32 : 0.462;
   const px = raceCar ? -0.538 : 0,
-    py = [0.537, 0.724, 0.481, 0.468, 0.831, 0.476, 0.662, 0.586, 0.321][index];
+    py = [
+      0.537, 0.724, 0.481, 0.468, 0.831, 0.476, 0.662, 0.586, 0.321, 0.483,
+      0.711, 0.548,
+    ][index];
   const plane = zAt(px, rear) + (raceCar ? 0.088 : 0.037);
   b(lip, px, py, plane - 0.038, width + 0.053, 0.148, 0.102, 0.021);
   b(chrome, px, py, plane + 0.014, width, 0.119, 0.006);
@@ -1369,7 +1385,20 @@ export function coachwork(ctx) {
       0.008,
     ).rotation.z = -0.32;
   // Two stamped numbers in a compact seven-segment face.
-  const number = ["07", "24", "38", "46", "55", "91", "68", "32", "86"][index];
+  const number = [
+    "07",
+    "24",
+    "38",
+    "46",
+    "55",
+    "91",
+    "68",
+    "32",
+    "86",
+    "17",
+    "63",
+    "99",
+  ][index];
   const glyph = [
     "abcdef",
     "bc",

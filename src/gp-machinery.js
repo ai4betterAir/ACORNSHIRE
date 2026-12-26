@@ -3,7 +3,7 @@ import { batch, box, rod, V, part, surface } from "./gp-parts.js";
 
 // One set of draw calls per type. Each pod has its own upright transform,
 // independent of the wheel's rotation or the slope of a suspension cable.
-function animated(root, name, group, count, pose) {
+export function animated(root, name, group, count, pose) {
   batch(group);
   const surfaces = group.children.map(({ geometry, material }) => {
     const mesh = new T.InstancedMesh(geometry, material, count);

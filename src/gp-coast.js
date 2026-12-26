@@ -15,7 +15,8 @@ export async function loadCoast(id, route) {
     ["mesa", "workshop", "juniper", "yucca", "sandstone"],
     ["night", "warehouse", "plane"],
   ][id];
-  if (route?.biome != null) keys.splice(0, id === 0 ? 2 : 1, "horizons");
+  if (route?.biome != null)
+    keys.splice(0, id === 0 ? 2 : 1, route.expanse ? "expanse" : "horizons");
   keys.push("track", "stone", "ground");
   const loader = new T.TextureLoader();
   return Object.fromEntries(
@@ -83,9 +84,9 @@ export function atmosphere(scene, assets, id) {
     for (const shift of [-4096, 0, 4096])
       g.drawImage(strip, offset + shift, 1024 - h * horizon);
   }
-  if (assets.horizons) {
+  if (assets.horizons || assets.expanse) {
     // Sample the authored panorama strips above and below their joins.
-    const atlas = assets.horizons.image;
+    const atlas = (assets.expanse ?? assets.horizons).image;
     const photo = document.createElement("canvas");
     const crop = [
       [2, 308],
@@ -107,7 +108,9 @@ export function atmosphere(scene, assets, id) {
       atlas.width,
       crop[1],
     );
-    const horizon = [0.847, 0.89, 0.88, 0.812][id],
+    const horizon = assets.expanse
+        ? [0.832, 0.85, 0.847, 0.66][id]
+        : [0.847, 0.89, 0.88, 0.812][id],
       height = [389, 408, 423, 428][id];
     layer(photo, -48, horizon, height, false);
     ctx.translate(photo.width, 0);
@@ -217,18 +220,24 @@ export function asphalt(map, renderer, id, sky) {
       s.uniforms.beams = { value: beams };
       s.uniforms.tints = { value: m.userData.tints };
       s.fragmentShader =
-        "uniform sampler2D harbour; uniform vec4 beams[4];uniform vec3 tints[4];\n" +
+        "uniform float skyTime;uniform sampler2D harbour; uniform vec4 beams[4];uniform vec3 tints[4];\n" +
         s.fragmentShader.replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>
        // Broken highlights from the quay lamps and the lit warehouse frontage.
        float shimmer=clamp(.38+4.5*(grain.r-.065)+1.6*(cloudy-.08),.05,1.);
        if(wet>0. || ${id === 3 ? "true" : "false"}){
+       float pool=wet*smoothstep(.28,.85,.29*sin(x*3.2+sin(d*1.8))+.36*cos(d*.84+x*1.6)+.53*cloudy+.4*smoothstep(3.8,5.4,abs(x)));
+       vec2 rainCell=vec2(x,d)*2.25;
+       float splash=fract(skyTime*1.43+fract(sin(dot(floor(rainCell),vec2(23.,19.)))*372.36));
+       float ring=exp(-53.*abs(length(fract(rainCell)-.5)-splash*.47))*(1.-splash);
        float ripple=(grain.g-.08)*3.5+wet*.15*sin(x*20.+d*5.);
+       ripple=mix(ripple,ring*.19,pool);
+       totalEmissiveRadiance+=vec3(.21,.26,.33)*pool*ring;
        vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 skyUv=vec2(fract(atan(reflected.z,-reflected.x)*.159155+1.+ripple*.008),.5+.21*abs(reflected.y)+ripple*.058);
        vec3 city=texture2D(harbour,skyUv,-1.6).rgb;
-       totalEmissiveRadiance+=skyGrade(city)*(${id === 3 ? "1." : ".34"}+.22*wet)*(.19+.82*shimmer)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       totalEmissiveRadiance+=skyGrade(city)*(${id === 3 ? "1." : ".34"}+.22*wet)*(.19+.82*shimmer+.35*pool)*(1.-smoothstep(.09,.6,abs(reflected.y)));
        diffuseColor.rgb*=1.-wet*.42;
        }
        ${

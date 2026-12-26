@@ -69,8 +69,9 @@ export function driverShadows(players, fleet, shadow, light, point, menu) {
       .sub(origin)
       .normalize();
     const h =
-      [1.14, 1.28, 1.01, 1.05, 1.56, 0.94, 1.17, 1.42, 0.98][p.car] +
-      (p.suspension?.heave ?? 0);
+      [1.14, 1.28, 1.01, 1.05, 1.56, 0.94, 1.17, 1.42, 0.98, 1.16, 1.5, 1.01][
+        p.car
+      ] + (p.suspension?.heave ?? 0);
     v.set(
       p.x,
       p.d,

@@ -28,6 +28,9 @@ export function instruments(cabin) {
     "#ff7840",
     "#b0fa7a",
     "#5af8e1",
+    "#ff86ad",
+    "#ffdb47",
+    "#cbb8ff",
   ];
   function label(x, y, val, size, ink = "#f5f9ff") {
     ctx.font = "bold " + size + "px Arial";

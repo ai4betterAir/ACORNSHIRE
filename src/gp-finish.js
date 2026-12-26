@@ -104,6 +104,6 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
     );
     disc.emissive
       .setRGB(0.87, 0.075, 0.005)
-      .multiplyScalar(Math.max(0, p.gear.heat - 0.36) * 1.3);
+      .multiplyScalar(Math.max(0, p.tyres.rotor - 185) / 360);
   };
 }

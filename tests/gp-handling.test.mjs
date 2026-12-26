@@ -117,7 +117,7 @@ test("Legacy Cup keeps its parts and records, with one new finish per new level"
   assert.equal(profile.times[recordKey(1, 2, "Rain", -1)], 95);
   assert.equal(profile.times[recordKey(1, 2, "Clear", -1)], 75);
   assert.equal(profile.times[recordKey(1, 2, "Mist", 9)], 100);
-  assert.equal(levels.length, 24);
+  assert.equal(levels.length, 32);
   for (let n = 8; n < levels.length; n++) {
     const [group, option] = prizes[n];
     assert.equal(requirement(group, option), n + 1);
@@ -161,8 +161,8 @@ test("Returning champion keeps original records and can replay the new final", (
   Object.assign(profile.times, {
     "7-2-Rain": 82,
     "cup-23": 136,
-    "cup-24": 22,
-    "8-2": 71,
+    "cup-32": 22,
+    "12-2": 71,
   });
   const saved = restore(JSON.stringify(profile));
   assert.deepEqual(saved.times, {

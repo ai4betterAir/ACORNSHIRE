@@ -1,8 +1,10 @@
+import { grand, grandDetails } from "./gp-grand.js";
 import { surface, loft, mirror } from "./gp-parts.js";
 
 // Length, half-width, deck and shoulder samples. Cabin stations use the
 // same longitudinal axis, with separate sill, roof and crown dimensions.
 export const masters = {
+  ...grand,
   6: {
     base: 0.178,
     track: 0.97,
@@ -128,14 +130,17 @@ export function mastersDetails({
   mat,
 }) {
   const design = masters[index],
-    wagon = index === 7,
-    lm = index === 8,
+    wagon = index === 7 || index === 10,
+    lm = index === 8 || index === 11,
     classic = index === 6;
-  const roof = classic
-    ? [enamel, lip, mat(0xffedc7)][kit[6] || 0]
-    : lm
-      ? lip
-      : enamel;
+  const roof =
+    index === 9
+      ? [lip, enamel, mat(0xbfa573)][kit[6] || 0]
+      : classic
+        ? [enamel, lip, mat(0xffedc7)][kit[6] || 0]
+        : lm
+          ? lip
+          : enamel;
   const rows = loft(design.cabin, 6).map(([z, w, l, h, r]) =>
     mirror(
       [
@@ -158,7 +163,7 @@ export function mastersDetails({
     rows.slice(a, c + 1).map((row) => row.slice(2, -2)),
   );
   const deck = design.body.at(-1)[2];
-  const wing = kit[2] >= 2 || (!kit[2] && lm);
+  const wing = kit[2] >= 2 || (!kit[2] && index === 8);
   const height = wing ? deck + 0.37 : deck + 0.036;
   const depth = rear - 0.122;
   if (wing || kit[2] || classic) {
@@ -178,7 +183,7 @@ export function mastersDetails({
       surface(body, lip, stations, true);
     }
   }
-  if (lm && kit[6] !== 2) {
+  if (index === 8 && kit[6] !== 2) {
     const fin = kit[6] ? enamel : lip;
     for (const s of [-1, 1])
       surface(
@@ -195,7 +200,7 @@ export function mastersDetails({
         ]),
       );
   }
-  if (wagon) {
+  if (index === 7) {
     b(lip, 0, 1.558, 1.777, 1.67, 0.073, 0.399, 0.033);
     b(red, 0, 1.543, 1.978, 0.71, 0.022, 0.018);
     if (kit[6] === 1)
@@ -242,7 +247,7 @@ export function mastersDetails({
         0.012,
       );
     }
-    const y = wagon ? 1.12 : lm ? 0.839 : 0.989;
+    const y = index === 10 ? 1.286 : wagon ? 1.12 : lm ? 0.839 : 0.989;
     tube(lip, [s * 0.76, y - 0.157, -0.55], [s * 1.065, y, -0.69], 0.028);
     b(lip, s * 1.068, y, -0.689, 0.257, 0.121, 0.177, 0.056);
     b(glass, s * 1.068, y, -0.6, 0.206, 0.079, 0.012, 0.006);
@@ -260,7 +265,7 @@ export function mastersDetails({
         0.207,
         0.017,
       );
-    if (wagon && kit[6] !== 2) {
+    if (index === 7 && kit[6] !== 2) {
       line(
         trim,
         [
@@ -274,7 +279,16 @@ export function mastersDetails({
       if (kit[6] === 1)
         b(lip, s * 0.674, 1.789, 0.653, 0.052, 0.136, 1.59, 0.017);
     }
-    const hh = wagon ? 0.753 : lm ? 0.401 : 0.695;
+    const hh =
+      index === 9
+        ? 0.523
+        : index === 10
+          ? 0.902
+          : wagon
+            ? 0.753
+            : lm
+              ? 0.401
+              : 0.695;
     facet(
       s,
       front,
@@ -333,7 +347,7 @@ export function mastersDetails({
             0.103,
             0.013,
           ).rotation.x = 0.312;
-    } else {
+    } else if (index < 9) {
       for (const v of [hh - 0.044, hh - 0.113])
         trace(
           s,
@@ -372,7 +386,29 @@ export function mastersDetails({
       ],
       0.039,
     );
-    if (classic) {
+    if (index >= 9)
+      grandDetails(
+        {
+          index,
+          kit,
+          b,
+          line,
+          tube,
+          trace,
+          front,
+          rear,
+          black,
+          chrome,
+          led,
+          red,
+          lip,
+          enamel,
+          glass,
+          mat,
+        },
+        s,
+      );
+    else if (classic) {
       for (const x of [0.415, 0.577, 0.739]) {
         trace(
           s,

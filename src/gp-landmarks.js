@@ -35,7 +35,8 @@ const skyspanCrossings = [
   [938, 1102],
 ];
 export function shore(d, id, route) {
-  const water = route?.scene === "span" ? skyspanCrossings : spans[id];
+  const water =
+    route?.scene === "span" ? skyspanCrossings : (route?.gaps ?? spans[id]);
   const gap = Math.min(...water.map(([a, b]) => Math.max(a - d, d - b)));
   return T.MathUtils.smoothstep(gap, -12, 29);
 }

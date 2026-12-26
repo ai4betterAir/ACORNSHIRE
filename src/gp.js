@@ -38,6 +38,9 @@ const names = [
   "Tangerine",
   "Lime",
   "Lagoon",
+  "Berry",
+  "Solar yellow",
+  "Lavender",
 ];
 const storageKey = "shire.gp.cup.1";
 let raw, oldTime;
@@ -175,7 +178,7 @@ function browse(cup) {
   popup(
     cup ? "Coastline Cup" : "Quick race",
     cup
-      ? "Win parts in 24 events. Levels 17–24 take you to four new circuits."
+      ? "Win parts in 32 events. Levels 25–32 take you to four new circuits."
       : "Pick a circuit for two laps. All tracks support split screen.",
     [["Back", () => {}]],
   );
@@ -399,7 +402,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -438,6 +441,9 @@ function showCar() {
         "Touring",
         "Rally",
         "Sport",
+        "Touring",
+        "All-road",
+        "Race",
       ][car],
     ],
   ]
@@ -515,6 +521,9 @@ const series = [
   [6, "sable", "Tangerine fastback with triple rear lamps"],
   [7, "tern", "Lime estate with roof rails and rally wheels"],
   [8, "lucent", "Lagoon prototype with a central fin and bridge wing"],
+  [9, "brisa", "Berry grand tourer with loop lamps and a contrast roof"],
+  [10, "torren", "Yellow all-terrain rally car with a roof light bar"],
+  [11, "velune", "Lavender ground-effect racer with an active air brake"],
 ];
 function designs(n) {
   const [car, image, desc] = series[n];
@@ -591,7 +600,7 @@ function hud(i) {
   const wrap = document.createElement("section");
   wrap.className = "view";
   wrap.innerHTML =
-    '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small><em></em></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
+    '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small><div class="tyre"></div><em></em></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
   const keys = wrap.querySelector(".keys");
   fields.forEach((key, j) => {
     const el = document.createElement("button");
@@ -676,6 +685,10 @@ function hud(i) {
               : p.splits.length && elapsed - p.last < 4
                 ? "Lap " + format(p.splits.at(-1))
                 : "Grip " + Math.round(road.grip * 100) + "%";
+    ref(".tyre").textContent =
+      p.tyres.fade > 0.03
+        ? "Brake fade"
+        : Math.round(p.tyres.temperature) + "°C tyres";
     ref(".telemetry em").textContent =
       p.gear.damage > 0 ? "Damage " + Math.ceil(p.gear.damage * 100) + "%" : "";
     if (p.gear.sliding)

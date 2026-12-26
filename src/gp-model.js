@@ -1,3 +1,4 @@
+import { tyres, contactPatch } from "./gp-tyres.js";
 import { runningGear, damage, slideStep } from "./gp-slide.js";
 import { chassis, contacts, travel, suspension } from "./gp-dynamics.js";
 import { circuits } from "./gp-tour.js";
@@ -36,6 +37,21 @@ export const cars = [
     acc: 8.8,
     grip: 0.95,
   },
+  { name: "Brisa GT", type: "Grand tourer", max: 58, acc: 10.8, grip: 1.06 },
+  {
+    name: "Torren RX",
+    type: "All-terrain rally",
+    max: 52,
+    acc: 13.6,
+    grip: 1.19,
+  },
+  {
+    name: "Velune X",
+    type: "Ground-effect racer",
+    max: 63,
+    acc: 9.6,
+    grip: 0.96,
+  },
 ];
 export const paint = [
   "#be1026",
@@ -47,6 +63,9 @@ export const paint = [
   "#ff591b",
   "#90cc22",
   "#14dce5",
+  "#c42367",
+  "#ffda31",
+  "#a694ff",
 ];
 export let lap = 1200,
   finish = lap * 2;
@@ -94,6 +113,7 @@ export function driver(car, color, side) {
     contact: 0,
     suspension: suspension(),
     gear: runningGear(),
+    tyres: tyres(),
     peak: 0,
     splits: [],
     lapBoosts: [],
@@ -145,12 +165,15 @@ export function difficulty(n, skill = "Club") {
       ? -8 + n * 1.3
       : n < 16
         ? -4 + (n - 8) * 1.35
-        : 1.6 + (n - 16) * 0.65;
+        : n < 24
+          ? 1.6 + (n - 16) * 0.65
+          : 2.4 + (n - 24) * 0.56;
 }
 function traction(p, road) {
   return (
     road.grip *
     p.suspension.load *
+    p.tyres.grip *
     (1 + (cars[p.car].grip - 1) * 0.55) *
     (Math.abs(p.x) > 5.19 ? 0.8 : 1)
   );
@@ -202,6 +225,7 @@ export function advance(
   draft = 0,
 ) {
   if (p.done) return;
+  contactPatch(p, road, bend, dt, cars[p.car].max);
   const spec = cars[p.car],
     speed = p.v,
     grip = traction(p, road);
@@ -228,11 +252,14 @@ export function advance(
     : p.throttle + (target - p.throttle) * (1 - Math.exp(-dt * 10));
   const drag = 0.34 + speed * speed * 0.00131 * (1 - 0.55 * draft);
   const power =
-    spec.acc * p.throttle * (1 - (0.16 * speed) / spec.max) +
+    spec.acc *
+      p.throttle *
+      (p.tyres.shift > 0 ? 0.48 : 1) *
+      (1 - (0.16 * speed) / spec.max) +
     (p.boost ? 11 : 0) +
     draft * 1.55;
   const push = Math.min(power, (p.boost ? 24 : 14) * road.drive * reserve);
-  const brake = 20.5 * road.stop * (0.42 + 0.58 * reserve);
+  const brake = 20.5 * road.stop * (1 - p.tyres.fade) * (0.42 + 0.58 * reserve);
   const slide = clamp((demand - 1) * 1.4, 0, 1);
   const kerb = Math.abs(p.x) > 5.19;
   const accel =
@@ -334,7 +361,10 @@ export function bot(
     plan.speed > 24
   )
     target = pads[pad][1];
-  let pace = Math.min(style.pace + skill, cars[p.car].max) * road.pace;
+  // In long events, grid opponents race within the selected car's top-speed class.
+  const groupMax = lap >= 1880 && field.length ? cars[field[0].car].max : 65;
+  let pace =
+    Math.min(style.pace + skill, cars[p.car].max, groupMax - 1) * road.pace;
   let leader = null,
     gap = Infinity;
   for (const other of field) {

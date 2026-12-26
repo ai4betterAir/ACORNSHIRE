@@ -166,7 +166,7 @@ export function interior(camera) {
     const scale = Math.min(1, a * 1.67);
     wheel.scale.setScalar(scale);
     wheel.position.set(0, -0.559 - 0.381 * scale, -0.738);
-    wheel.scale.y *= [2, 5, 8].includes(p.car) ? 0.85 : 1;
+    wheel.scale.y *= [2, 5, 8, 11].includes(p.car) ? 0.85 : 1;
     wheel.rotation.x = -0.17;
     wiper.visible = options.weather === "Rain" && options.motion && p.car !== 3;
     wiper.position.set(-Math.min(0.39, a * 0.52), -0.614, -1.01);
@@ -202,7 +202,9 @@ export function frameCamera(camera, p, options, point, bend, state, dt) {
   const speed = p.v / 65;
   if (["Bonnet", "Cockpit"].includes(options.camera)) {
     const inside = options.camera === "Cockpit";
-    const level = [1.15, 1.34, 1.06, 1.12, 1.69, 1.03, 1.18, 1.43, 1.04][p.car];
+    const level = [
+      1.15, 1.34, 1.06, 1.12, 1.69, 1.03, 1.18, 1.43, 1.04, 1.17, 1.54, 1.03,
+    ][p.car];
     const x = p.x - (inside ? 0.27 : 0);
     camera.fov = clamp(64 / a, 62, 83) + speed * 4;
     camera.position.copy(

@@ -90,7 +90,7 @@ test("Invalid saved options and unearned parts are rejected on inactive cars", (
     JSON.stringify({
       completed: 1,
       drivers: [
-        { car: 0, setups: { 4: { color: 9, kit: [2, 3, 3, 3, 3, 3] } } },
+        { car: 0, setups: { 4: { color: 12, kit: [2, 3, 3, 3, 3, 3] } } },
       ],
     }),
   );

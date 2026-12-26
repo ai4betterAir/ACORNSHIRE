@@ -1,3 +1,4 @@
+import { frontier } from "./gp-frontier.js";
 import { observation, windFarm, cableCars } from "./gp-machinery.js";
 // Geometry follows the sampled route, including its gradient. Keep the roadside
 // clear of the driving envelope and group fixed scenery by finish for mobile.
@@ -32,6 +33,7 @@ export function venue(root, scene, point, mat) {
       rows.push([point(d, x, y).toArray(), point(d, u, v).toArray()]);
     surface(root, m, rows);
   }
+  frontier(root, scene, point, mat, block, beam, ribbon, emit);
   if (scene === "span") {
     // Paired cable-stayed portals with two fans of stays and a viewing deck.
     for (const d of [84, 174, 970, 1060]) {
@@ -295,6 +297,22 @@ export function venue(root, scene, point, mat) {
   }
 }
 const sites = {
+  chalk: [
+    [52, 277],
+    [805, 950],
+    [1492, 1634],
+  ],
+  ember: [
+    [80, 209],
+    [668, 797],
+    [1357, 1488],
+  ],
+  redgum: [],
+  dock: [
+    [48, 259],
+    [856, 1061],
+    [1718, 1921],
+  ],
   span: [
     [33, 229],
     [918, 1116],

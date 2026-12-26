@@ -1552,9 +1552,9 @@ header {
     font-size: 14px;
   }
 }
-/* Keep all nine paints in one row, even on narrow split-screen devices. */
+/* Keep all twelve paints in one row, even on narrow split-screen devices. */
 #paint button {
-  max-width: 9.4%;
+  max-width: 7.1%;
   height: auto;
   aspect-ratio: 1;
 }
@@ -1581,4 +1581,15 @@ header {
 @media(max-height:525px),(max-width:650px){
   .keys button.drift {height:42px;bottom:calc(100% + 5px);font-size:13px}
   .telemetry em {font-size:10px}
+}
+
+#paint {gap: 3px}
+.tyre {color:#a7e4f1;font-size:11px;letter-spacing:0;margin-top:2px}
+@media (max-height:525px), (max-width:650px){
+ .tyre {font-size:10px}
+ #views.two .tyre {display:none}
+}
+@media (max-height:525px){
+ .design-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .design-tabs button {font-size:10px}
 }

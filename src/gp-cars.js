@@ -7,7 +7,8 @@ export { V, part, box, batch, rod } from "./gp-parts.js";
 import { coachwork } from "./gp-signature.js";
 function lacquer(material, panorama, glass, model, livery = 0) {
   const whiteSlash = model === 1 && !livery;
-  const clean = livery === 1 || (!livery && [2, 3, 4, 7, 8].includes(model));
+  const clean =
+    livery === 1 || (!livery && [2, 3, 4, 7, 8, 9, 11].includes(model));
   const stripeColor = whiteSlash
     ? "vec3(.94,.97,1.)"
     : model === 5 && !livery
@@ -22,6 +23,8 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           "vec3(.98,.60,.048)",
           "vec3(.96,.94,.84)",
           "vec3(.22,1.,.69)",
+          "vec3(1.,.37,.009)",
+          "vec3(.84,.97,1.)",
         ][livery];
   material.onBeforeCompile = (shader) => {
     skyShader(shader, panorama);
@@ -50,6 +53,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     float centreBand=${whiteSlash ? "1." : "step(.021,stripe)"}*(1.-smoothstep(width-.003,width+.002,stripe))*topPanel;
     ${livery === 4 ? "centreBand=(1.-smoothstep(.034,.041,abs(stripe-.34)))*topPanel;" : livery === 5 ? "centreBand=(1.-smoothstep(.08,.087,abs(chassis.x+.31)))*topPanel;" : livery === 6 ? "centreBand=max(centreBand,(1.-smoothstep(.009,.013,abs(stripe-width-.033)))*topPanel);" : ""}
     ${livery === 7 ? "centreBand=step(.17,stripe)*step(stripe,.45)*mod(floor(stripe*14.)+floor(chassis.z*14.),2.)*topPanel;" : livery === 8 ? "centreBand=(1.-smoothstep(.017,.021,abs(stripe-.15-.09*sin(chassis.z*2.3))))*topPanel;" : ""}
+    ${livery === 9 ? "centreBand=(1.-smoothstep(.012,.023,abs(stripe-.27-.085*cos(1.13*chassis.z))))*topPanel;" : livery === 10 ? "centreBand=(1.-smoothstep(.023,.027,abs(stripe-.35*abs(sin(1.26*chassis.z)))))*topPanel;" : ""}
     diffuseColor.rgb=mix(diffuseColor.rgb,${stripeColor},centreBand*${clean ? "0." : ".96"});
     diffuseColor.rgb*=.67+.33*smoothstep(.19,.53,chassis.y);
   `
@@ -160,7 +164,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     rim = mat(
       [
         0xc4ccd5, 0x414652, 0xd88650, 0xffcd47, 0xdbe0eb, 0x74c9ff, 0xde2846,
-        0x1ee0a4, 0xff966e, 0xf7fcff,
+        0x1ee0a4, 0xff966e, 0xf7fcff, 0xe9ad56, 0x171721,
       ][alloy],
       0.2,
       0.67,
@@ -173,6 +177,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   const led = new T.MeshBasicMaterial({
       color: [
         0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff, 0x65ffbe, 0xff77a3, 0xfff45f,
+        0xff9970, 0x9bb8ff,
       ][lights],
     }),
     red = new T.MeshBasicMaterial({ color: 0xff2538 });
@@ -180,7 +185,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     rim.color.set(
       [
         0x78808c, 0xfafafa, 0x454344, 0xd39a61, 0xb57941, 0x45515e, 0xc3ced2,
-        0x283341, 0xe0cf97,
+        0x283341, 0xe0cf97, 0xd9b580, 0x222735, 0xdde7ef,
       ][index],
     );
   if (index === 1 && !alloy) rim.metalness = 0.21;
@@ -213,6 +218,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     [0.693, 0.301, 2.39, 0.084, 1],
     [0.687, 0.366, 2.35, 0.084, 1],
     [0.141, 0.433, 2.49, 0.084, 1],
+    [0.663, 0.279, 2.448, 0.084, 1],
+    [0.714, 0.381, 2.27, 0.084, 1],
+    [0.33, 0.345, 2.547, 0.084, 1],
   ][index];
   for (const sign of [-1, 1]) {
     for (const [finish, radius, d] of [
@@ -229,9 +237,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
       ).scale.x = stretch;
     }
     // Underside channels and a satin leading edge on the diffuser vanes.
-    const offset = [0.36, 0.43, 0.52, 0.39, 0.42, 0.46, 0.36, 0.35, 0.54][
-      index
-    ];
+    const offset = [
+      0.36, 0.43, 0.52, 0.39, 0.42, 0.46, 0.36, 0.35, 0.54, 0.34, 0.431, 0.535,
+    ][index];
     const base = index === 4 ? 0.265 : 0.142;
     for (const u of [offset, offset + 0.122]) {
       const fin = box(
@@ -264,13 +272,27 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   root.traverse((m) => {
     if (m.isMesh && !m.material.transparent) m.receiveShadow = true;
   });
+  const flap = index === 11 && !kit[2] ? new T.Group() : null;
+  if (flap) {
+    body.add(flap);
+    flap.position.set(0, 0.826, 2.18);
+    box(flap, lip, 0, 0.035, 0.123, 1.873, 0.052, 0.304, 0.021);
+    box(flap, red, 0, 0.045, 0.282, 0.721, 0.014, 0.012);
+    for (const s of [-1, 1])
+      box(flap, lip, s * 0.9, 0.075, 0.12, 0.028, 0.102, 0.309, 0.01);
+  }
   const light = lamps(body, optics, led.color);
   return {
     root,
     body,
     wheels,
     red,
-    finish,
+    finish(p, weather) {
+      finish(p, weather);
+      if (flap)
+        flap.rotation.x =
+          -Math.min(1, p.v / 38) * (0.135 + (p.brake ? 0.787 : 0));
+    },
     lightColor: led.color,
     glow(brake, boost, turn, blinkSeconds, strength = 0) {
       light(brake, boost, strength);

@@ -66,6 +66,7 @@ test("Every chassis dives under braking, unloads on crests, settles and rides ke
 for (const [id, names] of [
   [1, ["Cable car"]], [5, ["Cable car"]], [6, ["Rotor"]],
   [7, ["Wheel rim", "Observation pod"]],
+  [8, ["Regatta"]], [10, ["Dish"]],
 ]) {
   const track = circuits[id];
   test(track.name + " landmark components move after batching", () => {
