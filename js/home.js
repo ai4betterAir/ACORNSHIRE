@@ -1,4 +1,4 @@
-import { games } from "./library.js?v=gp1";
+import { games } from "./library.js?v=moto1";
 const $ = (id) => document.getElementById(id);
 const key = "acornshire.favourites.1";
 let saved = new Set();

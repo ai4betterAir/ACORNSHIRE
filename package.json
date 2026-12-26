@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "build": "esbuild src/app.js --bundle --minify --target=es2020 --outfile=game.js && esbuild src/campaign.js --bundle --minify --target=es2020 --outfile=campaign.js && esbuild src/valley.js --bundle --minify --target=es2020 --outfile=valley.js && esbuild src/coral.js --bundle --minify --target=es2020 --outfile=coral.js && esbuild src/sky.js --bundle --minify --target=es2020 --outfile=sky.js && esbuild src/canyon.js --bundle --minify --target=es2020 --outfile=canyon.js && esbuild src/pearl.js --bundle --minify --target=es2020 --outfile=pearl.js && esbuild src/gp.js --bundle --minify --target=es2020 --outfile=gp.js",
+    "build": "esbuild src/app.js --bundle --minify --target=es2020 --outfile=game.js && esbuild src/campaign.js --bundle --minify --target=es2020 --outfile=campaign.js && esbuild src/valley.js --bundle --minify --target=es2020 --outfile=valley.js && esbuild src/coral.js --bundle --minify --target=es2020 --outfile=coral.js && esbuild src/sky.js --bundle --minify --target=es2020 --outfile=sky.js && esbuild src/canyon.js --bundle --minify --target=es2020 --outfile=canyon.js && esbuild src/pearl.js --bundle --minify --target=es2020 --outfile=pearl.js && esbuild src/gp.js --bundle --minify --target=es2020 --outfile=gp.js && esbuild src/motacorn/main.js --bundle --minify --target=es2020 --outfile=motacorn.js",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {

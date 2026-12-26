@@ -26,7 +26,8 @@ def run(b,name,w,h):
   click('[aria-label="Answer '+str(a+b)+'"]')
  p.goto(BASE)
  p.wait_for_selector('article');layout()
- assert p.locator('article').count()==6
+ assert p.locator('article').count()==7
+ assert p.locator('[data-id=motacorn] a').get_attribute('href')=='motacorn.html'
  click('#help');click('dialog button')
  click('#feature .heart');click('[data-id=tic] .heart')
  click('#savedNav')

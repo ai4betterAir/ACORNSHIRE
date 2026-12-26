@@ -15,6 +15,13 @@ export const games = [
     tag: "3D racing",
   },
   {
+    id: "motacorn",
+    title: "Motacorn",
+    href: "motacorn.html",
+    image: "art/motacorn.webp",
+    tag: "Motorcycle racing",
+  },
+  {
     id: "tic",
     title: "Tic-Tac-Toe",
     image: "assets/together/1.webp",
