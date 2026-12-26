@@ -1,3 +1,4 @@
+import { observation, windFarm, cableCars } from "./gp-machinery.js";
 // Geometry follows the sampled route, including its gradient. Keep the roadside
 // clear of the driving envelope and group fixed scenery by finish for mobile.
 import * as T from "three";
@@ -118,6 +119,7 @@ export function venue(root, scene, point, mat) {
       }
     }
     // A suspended cable car line over the pass.
+    const lines = [];
     for (const d of [62, 394, 865, 1452]) {
       const a = point(d, -48, 13),
         b = point(d, 43, 33);
@@ -135,29 +137,10 @@ export function venue(root, scene, point, mat) {
             .add(V(0, -4 * Math.sin(Math.PI * t), side * 1.95));
         for (let k = 0; k < 12; k++)
           beam(ink, at(k / 12), at((k + 1) / 12), 0.058);
-        for (const t of [0.23, 0.61]) {
-          const p = at(t + 0.12 * side);
-          beam(ink, p, p.clone().add(V(0, -2, 0)), 0.075);
-          for (const [h, c, w, l] of [
-            [-3, copper, 3, 2.67],
-            [-2.68, ink, 3.05, 1.44],
-            [-1.9, chalk, 3.17, 0.18],
-          ])
-            box(root, c, p.x, p.y + h, p.z, w, l, w * 0.76);
-          for (const sign of [-1, 1])
-            box(
-              root,
-              steel,
-              p.x + sign * 0.69,
-              p.y - 2.7,
-              p.z,
-              0.08,
-              1.48,
-              2.38,
-            );
-        }
+        lines.push({ at, heading: Math.atan2(a.z - b.z, b.x - a.x) });
       }
     }
+    cableCars(root, lines, mat);
   }
   if (scene === "sunstone") {
     const seat = mat(0x184e73),
@@ -229,6 +212,7 @@ export function venue(root, scene, point, mat) {
         }
       }
     }
+    const hubs = [];
     for (const d of [
       169, 281, 415, 537, 695, 1020, 1145, 1316, 1440, 1694, 1827,
     ]) {
@@ -236,33 +220,11 @@ export function venue(root, scene, point, mat) {
       const base = p.clone();
       base.y = -7;
       beam(chalk, base, p, 1.71, 0.92);
-      const a = d * 2.418;
       const hub = p.clone().add(V(0, 0, 2.61));
       beam(steel, p, hub, 1.62, 1.14);
-      for (let j = 0; j < 3; j++) {
-        const u = a + (2 * Math.PI * j) / 3;
-        const blade = (r, w) =>
-          hub
-            .clone()
-            .add(
-              V(
-                r * Math.cos(u) - w * Math.sin(u),
-                r * Math.sin(u) + w * Math.cos(u),
-                w * 0.45,
-              ),
-            )
-            .toArray();
-        const rows = [
-          [0, 0.62],
-          [5, 1.31],
-          [17, 0.73],
-          [24, 0.38],
-          [27, 0.08],
-        ].map(([r, w]) => [blade(r, -w), blade(r, w)]);
-        surface(root, chalk, rows.slice(0, -1));
-        surface(root, copper, rows.slice(-2));
-      }
+      hubs.push(hub);
     }
+    windFarm(root, hubs, chalk, copper, steel);
   }
   if (scene === "prism") {
     for (const [start, end] of [
@@ -314,19 +276,9 @@ export function venue(root, scene, point, mat) {
       }
     }
     // Observation wheel with twin rims, braced legs, spokes and glazed pods.
-    for (const d of [250, 1218]) {
-      const centre = point(d, -51, 28);
-      const polar = (i, r, z = 0) =>
-        centre
-          .clone()
-          .add(
-            V(
-              r * Math.cos((i * Math.PI) / 16),
-              r * Math.sin((i * Math.PI) / 16),
-              z,
-            ),
-          );
-      for (const s of [-1, 1]) {
+    const centres = [250, 1218].map((d) => point(d, -51, 28));
+    for (const centre of centres)
+      for (const s of [-1, 1])
         for (const side of [-1, 1])
           beam(
             steel,
@@ -335,29 +287,7 @@ export function venue(root, scene, point, mat) {
             1.62,
             0.86,
           );
-        for (let i = 0; i < 32; i++) {
-          beam(
-            s === 1 ? rose : ice,
-            polar(i, 28, 2 * s),
-            polar(i + 1, 28, 2 * s),
-            0.28,
-          );
-          beam(chalk, centre, polar(i, 28, s * 2), 0.069);
-          if (s === 1) {
-            box(root, ink, ...polar(i, 28).toArray(), 2.82, 2.86, 3.54);
-            box(
-              root,
-              i % 3 ? ice : rose,
-              ...polar(i, 28).toArray(),
-              2.92,
-              1.24,
-              3.6,
-            );
-          }
-        }
-      }
-      part(root, new T.SphereGeometry(3, 16, 8), lamp, ...centre.toArray());
-    }
+    observation(root, centres, steel, ice, rose, chalk, ink, lamp);
     for (let d = 18; d < 2040; d += 24) {
       block(d, -8.6, 3.3, 0.19, 6.68, 0.19, steel);
       block(d, -8.6, 4.79, 0.29, 3.81, 0.28, d % 48 === 18 ? rose : ice);

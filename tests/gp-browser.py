@@ -94,7 +94,7 @@ def run(b,name,w,h):
  assert not errors,errors[:4]
  p.close()
 # The independent pilot simulates fixed 100 ms control intervals. No saved
-# progress is seeded. Keyboard events drive the production game to the finish.
+# progress is seeded in the full run. The late run simulates a returning player.
 def cup_test(b,name,w,h):
  import subprocess,json
  from pathlib import Path
@@ -138,21 +138,21 @@ def cup_test(b,name,w,h):
  if late:
   # An isolated returning player's local profile. New levels are driven with the public UI.
   p.add_init_script('''if(!localStorage.getItem('shire.gp.cup.1')){
-    localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:16,times:{'0-2':82},drivers:[{car:6,color:6,kit:[3,0,0,0,0,0,0]}]}));
+    localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:12,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=10');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=10'
+ p.goto(base+'gp.html?v=11');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=11'
  if late:
-  assert text('#cup')=='Cup 16/24'
+  assert text('#cup')=='Cup 12/24'
   click('#fit')
   assert p.locator('#part0').input_value()=='3',p.locator('#part0').input_value()
   assert p.locator('#part0 option').nth(8).evaluate('e=>e.disabled')
   click('#doneKit')
   click('#cup')
-  assert p.locator('#route17').is_disabled()
+  assert p.locator('#route13').is_disabled()
   capture('Cup-continued')
-  click('#route16');wait()
+  click('#route12');wait()
   click('#settings')
   assert p.locator('#weather').is_disabled() and p.locator('#weather').input_value()=='Clear'
   click('#apply')
@@ -163,9 +163,9 @@ def cup_test(b,name,w,h):
   click('#doneKit')
   click('#cup');assert p.locator('#route1').is_disabled();click('#route0');wait()
  for n,run in enumerate(scripts):
-  if late and n<16:continue
-  if n and (not late or n!=16):
-   delta=run['car']-scripts[n-1]['car']
+  if late and n<12:continue
+  if n and (not late or n!=12):
+   delta=(run['car']-scripts[n-1]['car']+4)%9-4
    for _ in range(abs(delta)):click('#next' if delta>0 else '#prev')
   assert 'level '+str(n+1) in text('#go'),text('#go')
   assert p.evaluate('()=>document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight+1')
@@ -180,8 +180,8 @@ def cup_test(b,name,w,h):
   click('#go')
   assert text('.telemetry span')=='LV '+str(n+1)
   assert text('.telemetry b')==run['weather'].upper()
-  if shots and n>=16:
-   mark=[35,47,39,43,53,40,52,51][n-16]
+  if shots and n>=12:
+   mark=[40,38,51,41,36,46,42,51,55,44,62,45][n-12]
    p.evaluate("args=>drive(...args)",[run['script'],True,mark])
    assert int(text('.speed b'))>0
    capture('Level-%02d'%(n+1))
@@ -198,7 +198,7 @@ def cup_test(b,name,w,h):
  p.reload();wait()
  assert text('#cup')=='Cup 24/24'
  if late:
-  assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length")==8
+  assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length")==12
   assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).times['0-2']")==82
   click('#settings')
   assert p.locator('#weather').input_value()=='Dust' and p.locator('#skill').input_value()=='Expert'
@@ -210,11 +210,11 @@ def cup_test(b,name,w,h):
   click('#doneKit')
   capture('Final-rewards')
   assert not errors,errors[:4]
-  print(name,'returning driver, levels 17–24, rewards and reload PASS',flush=True)
+  print(name,'returning driver, levels 13–24, rewards and reload PASS',flush=True)
   p.close()
   return
  assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length") == 24
- for _ in range(scripts[-1]["car"]):click('#prev')
+ for _ in range(9-scripts[-1]["car"]):click('#next')
  assert text('#name')=='Marlin GT'
  click('#fit');assert p.locator('#part0').input_value()=='1'
  for g in range(6):
@@ -246,7 +246,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=10')
+ p.goto(base+'gp.html?v=11')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -359,8 +359,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=10',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=10'
+ p.goto(base+'gp.html?v=11',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=11'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):

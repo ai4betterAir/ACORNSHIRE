@@ -23,7 +23,7 @@ export function box(root, mat, x, y, z, w, h, l, r = 0) {
 export function batch(root) {
   const sets = new Map();
   for (const m of [...root.children]) {
-    if (!m.isMesh) continue;
+    if (!m.isMesh || m.isInstancedMesh) continue;
     m.updateMatrix();
     const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
     geo.deleteAttribute("uv");

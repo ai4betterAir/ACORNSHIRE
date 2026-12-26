@@ -64,7 +64,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname)
   console.log(
     JSON.stringify(
       levels.map((event, i) => {
-        const car = i < 16 ? i % cars.length : [6, 7, 8, 6, 7, 8, 6, 8][i - 16];
+        const car = i < 16 ? i % cars.length : [6, 7, 8, 0, 1, 2, 3, 8][i - 16];
         return { car, weather: event.weather || "Clear", ...simulate(i, car) };
       }),
     ),

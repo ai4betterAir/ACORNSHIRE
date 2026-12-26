@@ -1,3 +1,5 @@
+import { frontageDetails } from "./gp-streets.js";
+import { cableCars } from "./gp-machinery.js";
 import { venue, reserved } from "./gp-venues.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -334,6 +336,7 @@ export function landmarks(scene, root, id, point, mat, assets, route) {
         box(group, dark, 0, level + y, depth / 2 + 1.23, w, 0.063, 0.07);
     if (style === 3)
       box(group, lamp, 0, h - 0.27, depth / 2 + 0.1, w, 0.072, 0.1);
+    frontageDetails(group, style, w, h, depth, level, mat, lamp, led, route);
     for (const obj of [...group.children]) {
       obj.applyMatrix4(group.matrix);
       root.add(obj);
@@ -390,6 +393,7 @@ export function landmarks(scene, root, id, point, mat, assets, route) {
 
   if (route?.biome != null) venue(root, route.scene, point, mat);
   if (id === 1 && route?.biome == null) {
+    const lines = [];
     for (const d of [115, 365, 739, 1015, 1355]) {
       const a = point(d - 27, -39, 14),
         b = point(d + 11, 14, 22);
@@ -401,16 +405,13 @@ export function landmarks(scene, root, id, point, mat, assets, route) {
         const start = a.clone().add(V(0, 0, z)),
           end = b.clone().add(V(0, 0, z));
         rod(root, dark, start, end, 0.048, 5);
-        for (const u of [0.19, 0.67]) {
-          const top = start.clone().lerp(end, u + 0.052 * z),
-            c = top.clone().add(V(0, -2.45, 0));
-          rod(root, dark, top, c, 0.069, 5);
-          box(root, mat(0xb32816), ...c.toArray(), 2.36, 1.96, 1.94, 0.19);
-          box(root, mat(0x183044), c.x, c.y + 0.17, c.z, 2.41, 1.12, 2, 0.12);
-          box(root, cream, c.x, c.y + 1, c.z, 2.45, 0.18, 2.09);
-        }
+        lines.push({
+          at: (t) => start.clone().lerp(end, t),
+          heading: Math.atan2(start.z - end.z, end.x - start.x),
+        });
       }
     }
+    cableCars(root, lines, mat);
   }
   if (id === 3) {
     const steel = mat(0x505866);

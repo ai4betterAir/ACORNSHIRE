@@ -48,16 +48,16 @@ for (const [route, track] of circuits.entries()) {
     }
     const bounds = new T.Box3(),
       tri = new T.Triangle();
-    scene.traverse((mesh) => {
-      if (!mesh.isMesh) return;
+    const inspect = (mesh, transform) => {
       const geom = mesh.geometry;
       const pos = geom.getAttribute("position"),
         indices = geom.index;
       const v = (out, j) =>
         out
           .fromBufferAttribute(pos, indices ? indices.getX(j) : j)
-          .applyMatrix4(mesh.matrixWorld);
-      const meshBounds = new T.Box3().setFromObject(mesh);
+          .applyMatrix4(transform);
+      if (!geom.boundingBox) geom.computeBoundingBox();
+      const meshBounds = geom.boundingBox.clone().applyMatrix4(transform);
       const nearby = lanes.filter((b) => b.intersectsBox(meshBounds));
       for (let k = 0; k < (indices?.count ?? pos.count); k += 3) {
         v(tri.a, k);
@@ -72,7 +72,25 @@ for (const [route, track] of circuits.entries()) {
             );
           }
       }
+    };
+    const inspectInstances = (mesh) => {
+      const matrix = new T.Matrix4();
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        inspect(mesh, matrix.premultiply(mesh.matrixWorld));
+      }
+    };
+    scene.traverse((mesh) => {
+      if (mesh.isInstancedMesh) inspectInstances(mesh);
+      else if (mesh.isMesh) inspect(mesh, mesh.matrixWorld);
     });
+    // Sample the sweep as well as the starting pose, including the cable midpoint.
+    for (const time of [1.5, Math.PI / 0.222, 36.5]) {
+      for (const update of root.userData.machines ?? []) update(time);
+      root.traverse((mesh) => {
+        if (mesh.isInstancedMesh) inspectInstances(mesh);
+      });
+    }
   });
 }
 

@@ -198,7 +198,7 @@ function browse(cup) {
     button.innerHTML =
       '<img alt="" src="art/gp-card-' +
       route.scene +
-      '.webp?v=6"><div><b>' +
+      '.webp?v=11"><div><b>' +
       (cup ? i + 1 + ". " + item.title : route.name) +
       "</b><small>" +
       (cup
@@ -399,7 +399,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Side contact nudges cars apart, and a hard impact cancels your boost.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -663,17 +663,19 @@ function hud(i) {
       Math.max(5, Math.round(road.grip * (1 - 0.68 * p.slip) * 100)) + "%";
     ref(".telemetry small").textContent = p.done
       ? "Finish"
-      : warning
-        ? upcoming.curve > 0
-          ? "Brake  ↱"
-          : "↰  Brake"
-        : state === "slide"
-          ? "Sliding"
-          : state === "draft"
-            ? "Slipstream"
-            : p.splits.length && elapsed - p.last < 4
-              ? "Lap " + format(p.splits.at(-1))
-              : "Grip " + Math.round(road.grip * 100) + "%";
+      : p.contact > 0
+        ? "Contact"
+        : warning
+          ? upcoming.curve > 0
+            ? "Brake  ↱"
+            : "↰  Brake"
+          : state === "slide"
+            ? "Sliding"
+            : state === "draft"
+              ? "Slipstream"
+              : p.splits.length && elapsed - p.last < 4
+                ? "Lap " + format(p.splits.at(-1))
+                : "Grip " + Math.round(road.grip * 100) + "%";
     ref(".speed b").textContent = Math.round(p.v * 3.6);
     ref(".speed").style.setProperty("--power", (p.v / 65) * 100 + "%");
     ref(".speed").classList.toggle("turbo", p.boost > 0);
@@ -944,6 +946,8 @@ function end() {
           players[0].boosts +
           "</b></span><span>Rail hits<b>" +
           players[0].hits +
+          "</b></span><span>Contacts<b>" +
+          players[0].contacts +
           "</b></span></div>"
         : "") +
       (changedWeather && !split

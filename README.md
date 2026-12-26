@@ -219,7 +219,7 @@ The Node server uses only built-in modules. To rebuild after changing `src/`, ru
 
 ## Coastline GP
 
-Choose a car and paint colour. Drag across the garage or use Rotate car to inspect the model, then race with arrow keys or touch controls. For split screen, select both cars in turn. Player 1 uses the arrows and Player 2 uses WASD. Hold up to accelerate, steer towards the gold strips for extra speed and use down to brake. Automatic cruise and cornering assistance help beginners. Cars pass through each other. Use P to pause. Solo best times stay in this browser.
+Choose a car and paint colour. Drag across the garage or use Rotate car to inspect the model, then race with arrow keys or touch controls. For split screen, select both cars in turn. Player 1 uses the arrows and Player 2 uses WASD. Hold up to accelerate, steer towards the gold strips for extra speed and use down to brake. Automatic cruise and cornering assistance help beginners. Leave room to overtake. Contact can knock a car off line and hard impacts cut boost. Use P to pause. Solo best times stay in this browser.
 
 The game requires WebGL 2. The published menu offers computer opponents and local split screen. Online student racing is staged separately and remains disabled. The optional embedded mode exchanges only race commands with the Acorn & Shine host. No Acorn account credentials are read by the game.
 
@@ -231,15 +231,15 @@ Use **Settings** in the garage or pause a local race and choose **Settings**. Th
 
 Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Each Cup event has fixed weather, time of day and rival difficulty. Returning to a quick race restores the preferred conditions. Each model has an original synthesised engine with a six-speed shift pattern. This audio simulation does not change the handling model.
 
-Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur and camera roll. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
+Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur, camera roll and moving scenery. Switch it off to freeze the gondolas, turbine blades and observation wheels. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
 
 ### Handling and rivals
 
-Steering assistance and automatic cruise stay on. Holding GO opens the throttle progressively. Speed depends on gradient, aerodynamic drag and tyre load. Braking cancels turbo. Tyres have less braking force available during hard cornering. The red warning shows the direction of a tight bend. Brake on approach and ease back onto GO at the exit. Rail contact costs speed and briefly limits acceleration.
+Steering assistance and automatic cruise stay on. Holding GO opens the throttle progressively. Speed depends on gradient, aerodynamic drag and tyre load. Braking cancels turbo. Tyres have less braking force available during hard cornering. The red warning shows the direction of a tight bend. Brake on approach and ease back onto GO at the exit. Rail contact costs speed and briefly limits acceleration. Each car has four damped springs, with different tuning for each chassis. Watch the nose dip under braking and the outside wheels compress as the car turns. Crests, dips and raised kerbs change tyre loading.
 
 The grip percentage is a game tuning value. Clear roads start at 100%, mist at 91%, dust at 81% and rain at 72%. Kerbs and hard turns further reduce available control. Mist limits how far ahead drivers anticipate a turn. Weather changes during a quick race exclude that run from personal records.
 
-Select Rookie, Club or Expert in Settings for quick races. Apex, Comet and Reef use different target speeds, lines, braking thresholds and boost strategies. They anticipate bends, check traffic and commit to a passing lane. Close following in the same lane between 4.6 m and 22 m gives a slipstream benefit to human and computer drivers. The race remains contact-free.
+Select Rookie, Club or Expert in Settings for quick races. Apex, Comet and Reef use different target speeds, lines, braking thresholds and boost strategies. They anticipate bends, check traffic and commit to a passing lane. Close following in the same lane between 4.6 m and 22 m gives a slipstream benefit to human and computer drivers. Local collisions take account of vehicle size, mass, closing speed and direction. Contact is reported separately from rail hits. Cars retire from contact when they finish.
 
 ### Circuits and progression
 
@@ -252,11 +252,11 @@ The original four track cards show concept artwork. The four new cards show the 
 | Copper Canyon | Eroded sandstone, juniper, yucca, pit garages and open reservoir viaducts in late sunlight |
 | Midnight Quay | Brick warehouses, a cable-stayed crossing, warm street lights, cold floodlights and broken reflections on wet asphalt |
 | Skyspan Bay (1.68 km) | Twin cable-stayed crossings, sailboats and palm-lined shore |
-| Cedar Pass (1.84 km) | Two climbs, three open-sided avalanche galleries and suspended gondolas |
-| Sunstone Circuit (1.96 km) | Covered grandstands, glazed pit garages and a ridge of wind turbines |
-| Prism Marina (2.04 km) | Cyan and pink illuminated arches and two observation wheels |
+| Cedar Pass (1.84 km) | Two climbs, three open-sided avalanche galleries and moving cable cars |
+| Sunstone Circuit (1.96 km) | Covered grandstands, glazed pit garages and a ridge of spinning wind turbines |
+| Prism Marina (2.04 km) | Cyan and pink illuminated arches and two rotating observation wheels with upright cabins |
 
-The road uses variable surface roughness, grain, tyre polish and repair seams. Car shadows follow each driver and respect split-screen visibility. Foreground trees combine 3D trunks and branches with crossed foliage. Distant foliage uses lighter textured planes. The water blends reflections into the panorama with distance, and the roadway uses a separate wet shader at night.
+The road uses variable surface roughness, grain, tyre polish and repair seams. Car shadows follow each driver and respect split-screen visibility. Foreground trees combine 3D trunks and branches with crossed foliage. Distant foliage uses lighter textured planes. Each track has its own horizon. In rain and at night, the road reflects nearby vehicles and lights. High updates the reflection every frame. Balanced uses a lower resolution and alternates frames in solo play. Economy and Auto under heavy load use the simpler road highlights.
 
 Use **Tracks** to select any circuit immediately, including Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) and Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. Levels 9–12 introduce wet clean driving, a timed lap in mist, a peak speed target on dust and a wet podium with a boost target. Levels 13–16 combine time, control, boosts and finishing position over three laps. Win the Level 16 rain race at Midnight Quay with six or more boosts and at most three rail hits. Levels 17–20 use the four new circuits for two laps each. Levels 21–24 use the same routes for three laps with rain, mist or dust. Collect at least two boosts on **each lap** in Crosswind. The final, Marina Masters, requires first place, eight boosts and at most three rail hits. Each event unlocks a part. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
 

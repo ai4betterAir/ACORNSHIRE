@@ -68,7 +68,9 @@ export function driverShadows(players, fleet, shadow, light, point, menu) {
     const t = point(p.d + 1)
       .sub(origin)
       .normalize();
-    const h = p.car === 4 ? 1.56 : p.car === 1 ? 1.28 : 1.05;
+    const h =
+      [1.14, 1.28, 1.01, 1.05, 1.56, 0.94, 1.17, 1.42, 0.98][p.car] +
+      (p.suspension?.heave ?? 0);
     v.set(
       p.x,
       p.d,
@@ -110,18 +112,21 @@ export function roadFinish(shader, material, id) {
       .replace(
         "#include <opaque_fragment>",
         `
-      float shade=1.;
+      float shade=1.-.29*smoothstep(5.15,7.,abs(x));
+      float wash=1.-wet*.46-veil*.18;
       for(int i=0;i<4;i++){
         vec4 car=footprints[i];
         vec2 p=vec2(x-car.x,mod(d-car.y+12.,${lap.toFixed(1)})-12.);
         float base=softBody(p-car.zw*.31,vec2(1.02,2.23),.13);
         float cabin=softBody(p-car.zw*.84,vec2(.91,1.36),.24);
         float contact=softBody(p,vec2(1.09,2.28),.25);
-        shade=min(shade,1.-max(.8*contact,${id === 3 ? ".34" : ".70"}*max(base,cabin)));
+        float contactPatch=softBody(abs(p)-vec2(.95,1.38),vec2(.23,.39),.14);
+        float soft=softBody(p-car.zw*.65,vec2(1.04,1.97),.64);
+        shade=min(shade,1.-max(max(.8*contact,.92*contactPatch),wash*max(.36*soft,${id === 3 ? ".34" : ".70"}*max(base,cabin))));
       }
       float leaf=texture2D(canopy,vec2((x+.056*sin(breeze*1.2+d))/14.+.5,(d+.09*cos(breeze+x)) / ${lap.toFixed(1)})).r;
       vec3 foliage=mix(vec3(.27,.33,.42),vec3(1.),leaf);
-      outgoingLight*=mix(vec3(1.),foliage,${id === 3 ? ".23" : ".92"})*shade;
+      outgoingLight*=mix(vec3(1.),foliage,wash*${id === 3 ? ".23" : ".92"})*shade;
       #include <opaque_fragment>`,
       );
 }

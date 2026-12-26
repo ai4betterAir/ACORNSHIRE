@@ -1,3 +1,4 @@
+import { contacts, travel, suspension } from "./gp-dynamics.js";
 import { circuits } from "./gp-tour.js";
 // Distances in metres, time in seconds. Positive x is the driver's right.
 export const cars = [
@@ -88,6 +89,9 @@ export function driver(car, color, side) {
     slip: 0,
     accel: 0,
     draft: 0,
+    contacts: 0,
+    contact: 0,
+    suspension: suspension(),
     peak: 0,
     splits: [],
     lapBoosts: [],
@@ -144,6 +148,7 @@ export function difficulty(n, skill = "Club") {
 function traction(p, road) {
   return (
     road.grip *
+    p.suspension.load *
     (1 + (cars[p.car].grip - 1) * 0.55) *
     (Math.abs(p.x) > 5.19 ? 0.8 : 1)
   );
@@ -199,6 +204,7 @@ export function advance(
     speed = p.v,
     grip = traction(p, road);
   p.draft = draft;
+  p.contact = Math.max(0, p.contact - dt);
   p.boost = Math.max(0, p.boost - dt);
   p.hit = Math.max(0, p.hit - dt);
   p.brake = !!input.brake;
@@ -253,9 +259,15 @@ export function advance(
   p.x += p.dx * dt;
   if (Math.abs(p.x) > 5.8) {
     if (!p.hit) {
-      p.v *= clamp(0.84 - Math.abs(p.dx) * 0.055, 0.42, 0.67);
+      const sideways = Math.abs(p.dx);
+      p.v *= clamp(
+        0.965 - 0.049 * sideways - (0.25 * sideways) / Math.max(12, speed),
+        0.49,
+        0.935,
+      );
+      p.suspension.yawRate += Math.sign(p.x) * Math.min(1.8, sideways * 0.28);
       p.hits++;
-      p.hit = 0.84;
+      p.hit = 0.29 + 0.06 * Math.min(9, sideways);
     }
     p.x = Math.sign(p.x) * 5.64;
     p.dx = -Math.sign(p.x) * Math.min(4, 1.9 + Math.abs(p.dx) * 0.22);
@@ -388,8 +400,9 @@ export function raceStep(
   const decisions = active.map(
     (p, i) => inputs[i] || bot(p, i - 1, bend(p.d), skill, road, bend, players),
   );
+  if (!online) contacts(active, lap, dt);
   const wakes = active.map((p) => (online ? 0 : slipstream(p, players)));
-  active.forEach((p, i) =>
+  active.forEach((p, i) => {
     advance(
       p,
       decisions[i],
@@ -399,6 +412,7 @@ export function raceStep(
       road,
       grade(p.d),
       wakes[i],
-    ),
-  );
+    );
+    travel(p, bend(p.d), dt, (grade(p.d + 2) - grade(p.d - 2)) / 4);
+  });
 }

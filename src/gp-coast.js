@@ -1,3 +1,4 @@
+import { mirrorShader } from "./gp-mirror.js";
 import { skyShader } from "./gp-weather.js";
 import { reserved } from "./gp-venues.js";
 import { grove } from "./gp-grove.js";
@@ -7,13 +8,14 @@ import { V, part, box, rod } from "./gp-cars.js";
 import { uphill, bankHeight, frontage, stations } from "./gp-landmarks.js";
 import { lap } from "./gp-model.js";
 
-export async function loadCoast(id) {
+export async function loadCoast(id, route) {
   const keys = [
     ["bay", "port", "palm", "bush", "plane", "flowers", "villa", "granite"],
     ["alps", "fir", "lodge", "granite"],
     ["mesa", "workshop", "juniper", "yucca", "sandstone"],
     ["night", "warehouse", "plane"],
   ][id];
+  if (route?.biome != null) keys.splice(0, id === 0 ? 2 : 1, "horizons");
   keys.push("track", "stone", "ground");
   const loader = new T.TextureLoader();
   return Object.fromEntries(
@@ -81,7 +83,48 @@ export function atmosphere(scene, assets, id) {
     for (const shift of [-4096, 0, 4096])
       g.drawImage(strip, offset + shift, 1024 - h * horizon);
   }
-  if (id) {
+  if (assets.horizons) {
+    // Sample the authored panorama strips above and below their joins.
+    const atlas = assets.horizons.image;
+    const photo = document.createElement("canvas");
+    const crop = [
+      [2, 308],
+      [316, 307],
+      [630, 306],
+      [943, 308],
+    ][id];
+    photo.width = atlas.width;
+    photo.height = crop[1];
+    const ctx = photo.getContext("2d");
+    ctx.drawImage(
+      atlas,
+      0,
+      crop[0],
+      atlas.width,
+      crop[1],
+      0,
+      0,
+      atlas.width,
+      crop[1],
+    );
+    const horizon = [0.847, 0.89, 0.88, 0.812][id],
+      height = [389, 408, 423, 428][id];
+    layer(photo, -48, horizon, height, false);
+    ctx.translate(photo.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(
+      atlas,
+      0,
+      crop[0],
+      atlas.width,
+      crop[1],
+      0,
+      0,
+      atlas.width,
+      crop[1],
+    );
+    layer(photo, 2000, horizon, height, true);
+  } else if (id) {
     const file = [null, assets.alps, assets.mesa, assets.night][id].image;
     const horizon = [0, 0.7, 0.706, 0.64][id];
     const reversed = document.createElement("canvas");
@@ -240,6 +283,7 @@ export function asphalt(map, renderer, id, sky) {
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.85,.82)*(.52+3.*grain.r),paint*clamp(.49+2.8*cloudy+striping,0.,1.));
   `,
     );
+    mirrorShader(s, m);
     roadFinish(s, m, id);
   };
   return m;

@@ -1,3 +1,5 @@
+import { brakingBoards } from "./gp-streets.js";
+import { reflectionPass } from "./gp-mirror.js";
 import { climate, weatherFX } from "./gp-weather.js";
 import { interior, frameCamera, speedPass } from "./gp-camera.js";
 import { preferences } from "./gp-drive.js";
@@ -145,6 +147,9 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
         strip(curb, d, e, s * 6.22, s * 6.78, 0.012, 0.103);
         strip(curb, d, e, s * 6.78, s * 7, 0.103, 0.018);
       }
+      if (d % 4 === 0 && Math.abs(bend(d)) > 0.011) {
+        strip(white, d, d + 0.46, s * 5.72, s * 6.01, 0.012);
+      }
       // Dark seal and intermittent drainage grates between track and shoulder.
       strip(mat(0x454443), d, e, s * 7, s * 7.36, 0, -0.02);
       if (d % 24 === 0) strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
@@ -283,6 +288,7 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
       root.add(child);
     }
   }
+  brakingBoards(root, scene, lap, point, bend, mat);
   const banner = document.createElement("canvas");
   banner.width = 1024;
   banner.height = 128;
@@ -320,15 +326,18 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
   );
   batch(root);
   root.traverse((mesh) => {
-    if (mesh.isMesh) {
+    if (mesh.isMesh && !mesh.isInstancedMesh) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
     }
+    if (mesh.material?.isMeshBasicMaterial && !mesh.material.map)
+      mesh.layers.enable(2);
   });
   gate.traverse((mesh) => {
     if (mesh.isMesh) mesh.castShadow = true;
   });
   return {
+    machines: root.userData.machines ?? [],
     water,
     road,
     shadows: road.userData.shadows,
@@ -345,7 +354,7 @@ export async function circuit(
 ) {
   const route = circuits[routeIndex],
     id = route.biome ?? routeIndex;
-  const assets = await loadCoast(id);
+  const assets = await loadCoast(id, route);
   const renderer =
     previous?.renderer ??
     new T.WebGLRenderer({
@@ -407,7 +416,7 @@ export async function circuit(
   sun.shadow.bias = -0.00022;
   sun.shadow.radius = 1.5;
   const light = sun.position.clone().sub(sun.target.position);
-  const { road, water, beams, tints, shadows } = terrain(
+  const { machines, road, water, beams, tints, shadows } = terrain(
     scene,
     assets,
     renderer,
@@ -416,6 +425,8 @@ export async function circuit(
     light,
     route,
   );
+  const mirror = reflectionPass(renderer, scene, road, point);
+  for (const node of scene.children) if (node.isLight) node.layers.enable(2);
   scene.add(camera);
   const cabin = interior(camera),
     speedFX = speedPass(renderer);
@@ -442,10 +453,14 @@ export async function circuit(
     cameras = players.map(() => ({ x: 0, roll: 0, valid: false }));
     fleet = players.map((p) => {
       const car = vehicle(p.car, p.color, dome.material.map, p.kit);
+      car.root.traverse((m) => {
+        if (m.isMesh && !m.material.transparent) m.layers.enable(2);
+      });
       scene.add(car.root);
       return car;
     });
   }
+  let machineTime = 0;
   let blinkSeconds = 0;
   let factor = 1,
     slowFrames = 0;
@@ -492,6 +507,10 @@ export async function circuit(
       resize();
     }
     const strength = apply(options);
+    if (!menu && options.motion && dt > 0) {
+      machineTime += dt;
+      for (const run of machines) run(machineTime);
+    }
     blinkSeconds = (blinkSeconds + dt) % 0.9;
     // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
     if (menu) {
@@ -518,33 +537,31 @@ export async function circuit(
       const car = fleet[i];
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
-      car.root.rotateY(menu ? angle : -p.dx * 0.019 + p.slip * bend(p.d) * 1.1);
+      car.root.rotateY(
+        menu
+          ? angle
+          : (options.motion ? p.suspension.yaw : 0) -
+              p.dx * 0.019 +
+              p.slip * bend(p.d) * 1.1,
+      );
       car.glow(p.brake, p.boost, p.turn, blinkSeconds, strength);
-      const load = p.v / 65,
-        spring = 1 - Math.exp(-dt * 12);
-      const slope = clamp(bend(p.d) * 1.35, -0.052, 0.052);
-      const pitch =
-        clamp(p.accel * 0.0022, -0.048, 0.034) * Math.min(1, p.v / 5);
-      const tilt = load * (p.turn * 0.049 - slope * (1 + p.slip * 0.48));
-      car.body.rotation.z += (tilt - car.body.rotation.z) * spring;
-      car.body.rotation.x += (pitch - car.body.rotation.x) * spring;
+      const state = p.suspension;
+      const motion = menu ? 0 : options.motion ? 1 : 0.32;
+      car.body.rotation.z = state.roll * motion;
+      car.body.rotation.x = state.pitch * motion;
+      car.body.position.y = state.heave * motion;
       car.red.color.set(p.brake ? 0xff9e72 : 0xff1021);
-      let travel = 0;
       for (const wheel of car.wheels) {
-        const contact = p.d - wheel.position.z,
-          edge = Math.abs(p.x + wheel.position.x);
-        const bump =
-          load *
-          (0.006 * Math.sin(contact * 1.28) +
-            (edge > 6.02 ? 0.024 * (1 + Math.cos(4 * contact)) : 0));
+        const corner =
+          (wheel.position.z > 0 ? 2 : 0) + (wheel.position.x > 0 ? 1 : 0);
+        const bump = state.road[corner];
         wheel.position.y = wheel.userData.radius + bump;
         wheel.userData.brake.position.y = wheel.position.y;
-        travel += bump;
+
         wheel.rotation.order = "YXZ";
         wheel.rotation.y = wheel.position.z < 0 ? -p.turn * 0.18 : 0;
         wheel.rotation.x = -p.d / (wheel.userData.radius || 0.366);
       }
-      car.body.position.y += (travel * 0.25 - car.body.position.y) * spring;
     });
     renderer.setScissorTest(true);
     for (let i = 0; i < (split ? 2 : 1); i++) {
@@ -586,7 +603,7 @@ export async function circuit(
       }
       const inside = !menu && options.camera === "Cockpit";
       cabin(p, inside);
-      // A passing ghost must never obscure the local driver's view.
+      // A trailing car must never obscure the local driver's view.
       players.forEach((other, index) => {
         const gap = p.d - other.d;
         fleet[index].root.visible =
@@ -611,6 +628,7 @@ export async function circuit(
       const seconds = water.value;
       if (!strength) for (const beam of beams) beam.z = 0;
       effects(players, fleet, options, menu, seconds, strength === 1, p);
+      mirror.render(camera, p, options, split, menu, strength === 1, factor);
       renderer.render(scene, camera);
       if (!menu && !inside) speedFX.draw(left, bottom, w, h, p, options);
     }
@@ -618,6 +636,7 @@ export async function circuit(
   return {
     renderer,
     dispose() {
+      mirror.dispose();
       speedFX.dispose();
       reset([]);
       scene.traverse((m) => {
