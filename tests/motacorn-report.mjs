@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 const template = readFileSync(
-  new URL("./motacorn-device.html", import.meta.url),
+  new URL("../motacorn-test.html", import.meta.url),
   "utf8",
 );
 const decision = template.slice(
@@ -16,6 +16,7 @@ const ctx = { clearRect: noop, fillRect: noop };
 const node = () => ({
   style: {},
   append: noop,
+  focus: noop,
   replaceChildren: noop,
   getContext: () => ctx,
 });
@@ -32,13 +33,19 @@ function check({
 } = {}) {
   const samples = Array(Math.round((seconds * 1000) / interval)).fill(interval);
   samples.fill(duration, 0, hitches);
-  const choices = { quality: { value: quality }, lock: { checked: locked } };
+  const choices = {
+    device: { value: "Tablet" },
+    quality: { value: quality },
+    lock: { checked: locked },
+  };
   return runInNewContext(
     decision +
       '; report(samples,buffers,seconds,renderer,"1180×820","0:00",endClock);result.hardwareTargetMet;',
     {
       $: (id) => choices[id] ?? node(),
       document: { createElement: node },
+      embeddedGame: null,
+      File,
       end: noop,
       scrollTo: noop,
       devicePixelRatio: 2,

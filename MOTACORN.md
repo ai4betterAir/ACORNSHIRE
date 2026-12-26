@@ -120,9 +120,11 @@ Use QUALITY=Balanced to force Balanced graphics. Use CPU_COMPOSITOR=1 for Chromi
 
 ## On-device frame test
 
-Open Motacorn-25-Frame-Test.html in a WebGL 2 browser. High and the resolution lock are selected by default. The page runs the included game with an isolated, temporary profile and muted engine. It uses the standard solo Open Ride, corner assist and a held throttle in rainy night conditions. The test ends if the viewport changes or the tab is hidden. Its frame chart shows completed animation intervals per second. The diagnostic labels the 60 Hz target met only when the mean is at least 59 FPS, the 99th percentile interval is no more than 20 ms and no frame exceeds 50 ms. The hardware pass also requires a recognised GPU reported by the game’s WebGL context, at least 60 seconds on High, a locked buffer matching the viewport and a moving race clock. A browser may conceal its GPU. An unknown GPU leaves the hardware result unverified. This measures animation callbacks and cannot certify physical display presentation.
+Choose **FPS test** in the paddock or open the [live hardware acceleration and FPS test](https://ai4betterair.github.io/ACORNSHIRE/motacorn-test.html) directly. No local server is needed. Confirm the device label, use the same orientation throughout each run and keep the tab visible. The device label only identifies the report. It does not change the graphics. The live page loads the deployed game from the same site and keeps the measurements in memory. For offline use, open Motacorn-25-Frame-Test.html in a WebGL 2 browser.
 
-Choose **Download report (JSON)** to save the browser and renderer names, viewport and rendering dimensions, clock readings, timing summary, per-second counts and raw frame intervals. No results are uploaded. For a sustained-load check, repeat this run three times without changing the orientation, window or graphics settings. Compare the last run with the first to check for heat-related slowdowns. Save each JSON file separately.
+High and the resolution lock are selected by default. The page runs the included game with an isolated, temporary profile and muted engine. It uses the standard solo Open Ride, corner assist and a held throttle in rainy night conditions. The test ends if the viewport changes or the tab is hidden. Its frame chart shows completed animation intervals per second. The diagnostic labels the 60 Hz target met only when the mean is at least 59 FPS, the 99th percentile interval is no more than 20 ms and no frame exceeds 50 ms. The hardware pass also requires a recognised GPU reported by the game’s WebGL context, at least 60 seconds on High, a locked buffer matching the viewport and a moving race clock. A browser may conceal its GPU. An unknown GPU leaves the hardware result unverified. This measures animation callbacks and cannot certify physical display presentation.
+
+Choose **Download report (JSON)** to save the browser and renderer names, viewport and rendering dimensions, clock readings, timing summary, per-second counts and raw frame intervals. The file name includes the device label and a UTC timestamp. The website does not upload results. On compatible devices, **Share JSON file** also opens the system share menu. For a sustained-load check, repeat this run three times without changing the orientation, window or graphics settings. Compare the last run with the first to check for heat-related slowdowns. Save each JSON file separately.
 
 From the project root, rebuild the portable page, the companion test and the locked desktop benchmark with the following commands. Install Python Playwright, Chromium and the project dependencies first.
 
@@ -133,6 +135,8 @@ python tools/motacorn-review.py
 export GAME_URL="file://$(realpath ../Motacorn-25.html)"
 LOCK=1 QUALITY=High SECONDS_PER_RUN=60 python tests/motacorn-fps.py Desktop
 python tests/motacorn-device-check.py
+node tests/motacorn-report.mjs
+BENCHMARK_URL=https://ai4betterair.github.io/ACORNSHIRE/motacorn-test.html python tests/motacorn-device-check.py Mobile Tablet Desktop
 ```
 
 To use the portable pages on trusted home Wi-Fi, run `python tools/motacorn-local.py --host 192.168.1.25` with your own private IPv4 address. Open the printed frame test link on each device. Press Ctrl+C to stop.

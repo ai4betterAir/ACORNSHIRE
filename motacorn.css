@@ -1323,3 +1323,28 @@ nav button {
 #rev {
   will-change: transform;
 }
+
+#minor #fpsTest {
+  color: var(--mint);
+  font-size: 14px;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  padding: 7px 4px;
+}
+#fpsTest:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #minor #fpsTest {
+    font-size: 12px;
+  }
+  #minor button {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 370px) {
+  #minor #fpsTest {
+    font-size: 11px;
+  }
+}
