@@ -530,7 +530,16 @@ export function landscapeDetails({
         block(d, w + 5.98, 8.26, 0.14, 0.17, 6.25, cyan);
       }
     }
-    sign(82, w + 4, 6, 9.7, 1.89, textMat("STORMGLASS   /   FERRY"));
+    // Keep the entire sign in front of the glass bays and anchor it to the terminal.
+    block(82, w + 0.6, 6, 12.4, 0.32, 0.38, iron);
+    sign(
+      82,
+      w - 0.75,
+      6,
+      9.7,
+      1.89,
+      textMat("STORMGLASS   /   FERRY"),
+    ).translateZ(0.21);
     for (let d = 0; d < L; d += 24) {
       block(d, -w - 3.44, 1, 0.37, 2.21, 0.51, iron);
       span([d, -w - 3.41, 1.9], [d + 12, -w - 3.41, 0.79], 0.054, amber);

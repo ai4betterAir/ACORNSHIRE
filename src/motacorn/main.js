@@ -408,8 +408,10 @@ function size() {
     bufferH = h;
     bufferScale = resolution;
   }
-  $("world").style.width = w + "px";
-  $("world").style.height = h + "px";
+  // A stale landscape width can expand the mobile viewport before resize fires.
+  // Let CSS follow the screen while the drawing buffer keeps its own resolution.
+  $("world").style.width = mode === "home" ? w + "px" : "100vw";
+  $("world").style.height = mode === "home" ? h + "px" : "100dvh";
   cam.aspect = w / h;
   dirty = true;
 }
