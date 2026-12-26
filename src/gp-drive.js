@@ -151,17 +151,28 @@ export function engine() {
         ramp(high.hz, 200 + rev * 1150 + load * edge * 1650);
         ramp(high.level, 0.042 + load * (0.07 + 0.09 * rev));
         ramp(low.level, 0.12 * edge + 0.085 * load);
-        ramp(tyre.hz, p.brake ? 1170 + rev * 470 : p.boost ? 2700 : 630);
+        ramp(
+          tyre.hz,
+          p.gear?.sliding
+            ? 1350 + rev * 870
+            : p.brake
+              ? 1170 + rev * 470
+              : p.boost
+                ? 2700
+                : 630,
+        );
         ramp(
           tyre.level,
           Math.min(1, p.v / 11) *
-            (p.brake
-              ? 0.31
-              : p.hit
-                ? 0.27
-                : p.boost
-                  ? 0.18
-                  : 0.03 + Math.abs(p.turn) * 0.08 + p.slip * 0.13),
+            (p.gear?.sliding
+              ? 0.22 + 0.23 * Math.abs(p.gear.yaw)
+              : p.brake
+                ? 0.31
+                : p.hit
+                  ? 0.27
+                  : p.boost
+                    ? 0.18
+                    : 0.03 + Math.abs(p.turn) * 0.08 + p.slip * 0.13),
         );
       });
     },

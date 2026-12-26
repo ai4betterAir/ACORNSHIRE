@@ -141,8 +141,8 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:12,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=11');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=11'
+ p.goto(base+'gp.html?v=12');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=12'
  if late:
   assert text('#cup')=='Cup 12/24'
   click('#fit')
@@ -246,7 +246,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=11')
+ p.goto(base+'gp.html?v=12')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -359,8 +359,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=11',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=11'
+ p.goto(base+'gp.html?v=12',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=12'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -466,12 +466,98 @@ def track_test(b,name,w,h):
  assert not errors,errors[:3]
  p.close()
 
+
+def drift_test(b,name,w,h):
+ from pathlib import Path
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),has_touch=touch,is_mobile=touch,device_scale_factor=1)
+ p.set_default_timeout(150000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.on('console',lambda e:errors.append(e.text[:600]) if e.type=='error' else None)
+ p.add_init_script(clock)
+ p.goto(base+'gp.html?v=12')
+ p.wait_for_function('!!document.querySelector("#paint button")',polling=100)
+ def click(s):p.locator(s).evaluate('el=>el.click()')
+ def read(s):return p.locator(s).text_content()
+ def tick(n):p.evaluate('n=>tick(n)',n)
+ def capture(label):
+  if os.getenv('DRIFT_SHOTS'):p.screenshot(path=Path(os.environ['DRIFT_SHOTS'])/(label+'-'+name+'.png'))
+  assert not errors, errors[:3]
+ def choose(sel,v):
+  p.locator('#'+sel).evaluate('(el,v)=>{el.value=v;el.dispatchEvent(new Event("change"))}',v)
+ def press(keys):
+  if not touch:
+   for key in keys:p.keyboard.down(key)
+   return
+  points=[]
+  for i,key in enumerate(keys):
+   xy=p.locator('.keys .'+{'ArrowUp':'gas','ArrowRight':'right','ArrowLeft':'left','Space':'drift'}[key]).evaluate('''el=>{
+    const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    return el.contains(document.elementFromPoint(x,y))?{x,y}:null;
+   }''')
+   assert xy,key
+   points.append(dict(id=i+1,**xy))
+  c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':points})
+  assert p.locator('.held').count()==len(keys)
+ def release():
+  if touch:c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  else:
+   for k in ['ArrowUp','ArrowRight','ArrowLeft','Space']:p.keyboard.up(k)
+ c=p.context.new_cdp_session(p) if touch else None
+ click('#settings')
+ choose('lens','Cinematic')
+ choose('quality','High')
+ click('#apply')
+ click('#go')
+ press(['ArrowUp'])
+ tick(26)
+ release()
+ assert int(read('.speed b'))>60
+ press(['ArrowRight','Space'])
+ tick(2)
+ print(name,read('.telemetry small'),read('.speed b'),errors[:1],flush=True)
+ capture('Drift')
+ assert 'Drift' in read('.telemetry small')
+ release()
+ press(['ArrowLeft'])
+ tick(2)
+ assert 'Drift' not in read('.telemetry small')
+ tick(7)
+ release()
+ print(name,read('.telemetry em'),flush=True)
+ capture('Impact')
+ assert 'Damage' in read('.telemetry em')
+ tick(600)
+ assert 'Longest drift' in read('#info') and 'Repaired' in read('#info')
+ capture('Race-result')
+ click('#actions button:first-child')
+ tick(15)
+ assert read('.telemetry em')==''
+ click('#camera');click('#camera')
+ tick(16)
+ assert read('#camera span')=='Cockpit'
+ capture('Cockpit')
+ click('#pause');click('#actions button:nth-child(2)')
+ choose('weather','Rain')
+ click('#apply')
+ click('#actions button:first-child')
+ tick(8)
+ capture('Rain-cockpit')
+ assert read('.telemetry b')=='RAIN'
+ print(name,'drift, countersteer, damage, results, repair, cockpit and rain PASS',flush=True)
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('DRIFT_ONLY'):
+    drift_test(b,*size)
+    continue
    if os.getenv('LATE_CUP'):
     cup_test(b,*size)
     continue

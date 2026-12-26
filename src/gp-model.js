@@ -1,4 +1,5 @@
-import { contacts, travel, suspension } from "./gp-dynamics.js";
+import { runningGear, damage, slideStep } from "./gp-slide.js";
+import { chassis, contacts, travel, suspension } from "./gp-dynamics.js";
 import { circuits } from "./gp-tour.js";
 // Distances in metres, time in seconds. Positive x is the driver's right.
 export const cars = [
@@ -92,6 +93,7 @@ export function driver(car, color, side) {
     contacts: 0,
     contact: 0,
     suspension: suspension(),
+    gear: runningGear(),
     peak: 0,
     splits: [],
     lapBoosts: [],
@@ -212,6 +214,8 @@ export function advance(
   const steer = input.steer ?? Number(!!input.right) - Number(!!input.left);
   p.turn +=
     (steer - p.turn) * (1 - Math.exp(-dt * (12 - speed * 0.085) * road.grip));
+  const slipAngle = slideStep(p, input, bend, grip, dt, chassis[p.car][0]);
+  if (p.gear.pressure > 0.1) p.boost = 0;
   const limit = cornerSpeed(p, bend, road);
   const demand = speed / limit;
   const use = clamp(0.59 * demand * demand + 0.18 * Math.abs(p.turn), 0, 0.93);
@@ -236,6 +240,8 @@ export function advance(
     drag -
     grade * 9.81 -
     slide * 9 -
+    slipAngle * (input.gas ? 9 : 15) -
+    Math.max(0, p.gear.damage - 0.48) * speed * 0.058 -
     (kerb ? 2.65 : 0);
   p.v = clamp(
     speed + (p.hit > 0 ? Math.min(-3, accel) : accel) * dt,
@@ -243,7 +249,7 @@ export function advance(
     Math.max(speed, cap),
   );
   p.accel = (p.v - speed) / dt;
-  p.slip = slide;
+  p.slip = Math.max(slide, slipAngle);
   p.peak = Math.max(p.peak, Math.round(p.v * 3.6));
   const drift = clamp(
     (-bend * speed * speed * (0.063 + 0.039 * slide)) / grip,
@@ -255,7 +261,9 @@ export function advance(
     Math.abs(steer) < 0.01 ? clamp(p.x * (speed < 35 ? 0.89 : 0.43), -4, 4) : 0;
   const desired =
     (p.turn * 9.9 * grip * authority - centre) * Math.min(1, p.v / 7) + drift;
-  p.dx += (desired - p.dx) * (1 - Math.exp(-dt * 7.8 * grip));
+  p.dx +=
+    (desired * (1 - slipAngle * 0.63) + 3.1 * p.gear.yaw - p.dx) *
+    (1 - Math.exp(-dt * 7.8 * grip * (1 - slipAngle * 0.74)));
   p.x += p.dx * dt;
   if (Math.abs(p.x) > 5.8) {
     if (!p.hit) {
@@ -266,6 +274,7 @@ export function advance(
         0.935,
       );
       p.suspension.yawRate += Math.sign(p.x) * Math.min(1.8, sideways * 0.28);
+      damage(p, p.x > 0 ? 3 : 2, sideways + speed * 0.115);
       p.hits++;
       p.hit = 0.29 + 0.06 * Math.min(9, sideways);
     }
@@ -278,7 +287,7 @@ export function advance(
   for (const [m, x] of pads) {
     const pad = m + Math.floor(before / lap) * lap;
     if (before < pad && p.d >= pad && Math.abs(x - p.x) < 1.85) {
-      if (!p.brake) p.boost = 2.15;
+      if (!p.brake && !input.drift) p.boost = 2.15;
       p.boosts++;
     }
   }

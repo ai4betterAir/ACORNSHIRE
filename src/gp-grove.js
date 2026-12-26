@@ -1,3 +1,4 @@
+import { verge, wind } from "./gp-wind.js";
 import * as T from "three";
 import { V } from "./gp-parts.js";
 import { lap } from "./gp-model.js";
@@ -162,7 +163,7 @@ export function grove(scene, assets, point, id, trees, route) {
     new T.CylinderGeometry(0.61, 1, 1, 7),
     new T.MeshLambertMaterial(),
   );
-  const canopy = new T.PlaneGeometry();
+  const canopy = new T.PlaneGeometry(1, 1, 2, 3);
   const uv = canopy.attributes.uv;
   const start = [0.315, 0, 0.36, 0.315][id];
   for (let j = 0; j < uv.count; j++)
@@ -185,7 +186,10 @@ export function grove(scene, assets, point, id, trees, route) {
       #include <alphatest_fragment>`,
     );
   };
+  const clock = (scene.userData.gust = { value: 0 });
+  wind(leaf, clock, 0.022);
   build(crowns, canopy, leaf);
+  verge(scene, point, id, route, clock);
   if (rocks.length) {
     const g = new T.IcosahedronGeometry(1, 1),
       pos = g.attributes.position;

@@ -296,10 +296,10 @@ export function ocean(root, id, sky) {
     s.uniforms.waveTime = clock;
     s.uniforms.horizonMap = { value: sky };
     s.vertexShader =
-      "varying vec3 coast;\n" +
+      "uniform float waveTime; varying vec3 coast;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\ncoast=(modelMatrix*vec4(position,1.)).xyz;",
+        "#include <begin_vertex>\ncoast=(modelMatrix*vec4(position,1.)).xyz;float dy=.13*sin(.17*coast.x+.20*coast.z+waveTime*1.3)+.074*cos(.35*coast.z-waveTime*1.7);transformed.z+=dy;coast.y+=dy;",
       );
     s.fragmentShader =
       "varying vec3 coast;uniform float waveTime;uniform sampler2D horizonMap;\n" +
@@ -323,6 +323,8 @@ export function ocean(root, id, sky) {
    vec3 reflection=texture2D(horizonMap,vec2(uvSky.x,1.-uvSky.y)+ripples,1.).rgb;
    float grazing=pow(1.-abs(ray.y),4.);
    vec3 lit=mix(diffuseColor.rgb,reflection,.09+.54*grazing);
+   float chop=sin(3.1*p.x+2.25*p.y+2.9*t+wave)*cos(6.1*p.y-2.4*t);
+   lit+=vec3(.69,.88,1.)*smoothstep(.84,1.,chop)*(.12+.64*sun)*(1.-smoothstep(26.,105.,dist));
    float foam=smoothstep(.78,1.,wave)*(.11+.78*sun);
    lit+=foam*vec3(.92,.97,1.)*(1.-smoothstep(40.,115.,dist));
    float merge=smoothstep(38.,178.,dist);
@@ -332,7 +334,7 @@ export function ocean(root, id, sky) {
   };
   const mesh = part(
     root,
-    new T.PlaneGeometry(1760, 1760),
+    new T.PlaneGeometry(1760, 1760, 236, 236),
     water,
     155,
     -4.65,

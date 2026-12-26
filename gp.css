@@ -1558,3 +1558,27 @@ header {
   height: auto;
   aspect-ratio: 1;
 }
+
+.keys button.drift {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  background: #0b4459ee;
+  border: 1px solid #68f0da;
+  color: #e6fffc;
+  height: 52px;
+  font-size: 16px;
+}
+.keys button.drift.held {
+  background: #54f4dc;
+  color: #08162a;
+}
+.telemetry em {
+  display:block;
+  font: 800 12px Nunito, sans-serif;
+  color: #ffbf87;
+}
+@media(max-height:525px),(max-width:650px){
+  .keys button.drift {height:42px;bottom:calc(100% + 5px);font-size:13px}
+  .telemetry em {font-size:10px}
+}

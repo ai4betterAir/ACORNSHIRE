@@ -1,3 +1,4 @@
+import { damage } from "./gp-slide.js";
 // Wheelbase, half track, spring frequency (rad/s), mass (kg), bumper length.
 // The nine specifications use the same order as the garage.
 export const chassis = [
@@ -128,7 +129,15 @@ export function contacts(field, lap, dt) {
       }
       if (impact > 1.1) {
         for (const p of [a, b]) {
-          if (p.contact <= 0) p.contacts++;
+          if (p.contact <= 0) {
+            p.contacts++;
+            const direction = p === a ? 1 : -1;
+            damage(
+              p,
+              side ? (sx * direction > 0 ? 3 : 2) : sz * direction > 0 ? 0 : 1,
+              impact,
+            );
+          }
           p.contact = 0.39;
           const impulse = limit(impact * 0.135, 0, 1.65);
           p.suspension.yawRate += (p === a ? -1 : 1) * sx * sz * impulse;

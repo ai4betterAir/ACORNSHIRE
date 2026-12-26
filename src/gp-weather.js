@@ -31,16 +31,34 @@ export function climate(scene, sun, dome, id, road) {
     veil: { value: 0 },
     amber: { value: 0 },
     daylight: { value: 0 },
+    skyTime: { value: 0 },
   });
   dome.material.onBeforeCompile = (s) => {
     skyShader(s, sky);
+    s.fragmentShader =
+      `
+      uniform float skyTime;
+      float skyHash(vec2 k){return fract(sin(dot(k,vec2(48.91,9.131)))*7431.71);}
+      float skyMist(vec2 st){
+        vec2 h=floor(st),t=fract(st);t=t*t*(3.-2.*t);
+        return mix(mix(skyHash(h),skyHash(h+vec2(1,0)),t.x),
+          mix(skyHash(h+vec2(0,1)),skyHash(h+vec2(1)),t.x),t.y);
+      }
+    ` + s.fragmentShader;
     s.fragmentShader = s.fragmentShader.replace(
       "#include <opaque_fragment>",
-      "outgoingLight=skyGrade(outgoingLight);\n#include <opaque_fragment>",
+      `
+        vec2 cloudUV=vec2(cos(vMapUv.x*6.283),sin(vMapUv.x*6.283))*2.1/max(.085,vMapUv.y-.49);
+        cloudUV+=vec2(.073,.017)*skyTime;
+        float vapor=skyMist(cloudUV)*.57+skyMist(cloudUV*2.4)*.29+skyMist(cloudUV*5.1)*.14;
+        float band=smoothstep(.572,.68,vMapUv.y)*smoothstep(.14,.54,outgoingLight.b+.28*amber);
+        outgoingLight=skyGrade(mix(outgoingLight,vec3(.94,.94,.95),band*.43*smoothstep(.46,.82,vapor)));
+        #include <opaque_fragment>`,
     );
   };
   let last;
-  return function apply({ time, weather }) {
+  return function apply({ time, weather }, seconds = 0) {
+    uniforms.skyTime.value = seconds;
     const quay = id === 3,
       night = time === "Night" || (time === "Circuit" && quay);
     const rain = weather === "Rain",
@@ -175,12 +193,17 @@ export function weatherFX(scene, id) {
     if (rain) set(drops, 4100, viewer.v / 65, 0xe1f4ff, night ? 0.49 : 0.68);
     plumes.forEach((mesh, i) => {
       const p = players[i];
+      const smoke = p && p.gear.sliding && !rain && !dust;
       mesh.visible =
         !!p &&
         !menu &&
         fleet[i].root.visible &&
         p.v > 4 &&
-        (rain || dust || Math.abs(p.x) > 5.21 || (id === 2 && p.brake));
+        (smoke ||
+          rain ||
+          dust ||
+          Math.abs(p.x) > 5.21 ||
+          (id === 2 && p.brake));
       if (!mesh.visible) return;
       mesh.position.copy(fleet[i].root.position);
       mesh.quaternion.copy(fleet[i].root.quaternion);
@@ -188,8 +211,16 @@ export function weatherFX(scene, id) {
         mesh,
         108,
         p.v / 65,
-        rain ? 0xdceaff : id === 2 || dust ? 0xd79960 : 0xc9b18c,
-        Math.min(0.27, p.v * 0.005) * (night ? 0.69 : 1),
+        smoke
+          ? 0xb6bcc8
+          : rain
+            ? 0xdceaff
+            : id === 2 || dust
+              ? 0xd79960
+              : 0xc9b18c,
+        (smoke
+          ? Math.min(0.45, 0.18 + Math.abs(p.gear.yaw))
+          : Math.min(0.27, p.v * 0.005)) * (night ? 0.69 : 1),
       );
     });
   };

@@ -219,6 +219,24 @@ function wheelSet(
       6,
     );
   }
+  // Serrated sidewall, stud index and contrasting valve stem.
+  for (let i = 0; i < 56; i++) {
+    const t = (TAU * i) / 56;
+    if (i % 14 < 4) continue;
+    const r = radius - 0.062;
+    box(
+      hub,
+      trim,
+      depth + 0.003,
+      r * Math.cos(t),
+      r * Math.sin(t),
+      0.003,
+      0.019,
+      0.005,
+    ).rotation.x = t + 0.27;
+  }
+  box(hub, trim, depth - 0.005, -rr + 0.019, 0, 0.032, 0.029, 0.014, 0.004);
+  box(hub, disc, depth + 0.013, -rr + 0.019, 0, 0.011, 0.012, 0.013);
   batch(hub);
   for (const sign of sides)
     for (const z of axles) {

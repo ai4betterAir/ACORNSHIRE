@@ -349,10 +349,10 @@ let selection,
   networkClock;
 const held = new Set(),
   touches = new Map();
-const fields = ["left", "right", "brake", "gas"];
+const fields = ["left", "right", "brake", "gas", "drift"];
 const bindings = [
-  ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"],
-  ["KeyA", "KeyD", "KeyS", "KeyW"],
+  ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"],
+  ["KeyA", "KeyD", "KeyS", "KeyW", "KeyF"],
 ];
 const format = (n) =>
   Math.floor(n / 60) +
@@ -399,7 +399,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Side contact nudges cars apart, and a hard impact cancels your boost.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -591,16 +591,16 @@ function hud(i) {
   const wrap = document.createElement("section");
   wrap.className = "view";
   wrap.innerHTML =
-    '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
+    '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small><em></em></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
   const keys = wrap.querySelector(".keys");
   fields.forEach((key, j) => {
     const el = document.createElement("button");
     el.className = key;
     el.setAttribute("aria-label", "Player " + (i + 1) + " " + key);
     el.innerHTML =
-      ["‹", "›", "Brake", "GO"][j] +
+      ["‹", "›", "Brake", "GO", "Drift"][j] +
       "<small>" +
-      (i ? ["A", "D", "S", "W"] : ["←", "→", "↓", "↑"])[j] +
+      (i ? ["A", "D", "S", "W", "F"] : ["←", "→", "↓", "↑", "Space"])[j] +
       "</small>";
     el.onpointerdown = (e) => {
       e.preventDefault();
@@ -676,6 +676,11 @@ function hud(i) {
               : p.splits.length && elapsed - p.last < 4
                 ? "Lap " + format(p.splits.at(-1))
                 : "Grip " + Math.round(road.grip * 100) + "%";
+    ref(".telemetry em").textContent =
+      p.gear.damage > 0 ? "Damage " + Math.ceil(p.gear.damage * 100) + "%" : "";
+    if (p.gear.sliding)
+      ref(".telemetry small").textContent =
+        "Drift " + Math.floor(p.gear.chain) + " m";
     ref(".speed b").textContent = Math.round(p.v * 3.6);
     ref(".speed").style.setProperty("--power", (p.v / 65) * 100 + "%");
     ref(".speed").classList.toggle("turbo", p.boost > 0);
@@ -687,13 +692,15 @@ function hud(i) {
       ? "Finished · " + format(p.done)
       : p.hit
         ? "Rail hit"
-        : p.boost
-          ? "Turbo!"
-          : elapsed > 0 && elapsed < 4 && !control(i).gas
-            ? "Hold GO to speed up"
-            : cupEvent()
-              ? challenge(cupEvent(), p, elapsed)
-              : "";
+        : p.gear.sliding
+          ? "Drifting · " + Math.floor(p.gear.chain) + " m"
+          : p.boost
+            ? "Turbo!"
+            : elapsed > 0 && elapsed < 4 && !control(i).gas
+              ? "Hold GO to speed up"
+              : cupEvent()
+                ? challenge(cupEvent(), p, elapsed)
+                : "";
     ctx.clearRect(0, 0, 300, 220);
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#adccdb";
@@ -948,7 +955,11 @@ function end() {
           players[0].hits +
           "</b></span><span>Contacts<b>" +
           players[0].contacts +
-          "</b></span></div>"
+          "</b></span></div><p>Longest drift <b>" +
+          Math.floor(players[0].gear.best) +
+          " m</b> · Damage <b>" +
+          Math.ceil(players[0].gear.damage * 100) +
+          "%</b> · Repaired for next race</p>"
         : "") +
       (changedWeather && !split
         ? "<p>Weather changed mid-race. Best time unchanged.</p>"

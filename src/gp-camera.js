@@ -1,3 +1,4 @@
+import { instruments, rearMirror } from "./gp-instruments.js";
 import * as T from "three";
 import { clamp, paint } from "./gp-model.js";
 import { drivetrain } from "./gp-drive.js";
@@ -12,9 +13,18 @@ export function interior(camera) {
   camera.add(cabin);
   cabin.add(wheel, dash);
   const mat = (color) => new T.MeshBasicMaterial({ color, fog: false });
-  const leather = mat(0x111721),
+  const leather = new T.MeshStandardMaterial({
+      color: 0x182330,
+      roughness: 0.67,
+      fog: false,
+    }),
     edge = mat(0x343e50),
-    steel = mat(0x738094),
+    steel = new T.MeshStandardMaterial({
+      color: 0x94a0ad,
+      metalness: 0.73,
+      roughness: 0.28,
+      fog: false,
+    }),
     stitch = mat(0xffd942),
     black = mat(0x040712),
     accent = mat(0xffffff);
@@ -47,6 +57,35 @@ export function interior(camera) {
       );
     box(dash, steel, 0.856 * sign, -0.735, -0.858, 0.046, 0.055, 0.012);
   }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 31; i++)
+      box(
+        dash,
+        steel,
+        side * (0.49 + i * 0.026),
+        -0.677,
+        -0.888,
+        0.016,
+        0.003,
+        0.004,
+      );
+    box(
+      dash,
+      steel,
+      side * 0.321,
+      -0.77,
+      -0.825,
+      0.103,
+      0.237,
+      0.032,
+      0.015,
+    ).rotation.z = side * 0.29;
+    box(dash, black, side * 0.321, -0.748, -0.8, 0.046, 0.008, 0.003);
+    if (side > 0)
+      box(dash, black, side * 0.321, -0.748, -0.8, 0.008, 0.046, 0.003);
+  }
+  box(dash, black, 0, -0.539, -0.921, 0.871, 0.322, 0.105, 0.046);
+  box(dash, steel, 0, -0.541, -0.872, 0.809, 0.273, 0.015, 0.007);
   batch(dash);
   const ring = (m, r, rim, z) =>
     part(wheel, new T.TorusGeometry(r, rim, 12, 72), m, 0, 0, z);
@@ -95,20 +134,30 @@ export function interior(camera) {
   for (const s of [-1, 1])
     box(wheel, stitch, s * 0.023, 0, 0.081, 0.022, 0.078, 0.007).rotation.z =
       -0.38;
+  for (let i = 0; i < 80; i++) {
+    const a = (Math.PI * i) / 40;
+    box(
+      wheel,
+      stitch,
+      0.312 * Math.cos(a),
+      0.312 * Math.sin(a),
+      0.047,
+      0.011,
+      0.002,
+      0.003,
+    ).rotation.z = a + 1.57;
+  }
   batch(wheel);
-  const c = document.createElement("canvas");
-  c.width = 640;
-  c.height = 164;
-  const ctx = c.getContext("2d"),
-    map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  map.generateMipmaps = false;
-  map.minFilter = T.LinearFilter;
-  const display = mat(0xffffff);
-  display.map = map;
-  part(cabin, new T.PlaneGeometry(0.621, 0.16), display, 0, -0.525, -0.868);
-  let prev;
-  return (p, show) => {
+  const renderDial = instruments(cabin);
+  const mirror = rearMirror(cabin);
+  const wiper = new T.Group();
+  cabin.add(wiper);
+  box(wiper, black, 0.294, 0, 0, 0.59, 0.018, 0.016);
+  box(wiper, black, 0.767, 0.024, 0, 0.63, 0.027, 0.017, 0.004).rotation.z =
+    0.116;
+  box(wiper, edge, 0.764, 0.029, 0.011, 0.56, 0.006, 0.008).rotation.z = 0.116;
+  batch(wiper);
+  const draw = (p, show, options, seconds) => {
     cabin.visible = show;
     if (!show) return;
     const half = Math.tan((camera.fov * Math.PI) / 360),
@@ -116,48 +165,35 @@ export function interior(camera) {
     cabin.scale.set(half, half, 1);
     const scale = Math.min(1, a * 1.67);
     wheel.scale.setScalar(scale);
-    wheel.position.set(0, -0.576 - 0.414 * scale, -0.784);
-    wheel.rotation.z = -p.turn * 0.86;
+    wheel.position.set(0, -0.559 - 0.381 * scale, -0.738);
+    wheel.scale.y *= [2, 5, 8].includes(p.car) ? 0.85 : 1;
+    wheel.rotation.x = -0.17;
+    wiper.visible = options.weather === "Rain" && options.motion && p.car !== 3;
+    wiper.position.set(-Math.min(0.39, a * 0.52), -0.614, -1.01);
+    wiper.rotation.z = 0.061 + 0.88 * (1 - Math.cos(seconds * 5.3));
+    wiper.scale.setScalar(Math.min(1, a * 1.37));
+    stitch.color.set(
+      p.car === 3 ? 0xffaa70 : p.car === 4 ? 0xff7849 : 0xcbd6e0,
+    );
+    leather.color.set(
+      p.car === 3
+        ? [0x724027, 0x261d1b, 0x8b5739][p.kit?.[6] || 0]
+        : p.car === 6
+          ? 0x33262a
+          : 0x121a24,
+    );
+
+    wheel.rotation.z = -p.turn * 1.17 + p.gear.yaw * 1.52;
     accent.color.set(paint[p.color]);
     visor.visible = p.car !== 3;
     pillars.forEach((pole, i) => {
       pole.visible = a > 1 && p.car !== 3;
       pole.position.set((i ? 1 : -1) * (a - 0.019), 0, -1);
     });
-    const { rpm, gear, rev } = drivetrain(p),
-      speed = Math.round(p.v * 3.6);
-    const key = [speed, rpm, gear, p.car, p.brake].join("/");
-    if (prev === key) return;
-    prev = key;
-    map.needsUpdate = true;
-    ctx.fillStyle = "#050b16";
-    ctx.fillRect(0, 0, 640, 164);
-    ctx.textAlign = "center";
-    for (let i = 0; i < 24; i++) {
-      ctx.fillStyle =
-        i > rev * 24
-          ? "#1c2b3c"
-          : i > 19
-            ? "#ff5750"
-            : i > 15
-              ? "#fbc532"
-              : "#3deaca";
-      ctx.fillRect(10 + i * 26, 10, 22, 16);
-    }
-    ctx.font = "bold 88px Arial";
-    ctx.fillStyle = "white";
-    ctx.fillText(speed, 315, 113);
-    ctx.font = "bold 56px Arial";
-    ctx.fillStyle = "#7cefee";
-    ctx.fillText(rpm, 110, 100);
-    ctx.fillStyle = p.brake ? "#ff553c" : "#ffd435";
-    ctx.fillText(gear, 533, 100);
-    ctx.font = "bold 30px Arial";
-    ctx.fillStyle = "#bdcce2";
-    ctx.fillText("RPM", 110, 147);
-    ctx.fillText("KM/H", 315, 147);
-    ctx.fillText(p.brake ? "BRAKE" : "GEAR", 533, 147);
+    const { rpm, gear, rev } = drivetrain(p);
+    renderDial(p, Math.min(1, a * 1.98), rpm, gear, rev);
   };
+  return Object.assign(draw, { mirror });
 }
 export function frameCamera(camera, p, options, point, bend, state, dt) {
   const a = camera.aspect,
@@ -176,7 +212,9 @@ export function frameCamera(camera, p, options, point, bend, state, dt) {
         level + (inside ? 0.04 : 0.08),
       ),
     );
-    camera.lookAt(point(p.d + 10, x * 0.89 + p.dx * 0.065, level - 0.93));
+    camera.lookAt(
+      point(p.d + 10, x * 0.89 + p.dx * 0.065 + p.gear.yaw * 5.2, level - 0.93),
+    );
     state.valid = false;
     return;
   }

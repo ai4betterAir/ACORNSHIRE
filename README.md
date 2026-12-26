@@ -233,6 +233,16 @@ Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Cho
 
 Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur, camera roll and moving scenery. Switch it off to freeze the gondolas, turbine blades and observation wheels. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
 
+### Cockpit and trackside motion
+
+Cockpit view has a speedometer, tachometer, gear indicator and shift lights. In a wide single-player view, switch graphics to **High** to enable the live rear-view mirror. Enclosed cars sweep the windscreen in rain with motion enabled. The open Solara has no wiper. The motion setting also controls foliage, clouds, water and suspended gondolas. Economy reduces grass density.
+
+### Drifting and repairs
+
+Build speed on a straight. Enter a bend at around 60 km/h or faster, turn and tap **Drift**. On a keyboard use **Space** for Player 1 or **F** for Player 2. Release the handbrake, briefly steer against the slide and ease back onto GO. Wet roads take longer to regain grip. The distance counter stops if you straighten up or hit something. Check your longest drift on the solo results screen.
+
+Front, rear and side impacts affect separate panels. Watch for scuffs, creases and a damage percentage under the weather display. Heavy damage adds drag. Every new race starts with a repaired car at no cost. Drift distance and damage are per race. Cup goals and saved garage parts are unchanged.
+
 ### Handling and rivals
 
 Steering assistance and automatic cruise stay on. Holding GO opens the throttle progressively. Speed depends on gradient, aerodynamic drag and tyre load. Braking cancels turbo. Tyres have less braking force available during hard cornering. The red warning shows the direction of a tight bend. Brake on approach and ease back onto GO at the exit. Rail contact costs speed and briefly limits acceleration. Each car has four damped springs, with different tuning for each chassis. Watch the nose dip under braking and the outside wheels compress as the car turns. Crests, dips and raised kerbs change tyre loading.

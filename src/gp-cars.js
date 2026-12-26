@@ -1,3 +1,4 @@
+import { bodyFinish } from "./gp-finish.js";
 import { skyShader } from "./gp-weather.js";
 import * as T from "three";
 import { paint } from "./gp-model.js";
@@ -258,6 +259,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     }
   }
   batch(body);
+  const finish = bodyFinish(body, enamel, glass, lip, disc, wheels);
   underbody(root);
   root.traverse((m) => {
     if (m.isMesh && !m.material.transparent) m.receiveShadow = true;
@@ -268,6 +270,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     body,
     wheels,
     red,
+    finish,
     lightColor: led.color,
     glow(brake, boost, turn, blinkSeconds, strength = 0) {
       light(brake, boost, strength);
