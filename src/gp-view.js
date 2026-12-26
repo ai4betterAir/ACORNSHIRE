@@ -588,10 +588,17 @@ export async function circuit(
         v = fleet[i].root.position;
       if (menu) {
         const narrow = (W <= 740 || W < H) && H > 525;
-        camera.fov = 36;
-        const dist = narrow
-          ? Math.max(1.46, 1.15 / a)
+        const framing = narrow
+          ? Math.max(1.53, 1.26 / a)
           : Math.max(1.02, 2.07 / a);
+        // On tall phones, pulling back to fit the car crosses into roadside trees.
+        // Widen the vertical lens instead, keeping the eye over the carriageway.
+        const dist = Math.min(1.32, framing);
+        camera.fov =
+          2 *
+          T.MathUtils.radToDeg(
+            Math.atan((Math.tan(Math.PI / 10) * framing) / dist),
+          );
         camera.position.copy(v).add(
           V(4.32, p.car === 4 ? 1.72 : 1.42, -5.43)
             .applyAxisAngle(

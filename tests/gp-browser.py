@@ -142,7 +142,7 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
  p.goto(base+'gp.html?v=14');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14'
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14.1'
  if late:
   assert text('#cup')=='Cup 24/32'
   click('#fit')
@@ -363,7 +363,7 @@ def track_test(b,name,w,h):
  };
  """)
  p.goto(base+'gp.html?v=14',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14'
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14.1'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
