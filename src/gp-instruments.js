@@ -92,6 +92,9 @@ export function instruments(cabin) {
       tone = colours[p.car];
     const key = [
       speed,
+      Math.floor(p.tyres.temperature),
+      Math.floor(p.tyres.rotor),
+      Math.round(p.gear.damage * 100),
       p.car,
       gear,
       Math.round(rpm / 50),
@@ -108,8 +111,42 @@ export function instruments(cabin) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 960, 300);
     ctx.textAlign = "center";
-    gauge(158, rpm / 10000, 10, "RPM × 1000", tone);
-    gauge(802, speed / 240, 240, "KM/H", tone);
+    const prototype = [2, 5, 8, 11].includes(p.car),
+      rally = [1, 4, 7, 10].includes(p.car);
+    if (prototype) {
+      for (const [x, value, ratio, title] of [
+        [153, rpm, rev, "ENGINE RPM"],
+        [
+          807,
+          Math.floor(p.tyres.temperature) + "°",
+          p.tyres.temperature / 125,
+          "TYRE TEMP",
+        ],
+      ]) {
+        label(x, 79, title, 30, tone);
+        label(x, 166, value, 64);
+        for (let i = 0; i < 16; i++) {
+          ctx.fillStyle =
+            i < ratio * 16 ? (i > 13 ? "#ff6040" : tone) : "#223f52";
+          ctx.fillRect(x - 111 + i * 14, 200, 10, 32);
+        }
+      }
+      label(801, 271, "BRAKES " + Math.round(p.tyres.rotor) + "°", 23);
+      label(
+        153,
+        271,
+        "BODY " + Math.round(100 - 100 * p.gear.damage) + "%",
+        23,
+      );
+    } else {
+      gauge(158, rpm / 10000, 10, "RPM × 1000", tone);
+      if (rally) {
+        label(802, 65, "TYRES", 27, tone);
+        label(802, 132, Math.floor(p.tyres.temperature) + "°C", 53);
+        label(802, 191, "BRAKES", 27, tone);
+        label(802, 252, Math.floor(p.tyres.rotor) + "°C", 53);
+      } else gauge(802, speed / 240, 240, "KM/H", tone);
+    }
     label(480, 48, cars[p.car].name.toUpperCase(), 30, tone);
     for (let i = 0; i < 24; i++) {
       ctx.fillStyle =

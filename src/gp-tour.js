@@ -787,9 +787,12 @@ export function restore(raw) {
     user.completed <= levels.length
   )
     result.completed = user.completed;
+  result.endurance = Array.from({ length: 4 }, (_, i) =>
+    [3, 5, 7, 10].includes(user.endurance?.[i]) ? user.endurance[i] : 0,
+  );
   for (const [key, value] of Object.entries(user.times || {}))
     if (
-      /^(?:(?:[0-9]|1[01])-[12](?:-Rain|-Dust|-Mist)?|cup-(?:[0-9]|[12][0-9]|3[01]))$/.test(
+      /^(?:(?:[0-9]|1[01])-[12](?:-Rain|-Dust|-Mist)?|endurance-[0-3]|cup-(?:[0-9]|[12][0-9]|3[01]))$/.test(
         key,
       ) &&
       Number.isFinite(value) &&

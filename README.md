@@ -6,7 +6,7 @@ Acorn Shire is a community games collection from Acorn & Shine. The home page fe
 
 | Game | How to play |
 | --- | --- |
-| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive 12 cars across 12 circuits, race a friend or complete the 32-level solo Cup. |
+| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive 12 cars across 12 circuits, race a friend or try the 32-level Cup or enter the four-round Endurance championship. |
 | [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
 | [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
 | [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
@@ -225,17 +225,32 @@ The game requires WebGL 2. The published menu offers computer opponents and loca
 
 Build with `npm run build`, run `npm test`, then start the server with `npm start`. Run `python tests/gp-browser.py` with Python Playwright and Chromium installed. The test advances the simulation clock to finish races and checks simultaneous touch inputs and keyboard play.
 
+### Endurance and pit service
+
+Choose **Cup → Endurance**. All four races are open from the start. Each requires at least one completed stop. Your best result per round is worth 10, 7, 5 or 3 points in finishing order. Meet all four position targets to win the championship. Repeat wins do not add extra points. A missed stop earns no points or record. Progress is saved in the same browser alongside the original Cup.
+
+| Race | Circuit | Laps | Target | Conditions |
+| --- | --- | --- | --- | --- |
+| Beacon relay | Lighthouse Loop | 4 | Podium | Afternoon rain, clearing towards sunset |
+| Autumn ascent | Emberleaf Ridge | 4 | Podium | Mist lifts and returns |
+| Redgum marathon | Redgum Range | 5 | Top two | Dust crossing the road at dusk |
+| Harbour six | Docklight GP | 6 | First | Showers as sunset turns to night |
+
+Press **B** or tap **Pit** to book the next available stop. Book more than 165 m before the end of a lap. Later requests roll forward if another stop is available. You cannot book a stop at the finish. Select **Cancel** to withdraw before automatic entry. Tap **Auto** to switch to Wet or Road tyres. Auto chooses based on the surface at the stop. Wet tyres help on soaked roads and have less dry grip. Wear builds with distance, braking and sliding.
+
+The game takes over braking and steering into a service box on the right shoulder. The clock keeps running through the five-second stop. The car receives fresh tyres and panel repairs, and its brakes cool down. Existing contact counts, rail hits and lap times stay on the record. Hold GO to accelerate once released. Rivals make staggered stops in Endurance. In a solo quick race you can choose whether to stop. The original Cup and split screen keep their existing formats.
+
 ### Camera, sound and graphics
 
 Use **Settings** in the garage or pause a local race and choose **Settings**. The camera button or **C** cycles through Chase, Cinematic, Bonnet and Cockpit. Both split-screen drivers share the selected view, with independent steering, gauges and engine sound. **M** toggles sound. The volume starts at 35% and zero mutes it.
 
-Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Each Cup event has fixed weather, time of day and rival difficulty. Returning to a quick race restores the preferred conditions. Each model has an original synthesised engine with a six-speed shift pattern. The drivetrain briefly reduces power on upshifts.
+Clear, Rain, Mist and Dust change visibility, reflections and wheel effects. Choose a track’s original lighting or switch to Day, Sunset or Night. Lighting uses the original backdrop with colour grading. Each original Cup event has fixed weather, time of day and rival difficulty. Endurance uses a repeatable weather sequence. Its moving sun changes shadow direction and the wetness of the road changes tyre grip. Returning to a quick race restores the preferred conditions. Each model has an original synthesised engine with a six-speed shift pattern. The drivetrain briefly reduces power on upshifts.
 
 Auto adjusts resolution during slow frames. Economy limits resolution, shadow detail and particles and skips speed blur. Balanced and High use fixed quality targets. The motion checkbox controls speed blur, camera roll and moving scenery. Switch it off to freeze the gondolas, turbine blades, observation wheels, race yachts and radio dishes. It defaults to off for reduced-motion users. Driving preferences are stored separately from Cup progress in this browser.
 
 ### Cockpit and trackside motion
 
-Cockpit view has a speedometer, tachometer, gear indicator and shift lights. In a wide single-player view, switch graphics to **High** to enable the live rear-view mirror. Enclosed cars sweep the windscreen in rain with motion enabled. The open Solara has no wiper. The motion setting also controls foliage, clouds, water and suspended gondolas. Economy reduces grass density.
+Cockpit view has a speedometer, tachometer, gear indicator and shift lights. In a wide single-player view, switch graphics to **High** to enable the live rear-view mirror. Enclosed cars sweep the windscreen in rain with motion enabled. The open Solara has no wiper. The motion setting also controls foliage, clouds, water and suspended gondolas. Economy reduces grass density and skips wildflowers. Prototype cockpits show engine speed, tyre temperature, brake temperature and body condition. Rally dashboards pair an analogue tachometer with temperature readouts. Touring cars have twin gauges. Each model has its own upholstery and stitch colours.
 
 ### Drifting and repairs
 

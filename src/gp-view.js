@@ -1,3 +1,4 @@
+import { pitBox, service } from "./gp-service.js";
 import { rubber } from "./gp-trails.js";
 import { brakingBoards } from "./gp-streets.js";
 import { reflectionPass } from "./gp-mirror.js";
@@ -434,6 +435,9 @@ export async function circuit(
   const apply = climate(scene, sun, dome, id, road),
     effects = weatherFX(scene, id);
   const marks = rubber(scene, point);
+  const showBay = pitBox(scene, point(-29, 4.64, 0.012), sample(-29).q);
+  const solar = light.clone();
+  let sunStep = -1;
   let cameras;
   let fleet = [],
     angle = 0;
@@ -468,10 +472,12 @@ export async function circuit(
   let factor = 1,
     slowFrames = 0;
   const grass = scene.getObjectByName("Grass");
+  const wildflowers = scene.getObjectByName("Wildflowers");
   let quality;
   function resize() {
     quality = options.quality;
     if (grass) grass.visible = quality !== "Economy" && factor > 0.81;
+    if (wildflowers) wildflowers.visible = quality !== "Economy";
     const target =
       quality === "Economy"
         ? 1024
@@ -519,6 +525,17 @@ export async function circuit(
     }
     scene.userData.gust.value = machineTime;
     const strength = apply(options, machineTime);
+    showBay(players[0], menu);
+    // Bound shadow-map work independently of the video frame rate.
+    const progress = options.front?.sun || 0;
+    const bucket = Math.round(progress * (quality === "Economy" ? 8 : 36));
+    if (bucket !== sunStep) {
+      sunStep = bucket;
+      light.copy(solar).applyAxisAngle(V(0, 1, 0), progress * 0.83);
+      light.y *= 1 - progress * 0.48;
+      sun.position.copy(sun.target.position).add(light);
+      renderer.shadowMap.needsUpdate = true;
+    }
     blinkSeconds = (blinkSeconds + dt) % 0.9;
     // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
     if (menu) {
@@ -545,6 +562,7 @@ export async function circuit(
       const car = fleet[i];
       car.root.position.copy(point(p.d, p.x, 0.035));
       car.root.quaternion.copy(sample(p.d).q);
+      service(car, p);
       car.root.rotateY(
         menu
           ? angle
@@ -618,10 +636,23 @@ export async function circuit(
           w,
           h,
         );
+      } else if (p.pit?.phase === "service") {
+        const wide = a > 1;
+        camera.fov = wide ? 48 : 56;
+        const orbit = options.motion ? 0.6 * (1 - p.pit.remaining / 5) : 0.3;
+        camera.position.copy(v).add(
+          V(-5.8, 2.4, 3.95)
+            .applyAxisAngle(V(0, 1, 0), orbit)
+            .multiplyScalar(wide ? 1.08 : Math.max(1.35, 0.94 / a))
+            .applyQuaternion(fleet[i].root.quaternion),
+        );
+        camera.lookAt(v.clone().add(V(0, wide ? 1.13 : 1.5, 0)));
+        cameras[i].valid = false;
       } else {
         frameCamera(camera, p, options, point, bend, cameras[i], dt);
       }
-      const inside = !menu && options.camera === "Cockpit";
+      const inside =
+        !menu && p.pit?.phase !== "service" && options.camera === "Cockpit";
       cabin(p, inside, options, machineTime);
       // A trailing car must never obscure the local driver's view.
       players.forEach((other, index) => {

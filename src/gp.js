@@ -1,3 +1,12 @@
+import {
+  series16,
+  marathon,
+  forecast,
+  pitState,
+  pitRequest,
+  score,
+  titleWon,
+} from "./gp-endurance.js";
 import { cameras, preferences, engine } from "./gp-drive.js";
 import { course } from "./gp-model.js";
 import {
@@ -56,9 +65,15 @@ let track = 0,
   level = -1,
   custom = false,
   storeOK = true;
-const cupEvent = () => levels[level];
+const tour = () => marathon(level);
+const cupEvent = () => tour() || levels[level];
+let sky = null;
+const currentRoad = () => sky?.road || surfaces[conditions.weather];
 const laps = () => cupEvent()?.laps || 2;
-const timeKey = () => recordKey(track, laps(), conditions.weather, level);
+const timeKey = () =>
+  tour()
+    ? "endurance-" + (-2 - level)
+    : recordKey(track, laps(), conditions.weather, level);
 let changedWeather = false;
 function save() {
   if (online) return;
@@ -143,7 +158,8 @@ async function selectCourse(id, n = -1) {
   $("load").hidden = false;
   $("loadingName").textContent = "Loading " + circuits[id].name + "…";
   clear();
-  const rounds = levels[n]?.laps || 2;
+  sky = null;
+  const rounds = marathon(n)?.laps || levels[n]?.laps || 2;
   try {
     if (id !== track)
       view = await circuit($("road"), id, rounds, view, conditions);
@@ -174,13 +190,55 @@ async function selectCourse(id, n = -1) {
     );
   }
 }
+function endurance() {
+  const pts = profile.endurance;
+  popup(
+    "Endurance · " + pts.reduce((a, b) => a + b, 0) + "/40",
+    (titleWon(pts) ? "<b>Endurance champion!</b> " : "") +
+      "Book a pit stop before the final lap. Finish each target to take the title. Best finishes earn 10, 7, 5 or 3 points.",
+    [
+      ["Back to Cup", () => browse(true)],
+      ["Garage", () => {}],
+    ],
+  );
+  const list = document.createElement("div");
+  list.className = "courses events";
+  series16.forEach((e, i) => {
+    const c = circuits[e.track];
+    const btn = document.createElement("button");
+    btn.id = "stint" + i;
+    btn.innerHTML =
+      '<img alt="" src="art/gp-card-' +
+      c.scene +
+      '.webp?v=11"><div><b>' +
+      e.title +
+      "</b><small>" +
+      c.name +
+      " · " +
+      e.laps +
+      " laps</small><small>" +
+      e.weather +
+      " → " +
+      e.front +
+      " → " +
+      e.weather +
+      "</small><em>" +
+      e.goal +
+      "</em></div><strong>" +
+      pts[i] +
+      " pts</strong>";
+    btn.onclick = () => selectCourse(e.track, e.id);
+    list.append(btn);
+  });
+  $("info").append(list);
+}
 function browse(cup) {
   popup(
     cup ? "Coastline Cup" : "Quick race",
     cup
-      ? "Win parts in 32 events. Levels 25–32 take you to four new circuits."
+      ? "Win parts in 32 levels or choose Endurance below for four longer races with pit stops."
       : "Pick a circuit for two laps. All tracks support split screen.",
-    [["Back", () => {}]],
+    [...(cup ? [["Endurance", endurance]] : []), ["Back", () => {}]],
   );
   const list = document.createElement("div");
   list.className = "courses";
@@ -261,10 +319,14 @@ const options = preferences(savedOptions, reduced),
 // Keep fixed Cup conditions separate from the driver's quick-race preferences.
 const conditions = Object.create(options, {
   weather: {
-    get: () => (cupEvent() ? cupEvent().weather || "Clear" : options.weather),
+    get: () =>
+      sky?.weather ||
+      (cupEvent() ? cupEvent().weather || "Clear" : options.weather),
   },
+  front: { get: () => sky },
   time: {
-    get: () => (cupEvent() ? cupEvent().time || "Circuit" : options.time),
+    get: () =>
+      sky?.time || (cupEvent() ? cupEvent().time || "Circuit" : options.time),
   },
 });
 const hints = {
@@ -275,8 +337,11 @@ const hints = {
 };
 function roadHint() {
   $("roadHint").textContent =
-    (cupEvent() ? "Cup conditions are fixed. " : "") +
-    hints[$("weather").value];
+    (tour()
+      ? "Endurance weather changes during the race. "
+      : cupEvent()
+        ? "Cup conditions are fixed. "
+        : "") + hints[$("weather").value];
 }
 $("weather").onchange = roadHint;
 let lastVolume = options.volume || 35;
@@ -402,7 +467,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Choose <b>Cup → Endurance</b> for changing weather. Tap <b>Pit</b> or press B before the last 165 m of a lap to book repairs and fresh tyres. Tap Auto to choose Wet or Road. Service takes five seconds. Stops are optional in solo quick races. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -481,7 +546,9 @@ function showCar() {
       : split
         ? "Start split-screen race"
         : cupEvent()
-          ? "Start level " + (level + 1)
+          ? tour()
+            ? "Start endurance"
+            : "Start level " + (level + 1)
           : "Start race";
   $("record").textContent = split
     ? who
@@ -490,6 +557,15 @@ function showCar() {
     : best
       ? "Personal best  ·  " + format(best)
       : (finish / 1000).toFixed(1) + " km · 3 computer rivals";
+  if (tour())
+    $("where").textContent =
+      circuits[track].name.toUpperCase() +
+      " / " +
+      laps() +
+      " LAPS / " +
+      tour().weather.toUpperCase() +
+      " → " +
+      tour().front.toUpperCase();
   if (cupEvent())
     $("record").textContent =
       cupEvent().goal + (best ? " · Best " + format(best) : "");
@@ -578,6 +654,7 @@ $("solo").onclick = () => {
 $("split").onclick = () => {
   split = true;
   level = -1;
+  sky = null;
   course(track, 2);
   who = 0;
   showCar();
@@ -596,11 +673,102 @@ $("go").onclick = () => {
   }
   start();
 };
+function book() {
+  const p = players[0],
+    pit = p?.pit;
+  if (!pit || phase !== "race") return;
+  if (pit.phase === "booked") pit.phase = "road";
+  else pitRequest(p, lap, finish);
+  update[0](p);
+}
+function pitHud(wrap, p) {
+  const panel = document.createElement("div");
+  panel.className = "pitPanel";
+  panel.innerHTML =
+    '<button class="pitCall" aria-label="Book or cancel pit stop"></button><button class="compound" aria-label="Next tyres"></button><small></small>';
+  wrap.append(panel);
+  const card = document.createElement("div");
+  card.className = "serviceCard";
+  card.hidden = true;
+  card.innerHTML = "<b></b><strong></strong><i></i><span></span>";
+  wrap.append(card);
+  const [button, rubber, info] = panel.children;
+  const shortcut = matchMedia("(pointer:coarse)").matches
+    ? "Pit stop"
+    : "Pit · B";
+  button.onclick = book;
+  rubber.onclick = () => {
+    const s = p.pit;
+    s.choice = { Auto: "Wet", Wet: "Road", Road: "Auto" }[s.choice];
+    update[0](p);
+  };
+  return () => {
+    const s = p.pit,
+      queued = s.phase === "booked",
+      working = s.phase === "service",
+      enter = s.phase === "in";
+    const closed = lap * (Math.floor((p.d + 165) / lap) + 1) >= finish;
+    button.disabled = working || enter || (!queued && closed);
+    rubber.hidden = !queued;
+    button.textContent = enter
+      ? "PIT IN"
+      : working
+        ? "SERVICE"
+        : queued
+          ? "Cancel"
+          : closed
+            ? "Closed"
+            : shortcut;
+    button.setAttribute(
+      "aria-label",
+      queued ? "Cancel pit stop" : "Book pit stop",
+    );
+    button.classList.toggle("booked", queued);
+    info.textContent = queued
+      ? Math.ceil(s.target - p.d) + " m"
+      : s.tyre + " · " + Math.round(100 * s.wear) + "% wear";
+    rubber.textContent = s.choice + " ↻";
+    card.hidden = !working;
+    if (working) {
+      const [label, timer, bar, action] = card.children;
+      label.textContent = "PIT SERVICE  /  " + s.fit.toUpperCase();
+      timer.textContent = s.remaining.toFixed(1) + " s";
+      bar.style.setProperty("--done", 100 - s.remaining * 20 + "%");
+      action.textContent =
+        s.remaining > 3.8
+          ? "Lifting car"
+          : s.remaining > 2
+            ? "Changing tyres"
+            : s.remaining > 0.75
+              ? "Repairing panels"
+              : "Lowering car";
+    }
+    if (!working) {
+      const note = wrap.querySelector(".note");
+      if (enter) note.textContent = "Pit entry · auto braking";
+      else if (s.exit > 0)
+        note.textContent =
+          "Repaired · fresh " + s.tyre.toLowerCase() + " tyres";
+      else if (tour())
+        note.textContent =
+          (s.stops
+            ? "✓ Stop complete"
+            : queued
+              ? "Pit booked"
+              : closed
+                ? "Stop missed"
+                : "Book a pit stop") +
+          " · " +
+          (tour().place === 1 ? "Win" : "Top " + tour().place);
+    }
+  };
+}
 function hud(i) {
   const wrap = document.createElement("section");
   wrap.className = "view";
   wrap.innerHTML =
     '<div class="hud"><strong></strong><span></span><time></time></div><div class="telemetry"><div><b></b><span></span></div><div class="grip"><i></i></div><small></small><div class="tyre"></div><em></em></div><canvas width="300" height="220" class="map"></canvas><div class="speed"><b></b>KM/H</div><div class="note"></div><div class="keys"></div>';
+  const pitUpdate = players[i].pit ? pitHud(wrap, players[i]) : null;
   const keys = wrap.querySelector(".keys");
   fields.forEach((key, j) => {
     const el = document.createElement("button");
@@ -651,7 +819,7 @@ function hud(i) {
     ref("span").textContent =
       "LAP " + Math.min(laps(), 1 + Math.floor(p.d / lap)) + "/" + laps();
     ref("time").textContent = format(p.done || Math.max(0, elapsed));
-    const road = surfaces[conditions.weather],
+    const road = currentRoad(),
       upcoming = approach(p, road, bend);
     const warning = p.v > upcoming.speed * 1.08 + 1 && !p.done;
     const state = warning
@@ -664,7 +832,9 @@ function hud(i) {
     ref(".telemetry").dataset.state = state;
     ref(".telemetry b").textContent = conditions.weather.toUpperCase();
     ref(".telemetry span").textContent = cupEvent()
-      ? "LV " + (level + 1)
+      ? tour()
+        ? "E" + (-level - 1)
+        : "LV " + (level + 1)
       : split || online
         ? "DUEL"
         : options.skill.toUpperCase();
@@ -714,6 +884,7 @@ function hud(i) {
               : cupEvent()
                 ? challenge(cupEvent(), p, elapsed)
                 : "";
+    pitUpdate?.();
     ctx.clearRect(0, 0, 300, 220);
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#adccdb";
@@ -732,6 +903,7 @@ function hud(i) {
 }
 let update = [];
 function start(match) {
+  sky = tour() ? forecast(tour(), 0, surfaces) : null;
   clear();
   changedWeather = false;
   best = profile.times[timeKey()] || 0;
@@ -757,6 +929,15 @@ function start(match) {
       p.d = i === 0 ? 0 : -6.4;
       players.push(p);
     }
+  if (!split && !online && level < 0) {
+    players[0].pit = pitState();
+    players.slice(1).forEach((p, i) => {
+      p.pit = pitState();
+      if (!tour()) return;
+      pitRequest(p, lap, finish, i + 1);
+      if (i === 1) p.pit.target += lap;
+    });
+  }
   $("views").replaceChildren();
   $("views").classList.toggle("two", split);
   update = split ? [hud(0), hud(1)] : [hud(0)];
@@ -765,6 +946,7 @@ function start(match) {
   frame(last);
 }
 function menu() {
+  sky = null;
   motor.quiet();
   closeRace();
   cancelAnimationFrame(raf);
@@ -827,6 +1009,7 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("keydown", (e) => {
   if ($("options").open) return;
   if (phase === "race" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.code === "KeyB") book();
     if (e.code === "KeyC") cycle();
     if (e.code === "KeyM") {
       options.volume = options.volume ? 0 : lastVolume;
@@ -874,6 +1057,7 @@ function frame(now) {
     left -= step;
     elapsed += step;
     if (elapsed <= 0) continue;
+    if (tour()) sky = forecast(tour(), elapsed, surfaces);
     raceStep(
       players,
       inputs,
@@ -881,8 +1065,8 @@ function frame(now) {
       grade,
       Math.min(step, elapsed),
       elapsed,
-      surfaces[conditions.weather],
-      difficulty(level, options.skill),
+      currentRoad(),
+      difficulty(tour() ? 16 : level, options.skill),
       online,
     );
   }
@@ -914,29 +1098,41 @@ function end() {
   const order = players
     .slice()
     .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.d - a.d);
-  const cleared =
-    cupEvent() && passed(cupEvent(), players[0], order.indexOf(players[0]) + 1);
+  const cleared = tour()
+    ? score(profile.endurance, level, order.indexOf(players[0]) + 1, players[0])
+    : cupEvent() &&
+      passed(cupEvent(), players[0], order.indexOf(players[0]) + 1);
   const unlocked = cleared && profile.completed === level;
   if (unlocked) profile.completed++;
-  const pb = !changedWeather && !split && (!best || t < best);
+  const pb =
+    (!tour() || players[0].pit.stops > 0) &&
+    !changedWeather &&
+    !split &&
+    (!best || t < best);
   if (pb) {
     best = t;
     profile.times[timeKey()] = t;
   }
   save();
-  const result = cupEvent()
+  const result = tour()
     ? cleared
-      ? level === levels.length - 1
-        ? "Cup champion!"
-        : "Level complete!"
+      ? titleWon(profile.endurance)
+        ? "Endurance champion!"
+        : "Round complete!"
       : "Try again"
-    : split
-      ? players[0].done === players[1].done
-        ? "Dead heat!"
-        : (order[0] === players[0] ? "Player 1" : "Player 2") + " wins!"
-      : order[0] === players[0]
-        ? "You won!"
-        : "Race complete";
+    : cupEvent()
+      ? cleared
+        ? level === levels.length - 1
+          ? "Cup champion!"
+          : "Level complete!"
+        : "Try again"
+      : split
+        ? players[0].done === players[1].done
+          ? "Dead heat!"
+          : (order[0] === players[0] ? "Player 1" : "Player 2") + " wins!"
+        : order[0] === players[0]
+          ? "You won!"
+          : "Race complete";
   popup(
     result,
     order
@@ -989,19 +1185,41 @@ function end() {
             : "") +
           "</p>"
         : "") +
+      (tour()
+        ? "<p>" +
+          (players[0].pit.stops
+            ? players[0].pit.stops +
+              " stops · " +
+              profile.endurance[-2 - level] +
+              " best points"
+            : "Pit stop missed · no points") +
+          " · Series " +
+          profile.endurance.reduce((a, b) => a + b, 0) +
+          "/40</p>"
+        : "") +
       (unlocked ? "<p><b>Unlocked " + prize(level + 1) + "</b></p>" : "") +
       (!storeOK
         ? "<p>Storage unavailable. Progress lasts for this session.</p>"
         : ""),
     [
-      ...(cleared && level < levels.length - 1
+      ...(tour()
         ? [
             [
-              "Next level",
-              () => selectCourse(levels[level + 1].track, level + 1),
+              "Endurance",
+              () => {
+                menu();
+                endurance();
+              },
             ],
           ]
-        : []),
+        : cleared && level < levels.length - 1
+          ? [
+              [
+                "Next level",
+                () => selectCourse(levels[level + 1].track, level + 1),
+              ],
+            ]
+          : []),
       ["Race again", () => start()],
       ["Garage", menu],
     ],

@@ -1,4 +1,4 @@
-import { verge, wind } from "./gp-wind.js";
+import { verge, wind, wildflowers } from "./gp-wind.js";
 import * as T from "three";
 import { V } from "./gp-parts.js";
 import { lap } from "./gp-model.js";
@@ -48,6 +48,23 @@ export function grove(scene, assets, point, id, trees, route) {
     ).multiplyScalar(vary(0.58, 1.08));
     if (id === 1) {
       wood(base, lift(0.91), 0.02 * h);
+      // Branch whorls break up the fir silhouette at grazing angles.
+      for (let j = 0; j < 9; j++) {
+        const a = d + j * 2.4,
+          y = 0.24 + 0.064 * j;
+        const end = lift(y - 0.045).addScaledVector(
+          V(Math.sin(a), 0, Math.cos(a)),
+          Math.min(Math.abs(x) - 7.47, h * (0.22 - 0.015 * j)),
+        );
+        wood(lift(y), end, h * (0.007 - j * 0.00044));
+        leaves(
+          end,
+          h * (0.25 - j * 0.013),
+          h * 0.174,
+          a,
+          tint.clone().multiplyScalar(0.8 + 0.042 * j),
+        );
+      }
       leaves(lift(0.5), h * 0.57, h, random() * 3, tint);
     } else {
       const knee = lift(0.26, 0.48);
@@ -65,6 +82,17 @@ export function grove(scene, assets, point, id, trees, route) {
         );
         wood(knee, fork, h * 0.022);
         wood(fork, tip, h * 0.013);
+        const side = tip
+          .clone()
+          .addScaledVector(V(-direction.z, 0.53, direction.x), h * 0.123);
+        wood(fork, side, h * 0.007);
+        leaves(
+          side,
+          h * 0.274,
+          h * 0.192,
+          angle + 1.23,
+          tint.clone().multiplyScalar(1.21),
+        );
         leaves(
           tip,
           h * vary(0.47, 0.65),
@@ -158,11 +186,27 @@ export function grove(scene, assets, point, id, trees, route) {
     inst.receiveShadow = true;
     scene.add(inst);
   }
-  build(
-    trunks,
-    new T.CylinderGeometry(0.61, 1, 1, 7),
-    new T.MeshLambertMaterial(),
-  );
+  const bark = new T.MeshLambertMaterial();
+  bark.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 localBark;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nlocalBark=position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 localBark;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+     #include <color_fragment>
+     float theta=atan(localBark.x,localBark.z);
+     float groove=sin(theta*27.+1.23*sin(localBark.y*15.+theta*3.));
+     diffuseColor.rgb*=.86+.17*groove+.088*sin(theta*77.+localBark.y*17.)+.25*localBark.y;
+   `,
+      );
+  };
+  build(trunks, new T.CylinderGeometry(0.56, 1, 1, 9), bark);
   const canopy = new T.PlaneGeometry(1, 1, 2, 3);
   const uv = canopy.attributes.uv;
   const start = [0.315, 0, 0.36, 0.315][id];
@@ -190,6 +234,7 @@ export function grove(scene, assets, point, id, trees, route) {
   wind(leaf, clock, 0.022);
   build(crowns, canopy, leaf);
   verge(scene, point, id, route, clock);
+  wildflowers(scene, point, id, route, clock);
   if (rocks.length) {
     const g = new T.IcosahedronGeometry(1, 1),
       pos = g.attributes.position;

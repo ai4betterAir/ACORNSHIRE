@@ -500,6 +500,91 @@ export function coachwork(ctx) {
     }
   }
   for (const s of sides) {
+    // Locate small fittings on the loft, rather than a fixed-width block.
+    const section = (z) =>
+      sections.reduce((a, b) =>
+        Math.abs(a[0] - z) < Math.abs(b[0] - z) ? a : b,
+      );
+    const sporty = [2, 5, 8, 11].includes(index);
+    const hatch = [1, 4, 7, 10].includes(index);
+    const handleZ = [
+      0.45, 0.27, 0.52, 0.41, 0.17, 0.52, 0.49, 0.18, 0.55, 0.38, 0.19, 0.51,
+    ][index];
+    const [, width, , height] = section(handleZ);
+    const y = base + (height - base) * 0.714;
+    const chromeStrip = sporty ? lip : chrome;
+    b(black, s * width, y, handleZ, 0.029, 0.053, 0.246, 0.013);
+    b(
+      chromeStrip,
+      s * (width + 0.02),
+      y + 0.003,
+      handleZ,
+      0.018,
+      0.026,
+      0.193,
+      0.009,
+    );
+    if (hatch && index !== 4) {
+      const [, backWidth, , backHeight] = section(0.71);
+      b(
+        black,
+        s * backWidth,
+        base + (backHeight - base) * 0.714,
+        0.71,
+        0.035,
+        0.05,
+        0.195,
+        0.012,
+      );
+      b(
+        chrome,
+        s * (backWidth + 0.02),
+        base + (backHeight - base) * 0.714,
+        0.71,
+        0.018,
+        0.021,
+        0.156,
+      );
+    }
+    const sill = [-0.86, -0.61, -0.31, 0, 0.31, 0.61, 0.86].map((z) => [
+      s * (section(z)[1] - 0.017),
+      base + 0.087,
+      z,
+    ]);
+    line(chromeStrip, sill, 0.012);
+    // Recessed ducts with individual aero vanes and side reflectors.
+    const station = sporty ? 0.726 : -0.746;
+    const [, sideWidth, , belt] = section(station);
+    const ventY = base + (belt - base) * 0.52;
+    b(
+      lip,
+      s * (sideWidth - 0.024),
+      ventY,
+      station,
+      0.055,
+      sporty ? 0.245 : 0.134,
+      0.18,
+      0.014,
+    );
+    for (let k = -1; k <= 1; k++)
+      b(
+        sporty ? disc : chrome,
+        s * (sideWidth + 0.009),
+        ventY + k * (sporty ? 0.067 : 0.034),
+        station,
+        0.019,
+        0.011,
+        0.136,
+      ).rotation.x = sporty ? -0.12 : 0.08;
+    b(
+      amber,
+      s * (sideWidth + 0.006),
+      ventY + 0.1,
+      station,
+      0.012,
+      0.018,
+      0.081,
+    );
     // Flared wheel openings, dark inner liners and folding mirror pods.
     for (const z of axles) {
       const surround = (offset, depth) =>

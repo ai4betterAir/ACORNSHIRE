@@ -86,6 +86,79 @@ export function interior(camera) {
   }
   box(dash, black, 0, -0.539, -0.921, 0.871, 0.322, 0.105, 0.046);
   box(dash, steel, 0, -0.541, -0.872, 0.809, 0.273, 0.015, 0.007);
+  const grain = new T.MeshStandardMaterial({
+    color: 0x191c23,
+    roughness: 0.74,
+  });
+  for (const side of [-1, 1]) {
+    // Brushed vent bezels, fine stitching, illuminated switch banks and paddles.
+    for (let j = 0; j < 22; j++)
+      box(
+        dash,
+        stitch,
+        side * (0.49 + 0.031 * j),
+        -0.675,
+        -0.915,
+        0.018,
+        0.0024,
+        0.003,
+      );
+    for (let j = 0; j < 5; j++) {
+      const x = side * (0.56 + j * 0.051);
+      box(dash, grain, x, -0.838, -0.841, 0.043, 0.044, 0.018, 0.005);
+      box(
+        dash,
+        j === 0 ? stitch : steel,
+        x,
+        -0.835,
+        -0.83,
+        0.019,
+        0.004,
+        0.003,
+      );
+    }
+    box(
+      dash,
+      steel,
+      side * 0.337,
+      -0.683,
+      -0.784,
+      0.063,
+      0.167,
+      0.027,
+      0.012,
+    ).rotation.z = -side * 0.21;
+    box(dash, accent, side * 0.337, -0.676, -0.768, 0.031, 0.006, 0.006);
+    if (side > 0) box(dash, accent, 0.337, -0.676, -0.768, 0.006, 0.031, 0.006);
+  }
+  const vents = [];
+  for (const side of [-1, 1]) {
+    const unit = new T.Group();
+    cabin.add(unit);
+    vents.push(unit);
+    unit.position.set(side * 0.652, -0.715, -0.829);
+    part(
+      unit,
+      new T.CylinderGeometry(0.076, 0.076, 0.018, 32),
+      black,
+    ).rotation.x = Math.PI / 2;
+    part(unit, new T.TorusGeometry(0.078, 0.007, 6, 32), steel, 0, 0, 0.011);
+    for (let n = 0; n < 11; n++) {
+      const a = (6.283 * n) / 11;
+      box(
+        unit,
+        edge,
+        0.041 * Math.cos(a),
+        0.041 * Math.sin(a),
+        0.012,
+        0.068,
+        0.008,
+        0.01,
+      ).rotation.z = a + 0.43;
+    }
+    part(unit, new T.TorusGeometry(0.016, 0.005, 5, 20), stitch, 0, 0, 0.02);
+    batch(unit);
+  }
   batch(dash);
   const ring = (m, r, rim, z) =>
     part(wheel, new T.TorusGeometry(r, rim, 12, 72), m, 0, 0, z);
@@ -164,7 +237,11 @@ export function interior(camera) {
       a = camera.aspect;
     cabin.scale.set(half, half, 1);
     const scale = Math.min(1, a * 1.67);
-    wheel.scale.setScalar(scale);
+    const rally = [1, 4, 7, 10].includes(p.car),
+      gt = [0, 3, 6, 9].includes(p.car);
+    vents.forEach((v) => (v.visible = gt || rally));
+    grain.color.set(rally ? 0x2b3638 : gt ? 0x493428 : 0x0c111b);
+    wheel.scale.setScalar(scale * (rally ? 1.045 : 1));
     wheel.position.set(0, -0.559 - 0.381 * scale, -0.738);
     wheel.scale.y *= [2, 5, 8, 11].includes(p.car) ? 0.85 : 1;
     wheel.rotation.x = -0.17;
@@ -173,14 +250,18 @@ export function interior(camera) {
     wiper.rotation.z = 0.061 + 0.88 * (1 - Math.cos(seconds * 5.3));
     wiper.scale.setScalar(Math.min(1, a * 1.37));
     stitch.color.set(
-      p.car === 3 ? 0xffaa70 : p.car === 4 ? 0xff7849 : 0xcbd6e0,
+      [
+        0xe7c49a, 0x73bfff, 0xf6cb67, 0xffaa70, 0xff7849, 0x58ffef, 0xcd8e76,
+        0xd0e5ae, 0x96f6fc, 0xff86ad, 0xffd544, 0xc9afff,
+      ][p.car],
     );
     leather.color.set(
       p.car === 3
         ? [0x724027, 0x261d1b, 0x8b5739][p.kit?.[6] || 0]
-        : p.car === 6
-          ? 0x33262a
-          : 0x121a24,
+        : [
+            0x332821, 0x192943, 0x1a1b22, 0x724027, 0x322d2b, 0x141821,
+            0x44272b, 0x202c28, 0x152433, 0x49273a, 0x2e3037, 0x241e3c,
+          ][p.car],
     );
 
     wheel.rotation.z = -p.turn * 1.17 + p.gear.yaw * 1.52;

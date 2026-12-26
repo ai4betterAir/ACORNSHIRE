@@ -57,7 +57,72 @@ export function climate(scene, sun, dome, id, road) {
     );
   };
   let last;
-  return function apply({ time, weather }, seconds = 0) {
+  // Resolve both endpoints using the circuit lighting, then interpolate in linear colour.
+  function capture() {
+    return [
+      sun.color,
+      hemi.color,
+      hemi.groundColor,
+      scene.fog.color,
+      uniforms.skyTint.value,
+      uniforms.haze.value,
+    ]
+      .map((c) => c.clone())
+      .concat([
+        sun.intensity,
+        hemi.intensity,
+        scene.environmentIntensity,
+        scene.fog.density,
+        road.roughness,
+        uniforms.wet.value,
+        uniforms.amber.value,
+        uniforms.daylight.value,
+        uniforms.veil.value,
+      ]);
+  }
+  const blend = (a, b, x) =>
+    a.map((v, i) => (i < 6 ? v.clone().lerp(b[i], x) : v + (b[i] - v) * x));
+  function set(a) {
+    [
+      sun.color,
+      hemi.color,
+      hemi.groundColor,
+      scene.fog.color,
+      uniforms.skyTint.value,
+      uniforms.haze.value,
+    ].forEach((c, i) => c.copy(a[i]));
+    [
+      sun.intensity,
+      hemi.intensity,
+      scene.environmentIntensity,
+      scene.fog.density,
+      road.roughness,
+      uniforms.wet.value,
+      uniforms.amber.value,
+      uniforms.daylight.value,
+      uniforms.veil.value,
+    ] = a.slice(6);
+  }
+  let current, states;
+  return function apply({ time, weather, front }, seconds = 0) {
+    if (front) {
+      const { event, mix, sun: progress } = front;
+      if (current !== event) {
+        current = event;
+        states = [event.time, event.finish].flatMap((t) =>
+          [event.weather, event.front].map((w) => {
+            const power = apply({ time: t, weather: w }, seconds);
+            return [capture(), power];
+          }),
+        );
+      }
+      last = null;
+      uniforms.skyTime.value = seconds;
+      const at = (k) => blend(states[k][0], states[k + 1][0], mix);
+      set(blend(at(0), at(2), progress));
+      const power = (k) => states[k][1] * (1 - mix) + states[k + 1][1] * mix;
+      return power(0) * (1 - progress) + power(2) * progress;
+    }
     uniforms.skyTime.value = seconds;
     const quay = id === 3,
       night = time === "Night" || (time === "Circuit" && quay);
@@ -148,9 +213,9 @@ function particles(count, rain) {
      fade=(.32+.68*seed.w)*smoothstep(1.,4.,z);
      `
          : `
-     float t=fract(seed.x+seconds*1.55);
-     vec3 local=vec3((seed.y<.5?-1.:1.)*(.9+t*(seed.z-.18)*1.4),.13+t*(.18+seed.w*.89),1.53+t*(2.+speed*5.));
-     vec4 v=modelViewMatrix*vec4(local,1.);
+     float t=fract(seed.x+seconds*(1.09+.57*seed.z));
+     vec3 local=vec3((seed.y<.5?-1.:1.)*(.9+t*(seed.z-.18)*1.4),.13+t*(.18+seed.w*.89),1.53+t*(2.+speed*7.4));
+     local.x+=.65*t*sin(t*6.+seed.w*19.);local.y+=.63*t*t; vec4 v=modelViewMatrix*vec4(local,1.);
      v.xy+=position.xy*(.24+t*1.38)*(.55+seed.z);
      fade=smoothstep(0.,.15,t)*(1.-t);
      `
@@ -175,9 +240,51 @@ export function weatherFX(scene, id) {
   const drops = particles(4100, true),
     plumes = Array.from({ length: 4 }, () => particles(108, false));
   scene.add(drops, ...plumes);
+  // Ejected sparks from the struck side accelerate downwards and fade quickly.
+  const vertices = new Float32Array(24 * 6);
+  const lines = new T.BufferGeometry();
+  const streaks = new T.BufferAttribute(vertices, 3);
+  lines.setAttribute("position", streaks);
+  const sparks = new T.LineSegments(
+    lines,
+    new T.LineBasicMaterial({
+      color: 0xffd379,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  sparks.frustumCulled = false;
+  scene.add(sparks);
   return (players, fleet, options, menu, seconds, night, viewer) => {
     const rain = options.weather === "Rain",
       dust = options.weather === "Dust";
+    const strike = viewer.gear.shock;
+    sparks.visible =
+      !menu && options.motion && strike > 0.025 && options.camera !== "Cockpit";
+    if (sparks.visible) {
+      const zone = viewer.gear.zone;
+      const obj = fleet[players.indexOf(viewer)].root;
+      sparks.position.copy(obj.position);
+      sparks.quaternion.copy(obj.quaternion);
+      sparks.material.opacity = Math.min(1, strike * 2.8);
+      for (let j = 0; j < 24; j++) {
+        const a = j * 2.4;
+        const life = (seconds * 4 + j * 0.618) % 1;
+        for (let k = 0; k < 2; k++) {
+          const t = life + 0.07 * k;
+          const x = zone < 2 ? 0.76 * Math.sin(a) : zone === 3 ? 1.09 : -1.09;
+          streaks.setXYZ(
+            2 * j + k,
+            x + t * 0.85 * Math.cos(a),
+            Math.max(0.1, 0.34 + t * (1.2 + Math.sin(a)) - 1.6 * t * t),
+            (zone === 0 ? -2.1 : zone === 1 ? 2.1 : 0) +
+              t * (2.72 + 0.88 * Math.sin(a)),
+          );
+        }
+      }
+      streaks.needsUpdate = true;
+    }
     const density = { Economy: 0.32, Balanced: 0.68, High: 1, Auto: 0.78 }[
       options.quality
     ];
@@ -189,17 +296,31 @@ export function weatherFX(scene, id) {
       u.tint.value.set(colour);
       u.opacity.value = opacity;
     };
-    drops.visible = rain;
-    if (rain) set(drops, 4100, viewer.v / 65, 0xe1f4ff, night ? 0.49 : 0.68);
+    const rainRate = options.front?.rain ?? Number(rain);
+    drops.visible = rainRate > 0.015;
+    if (drops.visible)
+      set(
+        drops,
+        4100 * rainRate,
+        viewer.v / 65,
+        0xe1f4ff,
+        (night ? 0.49 : 0.68) * Math.sqrt(rainRate),
+      );
     plumes.forEach((mesh, i) => {
       const p = players[i];
-      const smoke = p && p.gear.sliding && !rain && !dust;
+      const smoke =
+        p &&
+        !rain &&
+        !dust &&
+        (p.gear.sliding || p.slip > 0.41 || (p.tyres.rotor > 460 && p.brake));
+      const chips = p?.gear.shock || 0;
       mesh.visible =
         !!p &&
         !menu &&
         fleet[i].root.visible &&
         p.v > 4 &&
-        (smoke ||
+        (chips > 0.18 ||
+          smoke ||
           rain ||
           dust ||
           Math.abs(p.x) > 5.21 ||
@@ -211,15 +332,17 @@ export function weatherFX(scene, id) {
         mesh,
         108,
         p.v / 65,
-        smoke
-          ? 0xb6bcc8
-          : rain
-            ? 0xdceaff
-            : id === 2 || dust
-              ? 0xd79960
-              : 0xc9b18c,
+        chips > 0.18
+          ? 0xffb45a
+          : smoke
+            ? 0xc8cbd1
+            : rain
+              ? 0xdceaff
+              : id === 2 || dust
+                ? 0xd79960
+                : 0xc9b18c,
         (smoke
-          ? Math.min(0.45, 0.18 + Math.abs(p.gear.yaw))
+          ? Math.min(0.49, 0.09 + p.slip * 0.29 + Math.abs(p.gear.yaw))
           : Math.min(0.27, p.v * 0.005)) * (night ? 0.69 : 1),
       );
     });

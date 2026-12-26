@@ -175,6 +175,19 @@ export function banks(scene, assets, point, id, route) {
           ? [0xbfd18c, 0xbfcd9d, 0xffbb92, 0x777785][id]
           : 0xffffff,
     });
+    if (key === "ground") {
+      base.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+       vec3 grass=texture2D(map,vMapUv).rgb;
+       vec3 soil=texture2D(map,vMapUv.yx*2.7+.45).rgb;
+       float dry=smoothstep(.015,.26,texture2D(map,vMapUv*.29).r);
+       diffuseColor.rgb*=mix(grass,soil,.28)*mix(vec3(.76,.88,.65),vec3(1.22,1.,.88),dry);
+      `,
+        );
+      };
+    }
     if (key === "granite" || key === "sandstone") {
       base.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace(

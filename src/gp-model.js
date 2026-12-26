@@ -1,3 +1,4 @@
+import { pitStep } from "./gp-endurance.js";
 import { tyres, contactPatch } from "./gp-tyres.js";
 import { runningGear, damage, slideStep } from "./gp-slide.js";
 import { chassis, contacts, travel, suspension } from "./gp-dynamics.js";
@@ -439,9 +440,16 @@ export function raceStep(
   const decisions = active.map(
     (p, i) => inputs[i] || bot(p, i - 1, bend(p.d), skill, road, bend, players),
   );
-  if (!online) contacts(active, lap, dt);
+  const serving = active.map((p) => pitStep(p, road, dt));
+  if (!online)
+    contacts(
+      serving.some(Boolean) ? active.filter((p, i) => !serving[i]) : active,
+      lap,
+      dt,
+    );
   const wakes = active.map((p) => (online ? 0 : slipstream(p, players)));
   active.forEach((p, i) => {
+    if (serving[i]) return;
     advance(
       p,
       decisions[i],

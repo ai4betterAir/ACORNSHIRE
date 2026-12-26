@@ -139,7 +139,10 @@ export function engine() {
       const volume =
         document.hidden || !document.hasFocus() ? 0 : options.volume;
       ramp(master.gain, volume / (inputs.length === 2 ? 160 : 100), 0.025);
-      ramp(rain.level, options.weather === "Rain" ? 0.068 : 0);
+      ramp(
+        rain.level,
+        (options.front?.rain ?? Number(options.weather === "Rain")) * 0.068,
+      );
       voices.forEach(({ high, low, tyre }, i) => {
         const input = inputs[i],
           p = players[i];

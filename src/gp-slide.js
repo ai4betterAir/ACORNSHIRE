@@ -11,6 +11,8 @@ export function runningGear() {
     chain: 0,
     best: 0,
     damage: 0,
+    shock: 0,
+    zone: 0,
     panels: [0, 0, 0, 0],
     heat: 0,
     rearSlipDistance: 0,
@@ -18,6 +20,7 @@ export function runningGear() {
 }
 export function slideStep(p, input, curve, grip, dt, base) {
   const s = p.gear;
+  s.shock = Math.max(0, s.shock - dt * 2.2);
   const pace = clamp((p.v - 9) / 14, 0, 1);
   const lever = input.drift && !p.brake && !p.hit ? pace : 0;
   s.pressure +=
@@ -55,6 +58,8 @@ export function damage(p, zone, speed) {
   if (!p.gear || speed <= 1.5 || p.done) return;
   const s = p.gear;
   const depth = clamp((speed - 1.5) * 0.052, 0.05, 0.68);
+  s.shock = Math.min(1, depth * 1.8);
+  s.zone = zone;
   s.panels[zone] += depth * (1 - s.panels[zone]);
   s.damage = Math.min(1, s.panels.reduce((sum, n) => sum + n, 0) * 0.7);
   s.rate *= 0.35;

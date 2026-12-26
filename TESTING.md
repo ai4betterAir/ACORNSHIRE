@@ -86,3 +86,9 @@ The scenery tests build each circuit's banks and landmarks, check the lap seam a
 Use `TRACKS_ONLY=1` with the same browser test for two-lap races across the original four circuits with the original six cars. The script changes weather, lighting and graphics from Settings, cycles through all cameras and checks settings after a reload. A Web Audio analyser samples the output bus during play, mute, unmute and pause. This checks signal levels and does not assess speaker quality. Use `TRACK_SHOTS` for an existing output directory of PNG screenshots. Add `WIDE_CAPTURE=1` for a 1672 × 941 desktop capture. Each capture retains the entire viewport and HUD. The test skips intermediate draws between selected frames, then captures the actual WebGL output.
 
 The scenery checks also cover the single lighthouse, open spans, rock and tree clearance, finite instance matrices, shadow continuity across the start line and hidden drivers. Inspect the Alpine switchback and lake views for repeating cliff patterns and a visible seam between water and backdrop.
+
+### Endurance
+
+Run `ENDURANCE_ONLY=1 python tests/gp-browser.py phone tablet desk` to play the four events with the normal menus, touch or keyboard booking, one cancellation, tyre selection and automated steering. Set `GP_SHOTS` to an existing directory for screenshots. Check the service timer, tyre replacement, cleared damage, changing conditions, championship points and a reload at 40/40. The test profile uses a fresh browser context. The automated clock skips intermediate WebGL draws. Use real hardware for performance measurement.
+
+The Node tests include 48 endurance combinations plus surface transitions, tyre wear, repair history, late requests and rejection of no-stop finishes. `DRIFT_ONLY=1` exercises sliding, damage and cockpit views. `QUICK_ONLY=1` covers solo and local split screen.

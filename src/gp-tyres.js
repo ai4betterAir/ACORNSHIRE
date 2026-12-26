@@ -1,3 +1,4 @@
+import { rubberGrip } from "./gp-endurance.js";
 // Road-car, competition and all-terrain compounds. Simulate energy going
 // into the tyres under load and cooling in the airflow (faster in rain).
 const racing = new Set([2, 5, 8, 11]);
@@ -19,8 +20,11 @@ export function contactPatch(p, road, curve, dt, top) {
   const s = p.tyres;
   const race = racing.has(p.car),
     rugged = allTerrain.has(p.car);
-  const rain = road.grip < 0.75,
-    loose = road.grip > 0.8 && road.grip < 0.85;
+  const rain = road.rain != null ? road.rain > 0.4 : road.grip < 0.75,
+    loose =
+      road.dust != null
+        ? road.dust > 0.55
+        : road.grip > 0.8 && road.grip < 0.85;
   const speed = p.v,
     v2 = speed * speed;
   const lateral = Math.min(1.4, Math.abs(curve * v2 + 1.5 * p.dx) / 25);
@@ -58,6 +62,7 @@ export function contactPatch(p, road, curve, dt, top) {
       (rugged ? 0.65 : 1)
     : 0;
   s.grip = 1 - heatLoss - s.water + s.downforce + (loose && rugged ? 0.042 : 0);
+  s.grip *= rubberGrip(p, road);
   const next = [0.205, 0.352, 0.51, 0.68, 0.843, 1.12].findIndex(
     (t) => speed <= top * t,
   );

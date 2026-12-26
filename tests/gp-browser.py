@@ -141,8 +141,8 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:24,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=14');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14.1'
+ p.goto(base+'gp.html?v=16');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
  if late:
   assert text('#cup')=='Cup 24/32'
   click('#fit')
@@ -248,7 +248,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=14')
+ p.goto(base+'gp.html?v=16')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -362,8 +362,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=14',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=14.1'
+ p.goto(base+'gp.html?v=16',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -481,7 +481,7 @@ def drift_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:600]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=14')
+ p.goto(base+'gp.html?v=16')
  p.wait_for_function('!!document.querySelector("#paint button")',polling=100)
  def click(s):p.locator(s).evaluate('el=>el.click()')
  def read(s):return p.locator(s).text_content()
@@ -553,12 +553,125 @@ def drift_test(b,name,w,h):
  print(name,'drift, countersteer, damage, results, repair, cockpit and rain PASS',flush=True)
  p.close()
 
+
+def endurance_test(b,name,w,h):
+ import json,subprocess
+ from pathlib import Path
+ scripts=json.loads(subprocess.check_output(['node','tests/gp-endurance-pilot.mjs']))
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1,has_touch=touch,is_mobile=touch)
+ p.set_default_timeout(180000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.on('console',lambda e:errors.append(e.text[:700]) if e.type=='error' else None)
+ p.add_init_script(clock+"""
+ // Match the initial race timestamp to the replay clock. Layout and GPU
+ // setup time must not consume steering inputs during the countdown.
+ window.alignClock=()=>{t=performance.now();performance.now=()=>t};
+ window.drive=(script,gas,capture,continuation=false)=>{
+   if(!continuation)t=performance.now();
+   const press=(key,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:key}));
+   const advance=()=>{t+=100;const tasks=[...queue.values()];queue.clear();for(const fn of tasks)fn(t)};
+   fast=true;
+   if(!continuation)for(let j=0;j<30;j++)advance();
+   press("ArrowUp",gas);
+   let frame=0;
+   for(const c of script+'-'.repeat(220)){
+     fast=++frame!==capture;
+     press("ArrowRight",c==="R");press("ArrowLeft",c==="L");advance();
+     if(frame===capture)break;
+     if(document.getElementById('box').open)break;
+   }
+   fast=false;
+   for(const key of ['ArrowUp','ArrowRight','ArrowLeft'])press(key,false);
+ }
+ """)
+
+ def press(s):
+  pt=p.locator(s).evaluate("""el=>{
+    el.scrollIntoView({block:'nearest'});
+    const r=el.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
+    return el.contains(document.elementFromPoint(x,y))?[x,y]:null}""")
+  assert pt,(s,p.locator(s).bounding_box(),errors[:1])
+  if touch:p.touchscreen.tap(*pt)
+  else:p.mouse.click(*pt)
+ def text(s):return p.locator(s).text_content()
+ def wait():
+  p.wait_for_function('!document.querySelector("#garage").hidden && !!document.querySelector("#paint button")',polling=100)
+  assert not errors,errors[:2]
+ def snap(tag):
+  if os.getenv("GP_SHOTS"):p.screenshot(path=Path(os.environ["GP_SHOTS"])/(tag+"-"+name+".png"))
+  assert not errors,errors[:2]
+ p.goto(base+'gp.html?v=16')
+ wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
+ press('#cup')
+ press('#actions button:first-child')
+ snap('Endurance')
+ for i,run in enumerate(scripts):
+  press('#stint'+str(i));wait()
+  if i:
+   press('#designs')
+   press('.design-tabs button:nth-child('+str(run['car']+1)+')')
+   press('#actions button:first-child')
+  if i==3:snap('Showroom')
+  p.evaluate('alignClock()')
+  press('#go')
+  if touch:press('.pitCall')
+  else:p.keyboard.press('b')
+  assert text('.pitCall')=='Cancel',errors
+  if i==0:
+   press('.pitCall');assert 'Pit' in text('.pitCall')
+   press('.pitCall');press('.compound');assert 'Wet' in text('.compound')
+  script=run['script']
+  pos=0
+  def drive(end):
+   nonlocal pos
+   p.evaluate("args=>drive(...args)",[script[pos:],True,end-pos if end>0 else -1,pos>0])
+   pos=end
+  drive(65)
+  assert int(text('.speed b'))>50
+  snap('Race-'+str(i+1))
+  if i==2 or i==3:
+   for _ in range(3):press('#camera')
+   drive(116)
+   snap('Cabin-'+str(i+1))
+   press('#camera')
+  drive(run['pitFrame']+3)
+  assert p.locator('.serviceCard').is_visible(),(name,i,text('.pitCall'),errors)
+  drive(run['pitFrame']+19)
+  assert 'Changing' in text('.serviceCard')
+  if i in (0,3):snap('Pit-'+str(i+1))
+  drive(run['exitFrame']+9)
+  assert 'Repaired' in text('.note') and not text('.telemetry em'),(text('.note'),text('.telemetry em'))
+  assert run['tyre'] in text('.pitPanel small')
+  drive(run['exitFrame']+86)
+  assert text('.telemetry b')==['RAIN','CLEAR','DUST','RAIN'][i]
+  snap('Weather-'+str(i+1))
+  drive(-1)
+  assert text('#box h2')==('Endurance champion!' if i==3 else 'Round complete!'),(name,i,text('#box h2'),text('#info'),errors)
+  assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).endurance["+str(i)+"]")==10
+  if i==3:snap("Champion")
+  print(name,i+1,'pit, tyres, repairs, weather, finish, points PASS',flush=True)
+  press('#actions button:first-child')
+ p.reload();wait()
+ assert text('#cup')=='Cup 0/32'
+ press('#cup');press('#actions button:first-child')
+ assert '40/40' in text('#box h2') and 'Endurance champion' in text('#info')
+ snap('Standings')
+ print(name,'standings reload PASS',flush=True)
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('ENDURANCE_ONLY'):
+    endurance_test(b,*size)
+    continue
    if os.getenv('DRIFT_ONLY'):
     drift_test(b,*size)
     continue

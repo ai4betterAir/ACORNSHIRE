@@ -36,6 +36,9 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
        float endDent=(position.z>0.?dents.y:dents.x)*smoothstep(1.51,2.22,abs(position.z));
        float sideDent=(position.x>0.?dents.w:dents.z)*smoothstep(.72,1.,abs(position.x))*(1.-smoothstep(.62,1.41,abs(position.z)));
        float fold=1.-smoothstep(.61,1.24,position.y);
+       float crumple=sin(36.*position.y+7.*position.x)*sin(position.z*16.+position.x*3.);
+       transformed.y+=endDent*endDent*(.051+.044*crumple)*smoothstep(.43,.8,position.y);
+       transformed.x-=sign(position.x)*sideDent*sideDent*.045*crumple;
        float crease=.72+.25*cos(position.y*23.+position.x*4.+position.z*6.);
        transformed.x-=sign(position.x)*sideDent*.142*fold*crease;
        transformed.z-=sign(position.z)*endDent*.245*fold*crease;
@@ -76,8 +79,22 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
         float lineDist=abs(abs(pc.x)-.57+.09*(pc.z+1.1));
         float bonnet=(1.-smoothstep(.002,.009,lineDist))*smoothstep(.51,.74,pc.y)*smoothstep(.71,.97,-pc.z);
         outgoingLight*=1.-.73*bonnet;
+        float door=abs(abs(pc.z-.024)-(.693+.09*pc.y));
+        float shut=(1.-smoothstep(.002,.011,door))*smoothstep(.84,.96,abs(pc.x))*smoothstep(.20,.28,pc.y);
+        outgoingLight*=1.-.77*shut;
+        outgoingLight+=vec3(.035,.039,.044)*grit*pow(angle,2.);
         float creaseUV=abs(pc.y-.385-.035*pc.z);
         outgoingLight+=vec3(.044)*exp(-creaseUV*90.)*smoothstep(.87,.94,abs(pc.x));
+       `
+           : ""
+       }
+       ${
+         windows
+           ? `
+        vec2 hit=vec2(along+.26,pc.y-.84);
+        float splitLine=abs(sin(atan(hit.y,hit.x)*6.+sin(length(hit)*36.)*.22+grit*.13));
+        float fracture=(1.-smoothstep(.015,.063,splitLine))*(1.-smoothstep(.09,.38,length(hit)));
+        outgoingLight+=vec3(.74,.88,.95)*fracture*smoothstep(.07,.26,bruise);
        `
            : ""
        }
@@ -86,6 +103,8 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
           float breakup=.65+.25*sin(along*8.4+pc.y*7.)+.16*cos(along*13.4-pc.y*16.);
           float spot=1.-smoothstep(.04,.95,abs(along+.42-.33*sin(pc.y*8.)));
           float band=breakup*(1.-smoothstep(.004,.142,abs(scrape-.52)+grit*.042))*(.25+.75*spot);
+          float flake=smoothstep(.42,.68,bruise)*smoothstep(.5,.89,grit)*band;
+          outgoingLight=mix(outgoingLight,vec3(.022,.024,.033),flake);
           float scratch=pow(abs(sin(scrape*128.+.73*grit)),9.);
           float wear=clamp(bruise*3.4,0.,1.);
           outgoingLight*=1.-wear*(.2+.52*band);

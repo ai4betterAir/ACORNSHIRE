@@ -107,3 +107,91 @@ export function verge(scene, point, id, route, clock) {
     scene.add(mesh);
   }
 }
+
+// Build folded, shaded petals and seed heads in small drifts instead of a
+// repeated flat flower texture. Groups stay on the landward verge.
+export function wildflowers(scene, point, id, route, clock) {
+  const positions = [],
+    tones = [];
+  const palette = [
+    [0xffd382, 0xff816e, 0xfff3df],
+    [0xf4b143, 0xf4da78, 0xe46d3b],
+    [0xf5de97, 0xe49848, 0xe7c37a],
+    [0xbba8ec, 0x7385bd, 0x80b5c0],
+  ][id];
+  function tri(a, b, c, color) {
+    positions.push(...a, ...b, ...c);
+    for (const factor of [0.65, 1, 0.86])
+      tones.push(...new T.Color(color).multiplyScalar(factor).toArray());
+  }
+  for (let j = 0; j < 10; j++) {
+    const x = 0.75 * Math.cos(2.4 * j),
+      z = 0.52 * Math.sin(3.8 * j),
+      h = 0.56 + 0.36 * Math.sin(j * 1.3) ** 2;
+    const centre = [x, h, z],
+      leaf = [x + 0.18, h * 0.78, z + 0.05];
+    tri([x - 0.02, 0, z], [x + 0.025, 0, z], centre, 0x59733b);
+    tri([x, h * 0.34, z], leaf, [x + 0.06, h * 0.52, z + 0.04], 0x89a045);
+    const petal = (a, r, dy) => [
+      x + Math.cos(a) * r,
+      h + dy,
+      z + Math.sin(a) * r,
+    ];
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.257 + j;
+      tri(
+        centre,
+        petal(a, 0.087, 0.03),
+        petal(a + 0.91, 0.102, 0.058),
+        palette[j % 3],
+      );
+      tri(
+        centre,
+        petal(a + 0.91, 0.102, 0.058),
+        petal(a + 0.35, 0.069, 0.096),
+        palette[(j + 1) % 3],
+      );
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+  g.computeVertexNormals();
+  const mat = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  });
+  wind(mat, clock, 0.14);
+  const instances = [];
+  for (let d = 7; d < lap - 3; d += 4) {
+    if (
+      reserved(route, d) ||
+      bankHeight(d, id, route) < 0.45 ||
+      Math.sin(0.172 * d) + Math.cos(0.059 * d) < (id === 2 ? 0.56 : 0)
+    )
+      continue;
+    for (let j = 0; j < 3; j++) {
+      const phase = d * 1.237 + j * 1.72;
+      const m = new T.Matrix4().makeRotationY(phase);
+      m.scale(new T.Vector3(0.82, 1.16 + 0.28 * Math.sin(phase), 0.76));
+      m.setPosition(
+        point(
+          d + j * 1.18,
+          uphill(id) * (9.35 + 0.64 * Math.cos(phase)),
+          -0.14,
+        ),
+      );
+      instances.push(m);
+    }
+  }
+  if (!instances.length) {
+    g.dispose();
+    mat.dispose();
+    return;
+  }
+  const mesh = new T.InstancedMesh(g, mat, instances.length);
+  mesh.name = "Wildflowers";
+  mesh.receiveShadow = true;
+  instances.forEach((m, i) => mesh.setMatrixAt(i, m));
+  scene.add(mesh);
+}
