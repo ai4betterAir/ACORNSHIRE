@@ -744,10 +744,10 @@ dialog::backdrop {
 #load b {
   color: #ffd33b;
 }
-#turnCar {
+.garageTools {
   position: absolute;
   bottom: 12%;
-  left: 68%;
+  left: 68%;display:flex;gap:6px;white-space:nowrap;
   transform: translateX(-50%);
   background: #071831db;
   border: 1px solid #ffffff5c;
@@ -769,7 +769,7 @@ header {
 }
 @media (max-width: 740px) and (min-height: 526px),
   (max-aspect-ratio: 999/1000) and (min-height: 526px) {
-  #turnCar {
+  .garageTools {
     bottom: auto;
     top: 44%;
     left: 50%;
@@ -779,12 +779,15 @@ header {
 }
 @media (max-height: 780px) and (max-width: 740px),
   (max-height: 620px) and (max-aspect-ratio: 1/1) {
-  #turnCar {
-    display: none;
+  .garageTools {padding:1px;
+    display:flex;
   }
 }
+@media (max-height: 780px) and (min-height:526px) and (max-width:740px){
+ .garageTools{top:41%}
+}
 @media (max-height: 525px) and (min-width: 741px) {
-  #turnCar {
+  .garageTools {
     bottom: 5%;
     font-size: 12px;
     padding: 5px 12px;
@@ -1637,4 +1640,41 @@ header {
 }
 @media(max-width:740px) and (min-height:700px) {
   .serviceCard {top:26%}
+}
+.garageTools{padding:4px;z-index:3}
+.garageTools button{padding:6px 12px;font-size:inherit;background:transparent;color:white;border:0;border-radius:20px}
+.garageTools #insideCar{color:#ffd546;background:#254666}
+#inspection{position:fixed;inset:0;z-index:8;color:white;pointer-events:none}
+#inspection button{pointer-events:auto;color:white;background:#1c3751;padding:11px 17px}
+#inspection button[aria-pressed=true]{background:#ffce36;color:#0c1a2b}
+#closeStudio{position:absolute;right:3%;top:3%}
+.studioTitle{position:absolute;top:3%;left:3%;font-size:12px;letter-spacing:1px;color:#8edccb}
+.studioTitle b{display:block;font-size:25px;color:white;letter-spacing:0}
+#presets{position:absolute;left:50%;transform:translateX(-50%);bottom:5%;display:flex;gap:6px;padding:5px;border-radius:17px;background:#061224d9}
+@media(max-width:560px){#inspection button{font-size:12px;padding:11px}.studioTitle b{font-size:18px}.studioTitle{font-size:9px}.garageTools button{padding:5px 10px}}
+#replay{position:fixed;inset:0;z-index:9;color:white;pointer-events:none}
+.filmTop,.filmRow,.timeline,.photoFields{display:flex;align-items:center;gap:8px}
+.filmTop{justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 4vw 0}
+.filmTop div,.filmBar{background:rgba(5,18,34,.92);border:1px solid #ffffff40;border-radius:16px;padding:12px 16px;box-shadow:0 4px 16px #0004}
+.filmTop strong{font-size:12px;letter-spacing:1.55px;color:#79f9de}
+#filmSpeedo{font-size:13px;margin-left:12px}
+.filmBar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(15px,env(safe-area-inset-bottom));width:min(680px,95vw);pointer-events:auto}
+#replay button{pointer-events:auto;background:#233f59;color:white;font-size:14px;padding:10px 13px;min-height:39px}
+#replay button:hover{background:#395f7a}
+#replay :is(#playFilm,#saveShot){background:#ffd241;color:#101c31}
+#replay #photo{background:#78efd6;color:#101c31}
+.filmRow button{flex:1;white-space:nowrap}
+.timeline,.photoFields{margin-bottom:8px;font:700 13px system-ui;font-variant-numeric:tabular-nums}
+.timeline output{white-space:nowrap}
+#replay input{accent-color:#ffce36;width:100%;min-width:0;cursor:pointer;touch-action:none;display:block;height:28px}
+.photoFields label{flex:1;min-width:0}
+@media(max-width:600px){.filmRow:has(#photo){display:grid;grid-template-columns:repeat(3,1fr)}.filmBar{padding:10px}#replay button{padding:8px 10px;font-size:13px}.filmTop div{padding:9px 10px}.timeline{font-size:12px}}
+@media(max-height:490px){.filmTop{padding-top:6px}.filmBar{padding:5px 10px;bottom:6px}#replay button{min-height:31px;padding:6px 9px}.timeline,.photoFields{margin:0}.photoFields label{display:flex;align-items:center;gap:5px}}
+
+#filmDriver{margin-left:auto}
+@media(max-width:475px){
+ .filmTop{gap:5px;padding-inline:10px}
+ .filmTop strong{display:block;font-size:10px}
+ #filmSpeedo{margin-left:0;font-size:12px}
+ #replay .filmTop button{font-size:12px;padding-inline:9px}
 }

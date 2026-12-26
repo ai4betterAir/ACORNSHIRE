@@ -227,7 +227,10 @@ export function asphalt(map, renderer, id, sky) {
        // Broken highlights from the quay lamps and the lit warehouse frontage.
        float shimmer=clamp(.38+4.5*(grain.r-.065)+1.6*(cloudy-.08),.05,1.);
        if(wet>0. || ${id === 3 ? "true" : "false"}){
-       float pool=wet*smoothstep(.28,.85,.29*sin(x*3.2+sin(d*1.8))+.36*cos(d*.84+x*1.6)+.53*cloudy+.4*smoothstep(3.8,5.4,abs(x)));
+       float pool=wet*smoothstep(.23,.89,.51*sin(.168*d+sin(x*.83))+.32*cos(x*2.18-d*.24)+.17*sin(x*4.7+d*.42)+.21*smoothstep(3.5,5.4,abs(x)));
+       diffuseColor.rgb*=1.-.32*pool;
+       float fringe=pool*(1.-pool);
+       totalEmissiveRadiance+=vec3(.06,.08,.095)*fringe;
        vec2 rainCell=vec2(x,d)*2.25;
        float splash=fract(skyTime*1.43+fract(sin(dot(floor(rainCell),vec2(23.,19.)))*372.36));
        float ring=exp(-53.*abs(length(fract(rainCell)-.5)-splash*.47))*(1.-splash);
@@ -237,7 +240,7 @@ export function asphalt(map, renderer, id, sky) {
        vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 skyUv=vec2(fract(atan(reflected.z,-reflected.x)*.159155+1.+ripple*.008),.5+.21*abs(reflected.y)+ripple*.058);
        vec3 city=texture2D(harbour,skyUv,-1.6).rgb;
-       totalEmissiveRadiance+=skyGrade(city)*(${id === 3 ? "1." : ".34"}+.22*wet)*(.19+.82*shimmer+.35*pool)*(1.-smoothstep(.09,.6,abs(reflected.y)));
+       totalEmissiveRadiance+=skyGrade(city)*(${id === 3 ? "1." : ".34"}+.22*wet)*(.19+.82*shimmer+.61*pool)*(1.-smoothstep(.09,.6,abs(reflected.y)));
        diffuseColor.rgb*=1.-wet*.42;
        }
        ${

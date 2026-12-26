@@ -1,3 +1,4 @@
+import { tub } from "./gp-cabin.js";
 import { bodyFinish } from "./gp-finish.js";
 import { skyShader } from "./gp-weather.js";
 import * as T from "three";
@@ -74,7 +75,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
   ${
     glass
       ? `
-    outgoingLight=vec3(.004,.009,.017)+reflected*(.34+angle*.53);
+    outgoingLight=vec3(.004,.009,.017)+reflected*(.53+angle*.62); diffuseColor.a=.31+.43*angle;
     outgoingLight*=.6+.4*smoothstep(0.,.83,r.y);
     outgoingLight+=vec3(.049,.063,.078)*smoothstep(.85,.99,r.y);
     outgoingLight*=.58+.42*smoothstep(.78,1.35,chassis.y);
@@ -172,6 +173,13 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     disc = mat(0x57646b, 0.5, 0.6);
   lacquer(enamel, panorama, false, index, stripe);
   lacquer(glass, panorama, true, index);
+  glass.transparent = true;
+  glass.depthWrite = false;
+  glass.opacity = 0.39;
+  glass.forceSinglePass = true;
+  const cell = tub(index, paint[shade], kit);
+  root.add(cell.root);
+  cell.root.visible = index !== 3;
   const lip = mat(0x171c21, 0.26, 0.49),
     brass = mat(0xdf9033, 0.34, 0.45);
   const led = new T.MeshBasicMaterial({
@@ -286,8 +294,10 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     root,
     body,
     wheels,
+    cabin: cell.root,
     red,
     finish(p, weather) {
+      cell.move(p);
       finish(p, weather);
       if (flap)
         flap.rotation.x =

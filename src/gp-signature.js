@@ -352,6 +352,11 @@ export function coachwork(ctx) {
       half[5][0] = 0.754;
       half[6][0] = 0.777;
     }
+    if (index !== 3 && z > -0.94 && z < 0.92) {
+      const recess = Math.min(1, (z + 0.94) * 5, (0.92 - z) * 5);
+      for (let i = 0; i <= 5; i++)
+        half[i][1] += (base + 0.079 - half[i][1]) * recess;
+    }
     return mirror(half.map(([x, y]) => [x, y, zAt(x, z)]));
   });
   surface(body, enamel, rows);

@@ -1,3 +1,5 @@
+import { cabinStudio } from "./gp-cabin.js";
+import { paddock, tunnelLight } from "./gp-circuits.js";
 import { pitBox, service } from "./gp-service.js";
 import { rubber } from "./gp-trails.js";
 import { brakingBoards } from "./gp-streets.js";
@@ -435,6 +437,7 @@ export async function circuit(
   const apply = climate(scene, sun, dome, id, road),
     effects = weatherFX(scene, id);
   const marks = rubber(scene, point);
+  const lane = paddock(scene, point, sample, route);
   const showBay = pitBox(scene, point(-29, 4.64, 0.012), sample(-29).q);
   const solar = light.clone();
   let sunStep = -1;
@@ -511,7 +514,14 @@ export async function circuit(
     renderer.setSize(innerWidth, innerHeight, false);
   }
   resize();
-  function draw(players, menu, split, dt = 0) {
+  function draw(players, menu, split, dt = 0, film = null) {
+    if (film) {
+      if (options.motion) {
+        machineTime = film.time;
+        for (const run of machines) run(machineTime);
+      }
+      blinkSeconds = film.time % 0.9;
+    }
     if (!menu && dt > 0) marks.update(players, fleet, options.weather);
     if (quality !== options.quality) {
       factor = 1;
@@ -524,7 +534,9 @@ export async function circuit(
       for (const run of machines) run(machineTime);
     }
     scene.userData.gust.value = machineTime;
-    const strength = apply(options, machineTime);
+    const shade = tunnelLight(route, players[film?.focus ?? 0].d);
+    const strength = Math.max(0.87 * shade, apply(options, machineTime));
+    lane(!menu && !!players[0].pit);
     showBay(players[0], menu);
     // Bound shadow-map work independently of the video frame rate.
     const progress = options.front?.sun || 0;
@@ -595,8 +607,9 @@ export async function circuit(
       }
     });
     renderer.setScissorTest(true);
-    for (let i = 0; i < (split ? 2 : 1); i++) {
-      const left = i * w * (stack ? 0 : 1),
+    for (let pane = 0; pane < (split ? 2 : 1); pane++) {
+      const i = film?.focus ?? pane;
+      const left = pane * w * (stack ? 0 : 1),
         bottom = stack && i === 0 ? h : 0;
       renderer.setViewport(left, bottom, w, h);
       renderer.setScissor(left, bottom, w, h);
@@ -604,7 +617,25 @@ export async function circuit(
       camera.clearViewOffset();
       const p = players[i],
         v = fleet[i].root.position;
-      if (menu) {
+      if (film) {
+        camera.fov = a < 1 ? 68 : 47;
+        const range = film.range * Math.max(1, Math.min(1.76, 0.76 / a));
+        const lateral = Math.max(
+          -6.71 - p.x,
+          Math.min(6.71 - p.x, range * Math.sin(film.yaw)),
+        );
+        const z = range * Math.cos(film.yaw);
+        // Lift the camera when the barrier limits a side shot.
+        const clearance = Math.max(
+          0,
+          Math.min(range, 5.6) - Math.hypot(lateral, z),
+        );
+        const lift = Math.min(5.45, film.y + clearance);
+        camera.position
+          .copy(v)
+          .add(V(lateral, lift, z).applyQuaternion(sample(p.d).q));
+        camera.lookAt(v.clone().add(V(0, 0.74, 0)));
+      } else if (menu) {
         const narrow = (W <= 740 || W < H) && H > 525;
         const framing = narrow
           ? Math.max(1.53, 1.26 / a)
@@ -652,7 +683,10 @@ export async function circuit(
         frameCamera(camera, p, options, point, bend, cameras[i], dt);
       }
       const inside =
-        !menu && p.pit?.phase !== "service" && options.camera === "Cockpit";
+        !film &&
+        !menu &&
+        p.pit?.phase !== "service" &&
+        options.camera === "Cockpit";
       cabin(p, inside, options, machineTime);
       // A trailing car must never obscure the local driver's view.
       players.forEach((other, index) => {
@@ -698,7 +732,8 @@ export async function circuit(
       }
       mirror.render(camera, p, options, split, menu, strength === 1, factor);
       renderer.render(scene, camera);
-      if (!menu && !inside) speedFX.draw(left, bottom, w, h, p, options);
+      if (!film && !menu && !inside)
+        speedFX.draw(left, bottom, w, h, p, options);
     }
   }
   return {
@@ -720,7 +755,11 @@ export async function circuit(
       renderer.renderLists.dispose();
     },
     reset,
+    clearRubber: () => marks.reset(),
     draw,
+    inspect(n) {
+      cabinStudio(renderer, fleet[0], n, innerWidth / innerHeight);
+    },
     resize,
     turn(r) {
       angle = r;

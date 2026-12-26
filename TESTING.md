@@ -92,3 +92,9 @@ The scenery checks also cover the single lighthouse, open spans, rock and tree c
 Run `ENDURANCE_ONLY=1 python tests/gp-browser.py phone tablet desk` to play the four events with the normal menus, touch or keyboard booking, one cancellation, tyre selection and automated steering. Set `GP_SHOTS` to an existing directory for screenshots. Check the service timer, tyre replacement, cleared damage, changing conditions, championship points and a reload at 40/40. The test profile uses a fresh browser context. The automated clock skips intermediate WebGL draws. Use real hardware for performance measurement.
 
 The Node tests include 48 endurance combinations plus surface transitions, tyre wear, repair history, late requests and rejection of no-stop finishes. `DRIFT_ONLY=1` exercises sliding, damage and cockpit views. `QUICK_ONLY=1` covers solo and local split screen.
+
+### Replay, cabins and pit lane
+
+The endurance browser run also checks all four Interior views. It captures the lane, service and exit, tunnel, bridge and wet cockpit. After Harbour six it opens the cinematic finish, restarts at the grid, changes camera and speed, seeks, adjusts all three photo controls and downloads a PNG. It follows the second car and returns to results. The saved profile must remain byte-for-byte unchanged. The tests do not upload race data or photos.
+
+Run `node --test tests/gp-replay.test.mjs` for replay interpolation, bounded memory, end-frame retention, water depth on successive laps, all four service slots and tunnel lighting. For a manual check use a local race, follow each driver, pause over the finish and save a photo. Verify that the downloaded PNG has no game overlays.

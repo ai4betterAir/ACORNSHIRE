@@ -307,7 +307,10 @@ const sites = {
     [668, 797],
     [1357, 1488],
   ],
-  redgum: [],
+  redgum: [
+    [482, 610],
+    [1293, 1409],
+  ],
   dock: [
     [48, 259],
     [856, 1061],
@@ -335,6 +338,14 @@ const sites = {
   ],
 };
 export function reserved(route, d, margin = 0) {
+  if (route && d > route.length - 89 - margin && d < route.length - 14 + margin)
+    return true;
+  if (
+    ["alps", "mesa", "redgum"].includes(route?.scene) &&
+    d >= 150 - margin &&
+    d <= 346 + margin
+  )
+    return true;
   return sites[route?.scene]?.some(
     ([a, b]) => d >= a - margin && d <= b + margin,
   );

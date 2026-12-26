@@ -1,3 +1,4 @@
+import { hydroplane } from "./gp-water.js";
 import { rubberGrip } from "./gp-endurance.js";
 // Road-car, competition and all-terrain compounds. Simulate energy going
 // into the tyres under load and cooling in the airflow (faster in rain).
@@ -6,6 +7,7 @@ const allTerrain = new Set([1, 4, 7, 10]);
 export function tyres() {
   return {
     temperature: 46,
+    plane: 0,
     rotor: 40,
     grip: 1,
     fade: 0,
@@ -16,7 +18,7 @@ export function tyres() {
   };
 }
 const limit = (x, a, b) => Math.max(a, Math.min(b, x));
-export function contactPatch(p, road, curve, dt, top) {
+export function contactPatch(p, road, curve, dt, top, lap) {
   const s = p.tyres;
   const race = racing.has(p.car),
     rugged = allTerrain.has(p.car);
@@ -62,7 +64,11 @@ export function contactPatch(p, road, curve, dt, top) {
       (rugged ? 0.65 : 1)
     : 0;
   s.grip = 1 - heatLoss - s.water + s.downforce + (loose && rugged ? 0.042 : 0);
-  s.grip *= rubberGrip(p, road);
+  const standing = hydroplane(p, road, lap);
+  s.plane +=
+    (standing - s.plane) *
+    (1 - Math.exp(-dt * (standing > s.plane ? 12 : 4.2)));
+  s.grip *= rubberGrip(p, road) * (1 - s.plane * 0.34);
   const next = [0.205, 0.352, 0.51, 0.68, 0.843, 1.12].findIndex(
     (t) => speed <= top * t,
   );

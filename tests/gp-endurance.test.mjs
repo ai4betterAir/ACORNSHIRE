@@ -20,7 +20,9 @@ for (const [n, e] of series16.entries()) {
       const run = simulateEndurance(n, i);
       assert.ok(run.time > 0 && run.place <= e.place, car.name);
       assert.equal(run.stops, 1);
-      assert.ok([50, 51].includes(run.exitFrame - run.pitFrame));
+      assert.ok(
+        run.exitFrame - run.pitFrame >= 75 && run.exitFrame - run.pitFrame < 80,
+      );
       assert.equal(run.tyre, e.front === "Rain" ? "Wet" : "Road");
     });
   });
@@ -53,7 +55,7 @@ test("Stops respect the timing line, cool brakes, repair all panels and retain t
   assert.ok(pitRequest(p, 1200, 2400));
   p.d = 1050;
   p.pit.choice = "Road";
-  for (let t = 0; t < 1100; t++) {
+  for (let t = 0; t < 1450; t++) {
     pitStep(p, surfaces.Rain, 1 / 90);
     assert.ok(p.d < 1200);
   }

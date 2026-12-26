@@ -238,7 +238,19 @@ Choose **Cup → Endurance**. All four races are open from the start. Each requi
 
 Press **B** or tap **Pit** to book the next available stop. Book more than 165 m before the end of a lap. Later requests roll forward if another stop is available. You cannot book a stop at the finish. Select **Cancel** to withdraw before automatic entry. Tap **Auto** to switch to Wet or Road tyres. Auto chooses based on the surface at the stop. Wet tyres help on soaked roads and have less dry grip. Wear builds with distance, braking and sliding.
 
-The game takes over braking and steering into a service box on the right shoulder. The clock keeps running through the five-second stop. The car receives fresh tyres and panel repairs, and its brakes cool down. Existing contact counts, rail hits and lap times stay on the record. Hold GO to accelerate once released. Rivals make staggered stops in Endurance. In a solo quick race you can choose whether to stop. The original Cup and split screen keep their existing formats.
+The game brakes for a dedicated lane on the right, stays inside the divider at about 50 km/h and stops beside the numbered garages. The clock keeps running through the five-second stop. The car receives fresh tyres and panel repairs, and its brakes cool down. Existing contact counts, rail hits and lap times stay on the record. The car follows the exit arrows and merges before the timing line. Hold GO to accelerate once released. Rivals make staggered stops in Endurance. In a solo quick race you can choose whether to stop. The original Cup and split screen keep their existing formats.
+
+### Interior and wet driving
+
+In the garage, select **Interior** beside Rotate car. Look at the cutaway, seats, pedals and controls for your chosen car, then press Back to garage. The enclosed cars use tinted transparent glass. The open Solara RS keeps its own visible roadster seats and roll hoops. The garage shows the controls in a separate inspection view.
+
+Rain increases the depth of standing water. At speed, crossing a deep patch temporarily reduces steering grip and braking. Watch for the aquaplaning warning and ease off before a puddle. Wet tyres help. In the cockpit, droplets build between wiper sweeps on enclosed cars. Redgum Range, Alpine Crest and Copper Canyon have lit tunnel sections. Look for steel trusses at Redgum and Docklight.
+
+### Replay and photography
+
+After a local race, select **Replay & photo**. The opening shot follows the final eight seconds at half speed. Choose **Full race** to start at the grid, **Finish** to revisit the closing shot, or drag the timeline to pause at a particular moment. Cycle through Cinema, Chase, Front and High views, switch cars with the car number and change playback speed from 0.25× to 2×. With motion disabled the replay opens paused.
+
+**Photo** freezes the scene. Adjust orbit, height and distance, then select **Save PNG** to save the canvas without game controls. **Results** returns to the same standings without submitting a second finish. The silent replay uses sampled positions and reconstructed weather. It stays in memory until you leave the results or reload. Photos are saved only on request.
 
 ### Camera, sound and graphics
 

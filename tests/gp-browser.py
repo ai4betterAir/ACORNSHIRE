@@ -141,8 +141,8 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:24,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=16');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
+ p.goto(base+'gp.html?v=18');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
  if late:
   assert text('#cup')=='Cup 24/32'
   click('#fit')
@@ -248,7 +248,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=16')
+ p.goto(base+'gp.html?v=18')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -362,8 +362,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=16',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
+ p.goto(base+'gp.html?v=18',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -481,7 +481,7 @@ def drift_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:600]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=16')
+ p.goto(base+'gp.html?v=18')
  p.wait_for_function('!!document.querySelector("#paint button")',polling=100)
  def click(s):p.locator(s).evaluate('el=>el.click()')
  def read(s):return p.locator(s).text_content()
@@ -603,9 +603,15 @@ def endurance_test(b,name,w,h):
  def snap(tag):
   if os.getenv("GP_SHOTS"):p.screenshot(path=Path(os.environ["GP_SHOTS"])/(tag+"-"+name+".png"))
   assert not errors,errors[:2]
- p.goto(base+'gp.html?v=16')
+ p.goto(base+'gp.html?v=18')
  wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=16'
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
+ press('#insideCar')
+ for j,label in enumerate(['Cutaway','Seats','Pedals','Controls']):
+  if j:press('#presets button:nth-child('+str(j+1)+')')
+  snap(label)
+ press('#closeStudio')
+ print(name,'interior inspection PASS',flush=True)
  press('#cup')
  press('#actions button:first-child')
  snap('Endurance')
@@ -635,9 +641,15 @@ def endurance_test(b,name,w,h):
   snap('Race-'+str(i+1))
   if i==2 or i==3:
    for _ in range(3):press('#camera')
-   drive(116)
+   drive(83 if i==2 else 116)
    snap('Cabin-'+str(i+1))
    press('#camera')
+  if i==2:
+   drive(119)
+   snap('Bridge')
+  if i in (0,3):
+   drive(run['pitFrame']-19)
+   snap('Lane-'+str(i+1))
   drive(run['pitFrame']+3)
   assert p.locator('.serviceCard').is_visible(),(name,i,text('.pitCall'),errors)
   drive(run['pitFrame']+19)
@@ -649,10 +661,51 @@ def endurance_test(b,name,w,h):
   drive(run['exitFrame']+86)
   assert text('.telemetry b')==['RAIN','CLEAR','DUST','RAIN'][i]
   snap('Weather-'+str(i+1))
+  if i==0:
+   for _ in range(3):press('#camera')
+   drive(run['exitFrame']+103)
+   snap('Windscreen')
+   press('#camera')
   drive(-1)
   assert text('#box h2')==('Endurance champion!' if i==3 else 'Round complete!'),(name,i,text('#box h2'),text('#info'),errors)
   assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).endurance["+str(i)+"]")==10
-  if i==3:snap("Champion")
+  if i==3:
+   snap("Champion")
+   before=p.evaluate("localStorage['shire.gp.cup.1']")
+   press('#actions button:nth-last-child(2)')
+   assert text('#filmLabel')=='RACE REPLAY' and p.locator('#replay').is_visible()
+   p.evaluate("tick(7)")
+   snap('Finish')
+   press('#whole')
+   p.evaluate("tick(23)")
+   press('#playFilm')
+   assert text('#playFilm')=='Play'
+   press('#filmCam')
+   press('#filmSpeed')
+   assert text('#filmCam')=='Front' and text('#filmSpeed')=='2×'
+   def slide(sel,val):
+    p.locator(sel).evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))}",val)
+   slide('#scrub',34.52)
+   assert text('#filmTime').startswith('0:34.5')
+   snap("Replay")
+   press('#photo')
+   slide('#orbit',2.44)
+   slide('#distance',5.95)
+   slide('#elevation',1.7)
+   snap("Photo")
+   with p.expect_download() as download:press('#saveShot')
+   f=download.value.path()
+   assert f.stat().st_size>30000 and f.read_bytes()[:4]==b'\x89PNG'
+   if os.getenv('GP_SHOTS'):
+    download.value.save_as(Path(os.environ['GP_SHOTS'])/('Export-'+name+'.png'))
+   press('#backFilm');press('#filmDriver')
+   assert text('#filmDriver')=='Car 2 / 4'
+   snap("Rival")
+   press('#finale');p.evaluate('tick(78)')
+   assert text('#playFilm')=='Play'
+   press('#results')
+   assert p.locator('#box').is_visible() and before==p.evaluate("localStorage['shire.gp.cup.1']")
+   print(name,'finish, full race, seek, camera, PNG and unchanged standings PASS',flush=True)
   print(name,i+1,'pit, tyres, repairs, weather, finish, points PASS',flush=True)
   press('#actions button:first-child')
  p.reload();wait()

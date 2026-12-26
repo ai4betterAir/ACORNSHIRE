@@ -1,4 +1,4 @@
-import { pitStep } from "./gp-endurance.js";
+import { pitStep, guidePastLane } from "./gp-endurance.js";
 import { tyres, contactPatch } from "./gp-tyres.js";
 import { runningGear, damage, slideStep } from "./gp-slide.js";
 import { chassis, contacts, travel, suspension } from "./gp-dynamics.js";
@@ -226,7 +226,7 @@ export function advance(
   draft = 0,
 ) {
   if (p.done) return;
-  contactPatch(p, road, bend, dt, cars[p.car].max);
+  contactPatch(p, road, bend, dt, cars[p.car].max, lap);
   const spec = cars[p.car],
     speed = p.v,
     grip = traction(p, road);
@@ -260,7 +260,12 @@ export function advance(
     (p.boost ? 11 : 0) +
     draft * 1.55;
   const push = Math.min(power, (p.boost ? 24 : 14) * road.drive * reserve);
-  const brake = 20.5 * road.stop * (1 - p.tyres.fade) * (0.42 + 0.58 * reserve);
+  const brake =
+    (1 - 0.32 * p.tyres.plane) *
+    20.5 *
+    road.stop *
+    (1 - p.tyres.fade) *
+    (0.42 + 0.58 * reserve);
   const slide = clamp((demand - 1) * 1.4, 0, 1);
   const kerb = Math.abs(p.x) > 5.19;
   const accel =
@@ -460,6 +465,7 @@ export function raceStep(
       grade(p.d),
       wakes[i],
     );
+    if (p.pit) guidePastLane(p, lap);
     travel(p, bend(p.d), dt, (grade(p.d + 2) - grade(p.d - 2)) / 4);
   });
 }

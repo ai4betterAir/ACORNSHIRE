@@ -102,6 +102,8 @@ export function pitRequest(p, lap, finish, slot = 0) {
   const line = lap * (Math.floor((p.d + 165 + slot * 8) / lap) + 1);
   if (line >= finish) return false;
   s.target = line - 29 - slot * 8;
+  s.line = line;
+  s.slot = slot;
   s.phase = "booked";
   return true;
 }
@@ -119,7 +121,10 @@ export function pitStep(p, road, dt) {
     s.v = p.v;
     s.x = p.x;
     s.distance = s.target - p.d;
-    s.duration = (2 * s.distance) / Math.max(14, p.v);
+    s.line = s.target + 29 + s.slot * 8;
+    s.entry = p.d;
+    s.approach = Math.min(66, s.distance - 28);
+    s.duration = (2 * s.approach) / (Math.max(14, p.v) + 14);
     s.clock = 0;
     p.accel = 0;
     p.boost = p.hit = p.turn = p.dx = p.slip = p.contact = 0;
@@ -128,13 +133,27 @@ export function pitStep(p, road, dt) {
   }
   if (s.phase === "in") {
     s.clock += dt;
-    const f = Math.min(1, s.clock / s.duration);
-    p.x = s.x + (4.64 - s.x) * ease(f * 1.42);
-    p.v = Math.max(14, s.v) * (1 - f);
-    p.brake = true;
     p.throttle = 0;
-    p.d = s.target - s.distance * (1 - f) ** 2;
-    if (f >= 1) {
+    p.brake = true;
+    if (s.clock < s.duration) {
+      const f = s.clock / s.duration;
+      p.v = Math.max(s.v, 14) * (1 - f) + 14 * f;
+      p.d = s.entry + s.clock * (Math.max(s.v, 14) + p.v) * 0.5;
+      p.x = s.x + (4.64 - s.x) * ease((p.d - s.entry) / s.approach);
+      return true;
+    }
+    p.x = 4.64;
+    const coast = (s.distance - s.approach - 14) / 14;
+    const t = s.clock - s.duration;
+    const braking = Math.min(2, Math.max(0, t - coast));
+    p.v = 14 - 7 * braking;
+    p.d =
+      s.entry +
+      s.approach +
+      14 * Math.min(coast, t) +
+      braking * (14 - 3.5 * braking);
+    if (braking >= 2) {
+      p.d = s.target;
       s.phase = "service";
       s.remaining = 5;
       s.fit =
@@ -146,9 +165,20 @@ export function pitStep(p, road, dt) {
     }
     return true;
   }
+  if (s.phase === "out") {
+    p.v = Math.min(14, p.v + 8 * dt);
+    p.d += p.v * dt;
+    p.x = 4.64 - 2.82 * ease((p.d - s.line + 17) / 13);
+    p.throttle = 0.5;
+    if (p.d >= s.line - 4) {
+      s.phase = "road";
+      s.exit = 2;
+    }
+    return true;
+  }
   s.remaining = Math.max(0, s.remaining - dt);
   if (!s.remaining) {
-    s.phase = "road";
+    s.phase = "out";
     s.exit = 2;
     s.stops++;
     s.wear = 0;
@@ -173,4 +203,16 @@ export function rubberGrip(p, road) {
     (1 - 0.165 * s.wear ** 1.6) *
     (s.tyre === "Wet" ? 0.93 + 0.185 * water : 1 - 0.038 * water)
   );
+}
+
+// Open the full racing width at the timing line. Guide through traffic
+// to the left before the pit wall, including drivers using auto cruise.
+export function guidePastLane(p, lap) {
+  const left = lap - (p.d % lap);
+  if (left > 112 || left < 7 || p.d < 0) return;
+  const limit = 5.8 - 4.57 * ease((112 - left) / 26) * ease((left - 7) / 10);
+  if (p.x > limit) {
+    p.x = limit;
+    p.dx = Math.min(0, p.dx);
+  }
 }

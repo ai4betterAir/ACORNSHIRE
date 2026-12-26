@@ -50,7 +50,7 @@ export function simulateEndurance(round, car, book = true) {
       );
     }
     if (p.pit.phase === "service" && !pitFrame) pitFrame = f + 1;
-    if (p.pit.stops && !exitFrame) exitFrame = f + 1;
+    if (p.pit.stops && p.pit.phase === "road" && !exitFrame) exitFrame = f + 1;
   }
   const place =
     1 + grid.slice(1).filter((a) => a.done && a.done < p.done).length;

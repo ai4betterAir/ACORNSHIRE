@@ -1,3 +1,4 @@
+import { recording, playback } from "./gp-replay.js";
 import {
   series16,
   marathon,
@@ -320,13 +321,16 @@ const options = preferences(savedOptions, reduced),
 const conditions = Object.create(options, {
   weather: {
     get: () =>
+      replaySky?.weather ||
       sky?.weather ||
       (cupEvent() ? cupEvent().weather || "Clear" : options.weather),
   },
   front: { get: () => sky },
   time: {
     get: () =>
-      sky?.time || (cupEvent() ? cupEvent().time || "Circuit" : options.time),
+      replaySky?.time ||
+      sky?.time ||
+      (cupEvent() ? cupEvent().time || "Circuit" : options.time),
   },
 });
 const hints = {
@@ -467,7 +471,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Choose <b>Cup → Endurance</b> for changing weather. Tap <b>Pit</b> or press B before the last 165 m of a lap to book repairs and fresh tyres. Tap Auto to choose Wet or Road. Service takes five seconds. Stops are optional in solo quick races. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Choose <b>Cup → Endurance</b> for changing weather. Tap <b>Pit</b> or press B before the last 165 m of a lap to book repairs and fresh tyres. Tap Auto to choose Wet or Road. Service takes five seconds. Stops are optional in solo quick races. Select Interior for the seats, pedals and controls. After a local finish, select Replay &amp; photo for film controls and PNG export. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Slow before deep puddles to avoid aquaplaning. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -706,7 +710,7 @@ function pitHud(wrap, p) {
     const s = p.pit,
       queued = s.phase === "booked",
       working = s.phase === "service",
-      enter = s.phase === "in";
+      enter = s.phase === "in" || s.phase === "out";
     const closed = lap * (Math.floor((p.d + 165) / lap) + 1) >= finish;
     button.disabled = working || enter || (!queued && closed);
     rubber.hidden = !queued;
@@ -745,7 +749,9 @@ function pitHud(wrap, p) {
     }
     if (!working) {
       const note = wrap.querySelector(".note");
-      if (enter) note.textContent = "Pit entry · auto braking";
+      if (enter)
+        note.textContent =
+          s.phase === "out" ? "Pit exit · merging" : "Pit entry · auto braking";
       else if (s.exit > 0)
         note.textContent =
           "Repaired · fresh " + s.tyre.toLowerCase() + " tyres";
@@ -861,6 +867,8 @@ function hud(i) {
         : Math.round(p.tyres.temperature) + "°C tyres";
     ref(".telemetry em").textContent =
       p.gear.damage > 0 ? "Damage " + Math.ceil(p.gear.damage * 100) + "%" : "";
+    if (p.tyres.plane > 0.15)
+      ref(".telemetry small").textContent = "Aquaplaning";
     if (p.gear.sliding)
       ref(".telemetry small").textContent =
         "Drift " + Math.floor(p.gear.chain) + " m";
@@ -902,6 +910,35 @@ function hud(i) {
   };
 }
 let update = [];
+let tape, redrawFilm, replaySky;
+function replay() {
+  view.clearRubber();
+  phase = "replay";
+  $("race").hidden = true;
+  redrawFilm = playback(
+    tape,
+    (sample, shot) => {
+      const current = sky;
+      replaySky = sample;
+      try {
+        if (tour()) sky = forecast(tour(), shot.time, surfaces);
+        view.draw(sample.players, false, false, 0, shot);
+      } finally {
+        sky = current;
+        replaySky = null;
+      }
+    },
+    () => {
+      redrawFilm = null;
+      phase = "result";
+      $("race").hidden = false;
+      view.draw(players, false, split);
+      $("box").showModal();
+    },
+    options.motion,
+    format,
+  );
+}
 function start(match) {
   sky = tour() ? forecast(tour(), 0, surfaces) : null;
   clear();
@@ -938,6 +975,8 @@ function start(match) {
       if (i === 1) p.pit.target += lap;
     });
   }
+  tape = online ? null : recording();
+  tape?.capture(0, players, conditions.weather, conditions.time);
   $("views").replaceChildren();
   $("views").classList.toggle("two", split);
   update = split ? [hud(0), hud(1)] : [hud(0)];
@@ -946,6 +985,7 @@ function start(match) {
   frame(last);
 }
 function menu() {
+  tape = null;
   sky = null;
   motor.quiet();
   closeRace();
@@ -1007,6 +1047,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 addEventListener("keydown", (e) => {
+  if (phase === "inspection" && e.code === "Escape") $("closeStudio").click();
   if ($("options").open) return;
   if (phase === "race" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.code === "KeyB") book();
@@ -1069,6 +1110,7 @@ function frame(now) {
       difficulty(tour() ? 16 : level, options.skill),
       online,
     );
+    tape?.capture(elapsed, players, conditions.weather, conditions.time);
   }
   if (online && peer) {
     const o = players[1];
@@ -1092,6 +1134,7 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
 }
 function end() {
+  tape?.capture(elapsed, players, conditions.weather, conditions.time, true);
   motor.quiet();
   phase = "result";
   let t = players[0].done;
@@ -1221,6 +1264,7 @@ function end() {
             ]
           : []),
       ["Race again", () => start()],
+      ...(tape ? [["Replay & photo", replay]] : []),
       ["Garage", menu],
     ],
   );
@@ -1228,6 +1272,8 @@ function end() {
 addEventListener("resize", () => {
   if (view && phase !== "loading") {
     view.resize();
+    if (phase === "replay") return redrawFilm?.();
+    if (phase === "inspection") return inspect(preset);
     view.draw(players, phase === "garage", split && phase !== "garage");
   }
 });
@@ -1400,6 +1446,28 @@ init();
 // Rotate the same 3D model used during the race.
 let rotation = 0,
   drag;
+let preset = 0;
+function inspect(n) {
+  preset = n;
+  phase = "inspection";
+  $("garage").hidden = true;
+  $("inspection").hidden = false;
+  $("inspected").textContent = cars[players[0].car].name;
+  Array.from($("presets").children).forEach((b, i) =>
+    b.setAttribute("aria-pressed", i === n),
+  );
+  view.inspect(n);
+}
+$("insideCar").onclick = () => inspect(0);
+Array.from($("presets").children).forEach(
+  (b, i) => (b.onclick = () => inspect(i)),
+);
+$("closeStudio").onclick = () => {
+  $("inspection").hidden = true;
+  phase = "garage";
+  $("garage").hidden = false;
+  view.draw(players, true, false);
+};
 function spin(delta) {
   if (phase !== "garage" || !view) return;
   rotation = (rotation + delta) % (2 * Math.PI);

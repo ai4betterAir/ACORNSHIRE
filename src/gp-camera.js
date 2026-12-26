@@ -1,3 +1,4 @@
+import { windscreen } from "./gp-screen.js";
 import { instruments, rearMirror } from "./gp-instruments.js";
 import * as T from "three";
 import { clamp, paint } from "./gp-model.js";
@@ -221,6 +222,7 @@ export function interior(camera) {
     ).rotation.z = a + 1.57;
   }
   batch(wheel);
+  const drops = windscreen(cabin);
   const renderDial = instruments(cabin);
   const mirror = rearMirror(cabin);
   const wiper = new T.Group();
@@ -249,6 +251,7 @@ export function interior(camera) {
     wiper.position.set(-Math.min(0.39, a * 0.52), -0.614, -1.01);
     wiper.rotation.z = 0.061 + 0.88 * (1 - Math.cos(seconds * 5.3));
     wiper.scale.setScalar(Math.min(1, a * 1.37));
+    drops(p, options, seconds, a, wiper);
     stitch.color.set(
       [
         0xe7c49a, 0x73bfff, 0xf6cb67, 0xffaa70, 0xff7849, 0x58ffef, 0xcd8e76,
