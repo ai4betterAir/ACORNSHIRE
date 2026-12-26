@@ -19,6 +19,21 @@ export const cars = [
     grip: 1.31,
   },
   { name: "Vortex P1", type: "Track prototype", max: 60, acc: 8, grip: 0.93 },
+  {
+    name: "Sable V8",
+    type: "Heritage fastback",
+    max: 56,
+    acc: 11.5,
+    grip: 0.97,
+  },
+  { name: "Tern XR", type: "Rally estate", max: 51, acc: 13.4, grip: 1.24 },
+  {
+    name: "Lucent LM",
+    type: "Endurance prototype",
+    max: 61,
+    acc: 8.8,
+    grip: 0.95,
+  },
 ];
 export const paint = [
   "#be1026",
@@ -27,6 +42,9 @@ export const paint = [
   "#007774",
   "#e2e5eb",
   "#812894",
+  "#ff591b",
+  "#90cc22",
+  "#14dce5",
 ];
 export let lap = 1200,
   finish = lap * 2;
@@ -72,6 +90,8 @@ export function driver(car, color, side) {
     draft: 0,
     peak: 0,
     splits: [],
+    lapBoosts: [],
+    lastBoosts: 0,
     last: 0,
     fastest: Infinity,
     passLane: 0,
@@ -117,7 +137,9 @@ export function difficulty(n, skill = "Club") {
     ? ({ Rookie: -10, Club: 0, Expert: 7 }[skill] ?? 0)
     : n < 8
       ? -8 + n * 1.3
-      : -4 + (n - 8) * 1.35;
+      : n < 16
+        ? -4 + (n - 8) * 1.35
+        : 1.6 + (n - 16) * 0.65;
 }
 function traction(p, road) {
   return (
@@ -253,6 +275,8 @@ export function advance(
     const stamp = elapsed - (p.d - line) / Math.max(0.1, (speed + p.v) * 0.5);
     const duration = stamp - p.last;
     p.splits.push(duration);
+    p.lapBoosts.push(p.boosts - p.lastBoosts);
+    p.lastBoosts = p.boosts;
     p.fastest = Math.min(p.fastest, duration);
     p.last = stamp;
     if (p.d >= finish) {

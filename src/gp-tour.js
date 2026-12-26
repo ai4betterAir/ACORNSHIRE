@@ -88,6 +88,105 @@ export const circuits = [
       [51, 2, 78],
     ],
   },
+
+  {
+    name: "Skyspan Bay",
+    scene: "span",
+    biome: 0,
+    length: 1680,
+    tag: "Cable bridges and marinas",
+    points: [
+      [0, 2, 0],
+      [0, 5, -175],
+      [37, 5, -260],
+      [155, 1, -284],
+      [225, 0, -208],
+      [306, 2, -163],
+      [415, 4, -202],
+      [502, 7, -127],
+      [488, 5, -7],
+      [396, 4, 53],
+      [222, 4, 53],
+      [147, 0, 126],
+      [44, 1, 116],
+      [0, 2, 62],
+    ],
+  },
+  {
+    name: "Cedar Pass",
+    scene: "cedar",
+    biome: 1,
+    length: 1840,
+    tag: "Forest climbs and galleries",
+    points: [
+      [0, 1, 0],
+      [0, 10, -146],
+      [55, 17, -214],
+      [145, 24, -189],
+      [172, 27, -93],
+      [220, 23, -32],
+      [308, 17, -82],
+      [360, 15, -195],
+      [444, 9, -205],
+      [508, 4, -127],
+      [486, 1, -15],
+      [394, 6, 81],
+      [284, 12, 92],
+      [196, 9, 167],
+      [111, 4, 149],
+      [48, 2, 84],
+    ],
+  },
+  {
+    name: "Sunstone Circuit",
+    scene: "sunstone",
+    biome: 2,
+    length: 1960,
+    tag: "Pit straight and desert esses",
+    points: [
+      [0, 0, 0],
+      [0, 0, -212],
+      [64, 3, -283],
+      [205, 5, -272],
+      [266, 10, -192],
+      [358, 15, -178],
+      [439, 11, -247],
+      [536, 8, -207],
+      [594, 5, -98],
+      [564, 1, 66],
+      [480, 4, 124],
+      [400, 5, 74],
+      [332, 2, 13],
+      [194, 0, 61],
+      [75, 0, 123],
+      [0, 0, 76],
+    ],
+  },
+  {
+    name: "Prism Marina",
+    scene: "prism",
+    biome: 3,
+    length: 2040,
+    tag: "Illuminated waterfront",
+    points: [
+      [0, 3, 0],
+      [0, 3, -183],
+      [69, 3, -257],
+      [162, 4, -231],
+      [237, 6, -123],
+      [356, 2, -116],
+      [440, 3, -215],
+      [562, 3, -184],
+      [615, 1, -90],
+      [592, 2, 38],
+      [518, 5, 87],
+      [387, 5, 92],
+      [286, 2, 173],
+      [200, 2, 162],
+      [154, 2, 80],
+      [60, 3, 80],
+    ],
+  },
 ];
 export const equipment = [
   [
@@ -100,6 +199,8 @@ export const equipment = [
     "Glacier blue",
     "Crimson",
     "Emerald",
+    "Copper rose",
+    "Polar white",
   ],
   [
     "Stripes",
@@ -110,13 +211,26 @@ export const equipment = [
     "Ocean",
     "Ember",
     "Crown gold",
+    "Circuit checks",
+    "Aurora",
   ],
   ["Rear aero", "Factory", "Carbon lip", "Race wing", "Twin wing"],
-  ["Lights", "Clear", "Ice blue", "Amber", "Violet", "Mint", "Rose"],
-  ["Trim", "Standard", "Tow loops", "Rally lamps", "Carbon fins"],
-  ["Spokes", "Original", "Six spoke", "Cross mesh", "Turbine"],
+  ["Lights", "Clear", "Ice blue", "Amber", "Violet", "Mint", "Rose", "Lemon"],
+  [
+    "Trim",
+    "Standard",
+    "Tow loops",
+    "Rally lamps",
+    "Carbon fins",
+    "Aero fences",
+    "Pod lamps",
+  ],
+  ["Spokes", "Original", "Six spoke", "Cross mesh", "Turbine", "Star ten"],
 ];
 const signatureParts = {
+  6: ["Roof", "Body colour", "Black lacquer", "Ivory"],
+  7: ["Roof rack", "Rails", "Touring basket", "Clean"],
+  8: ["Dorsal fin", "Carbon", "Body colour", "Smooth"],
   1: ["Roof", "Rally scoop", "Smooth", "Painted scoop"],
   2: ["Accents", "Sunburst", "Ice white", "Copper"],
   3: ["Seats", "Caramel", "Espresso", "Ivory"],
@@ -142,6 +256,14 @@ export const prizes = [
   [3, 5],
   [0, 7],
   [1, 6],
+  [5, 4],
+  [0, 8],
+  [4, 4],
+  [1, 7],
+  [3, 6],
+  [4, 5],
+  [0, 9],
+  [1, 8],
 ];
 export const levels = [
   { track: 0, laps: 1, title: "First flag", goal: "Finish one lap" },
@@ -271,10 +393,93 @@ export const levels = [
     boosts: 6,
     hits: 3,
   },
+
+  {
+    track: 4,
+    title: "Bridge sprint",
+    weather: "Clear",
+    time: "Day",
+    laps: 2,
+    goal: "Top three · 195 km/h",
+    place: 3,
+    peak: 195,
+  },
+  {
+    track: 5,
+    title: "Forest ascent",
+    weather: "Clear",
+    time: "Day",
+    laps: 2,
+    goal: "Two laps · max one rail hit",
+    hits: 1,
+  },
+  {
+    track: 6,
+    title: "Slipstream cup",
+    weather: "Clear",
+    time: "Sunset",
+    laps: 2,
+    goal: "Top two · 6 boosts",
+    place: 2,
+    boosts: 6,
+  },
+  {
+    track: 7,
+    title: "Prism pursuit",
+    weather: "Clear",
+    time: "Night",
+    laps: 2,
+    goal: "Podium · lap under 48 s",
+    place: 3,
+    fast: 48,
+  },
+  {
+    track: 4,
+    title: "Crosswind",
+    weather: "Rain",
+    time: "Sunset",
+    laps: 3,
+    goal: "At least 2 boosts each lap",
+    each: 2,
+  },
+  {
+    track: 5,
+    title: "Cloud forest",
+    weather: "Mist",
+    time: "Day",
+    laps: 3,
+    goal: "Top two · max 3 rail hits",
+    place: 2,
+    hits: 3,
+  },
+  {
+    track: 6,
+    title: "Dust endurance",
+    weather: "Dust",
+    time: "Day",
+    laps: 3,
+    goal: "Beat 143 s · 8 boosts",
+    limit: 143,
+    boosts: 8,
+  },
+  {
+    track: 7,
+    title: "Marina masters",
+    weather: "Rain",
+    time: "Night",
+    laps: 3,
+    goal: "Win · 8 boosts · max 3 hits",
+    place: 1,
+    boosts: 8,
+    hits: 3,
+  },
 ];
 export function passed(event, p, place) {
   return (
     p.done > 0 &&
+    (!event.each ||
+      (p.lapBoosts?.length === event.laps &&
+        p.lapBoosts.every((count) => count >= event.each))) &&
     place <= (event.place ?? 4) &&
     p.done <= (event.limit ?? Infinity) &&
     p.boosts >= (event.boosts ?? 0) &&
@@ -285,7 +490,7 @@ export function passed(event, p, place) {
 }
 export function requirement(group, option) {
   if (group === 6 || option < 2 || (group === 0 && option === 4)) return 0;
-  if (group === 5) return option === 2 ? 2 : 5;
+  if (group === 5 && option < 4) return option === 2 ? 2 : 5;
   const i = prizes.findIndex(([a, b]) => group === a && option === b);
   return i < 0 ? (group === 1 ? 3 : 6) : i + 1;
 }
@@ -301,6 +506,12 @@ export function prize(level) {
 }
 export function challenge(event, p, time) {
   const goals = [];
+  if (event.each)
+    goals.push(
+      p.lapBoosts.some((count) => count < event.each)
+        ? "Lap target missed"
+        : "Lap boosts " + (p.boosts - p.lastBoosts) + "/" + event.each,
+    );
   if (event.place) goals.push(event.place === 1 ? "Win" : "Top " + event.place);
   if (event.boosts) goals.push("Boosts " + p.boosts + "/" + event.boosts);
   if (event.hits === 0)
@@ -339,12 +550,14 @@ export function restore(raw) {
     result.completed = user.completed;
   for (const [key, value] of Object.entries(user.times || {}))
     if (
-      /^(?:[0-3]-[12](?:-Rain|-Dust|-Mist)?|cup-(?:[0-9]|1[0-5]))$/.test(key) &&
+      /^(?:[0-7]-[12](?:-Rain|-Dust|-Mist)?|cup-(?:[0-9]|1[0-9]|2[0-3]))$/.test(
+        key,
+      ) &&
       Number.isFinite(value) &&
       value > 0
     )
       result.times[key] = value;
-  const valid = (n) => Number.isInteger(n) && n >= 0 && n < 6;
+  const valid = (n) => Number.isInteger(n) && n >= 0 && n < factoryPaint.length;
   function loadSetup(d, car) {
     return {
       color: valid(d?.color) ? d.color : factoryPaint[car],
@@ -363,13 +576,13 @@ export function restore(raw) {
     const d = user.drivers?.[i],
       car = valid(d?.car) ? d.car : i;
     const setups = {};
-    for (let j = 0; j < 6; j++)
+    for (let j = 0; j < factoryPaint.length; j++)
       if (j !== car && d?.setups?.[j]) setups[j] = loadSetup(d.setups[j], j);
     result.drivers.push({ car, ...loadSetup(d, car), setups });
   }
   return result;
 }
-export const factoryPaint = [0, 1, 2, 5, 3, 4];
+export const factoryPaint = [0, 1, 2, 5, 3, 4, 6, 7, 8];
 export function originalLook(car) {
   return { color: factoryPaint[car], kit: fittings(car).map(() => 0) };
 }

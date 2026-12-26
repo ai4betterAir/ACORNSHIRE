@@ -6,7 +6,7 @@ export { V, part, box, batch, rod } from "./gp-parts.js";
 import { coachwork } from "./gp-signature.js";
 function lacquer(material, panorama, glass, model, livery = 0) {
   const whiteSlash = model === 1 && !livery;
-  const clean = livery === 1 || (!livery && [2, 3, 4].includes(model));
+  const clean = livery === 1 || (!livery && [2, 3, 4, 7, 8].includes(model));
   const stripeColor = whiteSlash
     ? "vec3(.94,.97,1.)"
     : model === 5 && !livery
@@ -19,6 +19,8 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           "vec3(.014,.69,.86)",
           "vec3(.94,.016,.031)",
           "vec3(.98,.60,.048)",
+          "vec3(.96,.94,.84)",
+          "vec3(.22,1.,.69)",
         ][livery];
   material.onBeforeCompile = (shader) => {
     skyShader(shader, panorama);
@@ -46,6 +48,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     ${whiteSlash ? "topPanel*=step(chassis.z,-.72)*step(.661,chassis.y);" : ""}
     float centreBand=${whiteSlash ? "1." : "step(.021,stripe)"}*(1.-smoothstep(width-.003,width+.002,stripe))*topPanel;
     ${livery === 4 ? "centreBand=(1.-smoothstep(.034,.041,abs(stripe-.34)))*topPanel;" : livery === 5 ? "centreBand=(1.-smoothstep(.08,.087,abs(chassis.x+.31)))*topPanel;" : livery === 6 ? "centreBand=max(centreBand,(1.-smoothstep(.009,.013,abs(stripe-width-.033)))*topPanel);" : ""}
+    ${livery === 7 ? "centreBand=step(.17,stripe)*step(stripe,.45)*mod(floor(stripe*14.)+floor(chassis.z*14.),2.)*topPanel;" : livery === 8 ? "centreBand=(1.-smoothstep(.017,.021,abs(stripe-.15-.09*sin(chassis.z*2.3))))*topPanel;" : ""}
     diffuseColor.rgb=mix(diffuseColor.rgb,${stripeColor},centreBand*${clean ? "0." : ".96"});
     diffuseColor.rgb*=.67+.33*smoothstep(.19,.53,chassis.y);
   `
@@ -156,7 +159,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     rim = mat(
       [
         0xc4ccd5, 0x414652, 0xd88650, 0xffcd47, 0xdbe0eb, 0x74c9ff, 0xde2846,
-        0x1ee0a4,
+        0x1ee0a4, 0xff966e, 0xf7fcff,
       ][alloy],
       0.2,
       0.67,
@@ -167,14 +170,17 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   const lip = mat(0x171c21, 0.26, 0.49),
     brass = mat(0xdf9033, 0.34, 0.45);
   const led = new T.MeshBasicMaterial({
-      color: [0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff, 0x65ffbe, 0xff77a3][
-        lights
-      ],
+      color: [
+        0xeaffff, 0x34dbff, 0xffb117, 0xcf7cff, 0x65ffbe, 0xff77a3, 0xfff45f,
+      ][lights],
     }),
     red = new T.MeshBasicMaterial({ color: 0xff2538 });
   if (!alloy)
     rim.color.set(
-      [0x78808c, 0xfafafa, 0x454344, 0xd39a61, 0xb57941, 0x45515e][index],
+      [
+        0x78808c, 0xfafafa, 0x454344, 0xd39a61, 0xb57941, 0x45515e, 0xc3ced2,
+        0x283341, 0xe0cf97,
+      ][index],
     );
   if (index === 1 && !alloy) rim.metalness = 0.21;
   const optics = coachwork({
@@ -203,6 +209,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     [0.702, 0.259, 2.163, 0.067, 1.64],
     [0.799, 0.333, 2.5, 0.061, 1],
     [0.11, 0.516, 2.34, 0.095, 1],
+    [0.693, 0.301, 2.39, 0.084, 1],
+    [0.687, 0.366, 2.35, 0.084, 1],
+    [0.141, 0.433, 2.49, 0.084, 1],
   ][index];
   for (const sign of [-1, 1]) {
     for (const [finish, radius, d] of [
@@ -219,7 +228,9 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
       ).scale.x = stretch;
     }
     // Underside channels and a satin leading edge on the diffuser vanes.
-    const offset = [0.36, 0.43, 0.52, 0.39, 0.42, 0.46][index];
+    const offset = [0.36, 0.43, 0.52, 0.39, 0.42, 0.46, 0.36, 0.35, 0.54][
+      index
+    ];
     const base = index === 4 ? 0.265 : 0.142;
     for (const u of [offset, offset + 0.122]) {
       const fin = box(

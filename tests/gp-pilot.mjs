@@ -3,6 +3,7 @@ import { configure, bend, grade } from "../src/gp-view.js";
 import { levels, passed } from "../src/gp-tour.js";
 import {
   lap,
+  cars,
   pads,
   driver,
   raceStep,
@@ -13,7 +14,7 @@ export function simulate(n, car) {
   const event = levels[n];
   configure(event.track, event.laps);
   const players = Array.from({ length: 4 }, (_, i) => {
-    const p = driver((car + i) % 6, i, i % 2);
+    const p = driver((car + i) % cars.length, i, i % 2);
     if (i > 1) p.d = -6.4;
     return p;
   });
@@ -55,8 +56,16 @@ export function simulate(n, car) {
     peak: p.peak,
     rivals: players.slice(1).map((o) => o.done || -Math.round(o.d)),
     hits: p.hits,
+    lapBoosts: p.lapBoosts,
     boosts: p.boosts,
   };
 }
 if (process.argv[1] === new URL(import.meta.url).pathname)
-  console.log(JSON.stringify(levels.map((_, i) => simulate(i, i % 6))));
+  console.log(
+    JSON.stringify(
+      levels.map((event, i) => {
+        const car = i < 16 ? i % cars.length : [6, 7, 8, 6, 7, 8, 6, 8][i - 16];
+        return { car, weather: event.weather || "Clear", ...simulate(i, car) };
+      }),
+    ),
+  );

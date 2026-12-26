@@ -1,3 +1,4 @@
+import { venue, reserved } from "./gp-venues.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { V, part, box, rod } from "./gp-cars.js";
@@ -27,27 +28,32 @@ const spans = [
     [1665, 1730],
   ],
 ];
-export function shore(d, id) {
-  const gap = Math.min(...spans[id].map(([a, b]) => Math.max(a - d, d - b)));
+const skyspanCrossings = [
+  [48, 217],
+  [938, 1102],
+];
+export function shore(d, id, route) {
+  const water = route?.scene === "span" ? skyspanCrossings : spans[id];
+  const gap = Math.min(...water.map(([a, b]) => Math.max(a - d, d - b)));
   return T.MathUtils.smoothstep(gap, -12, 29);
 }
-export function bankHeight(d, id) {
+export function bankHeight(d, id, route) {
   return (
-    shore(d, id) *
+    shore(d, id, route) *
     ([1.85, 3.1, 0.85, 0.48][id] +
       [0.66, 1.3, 0.45, 0.08][id] *
         Math.sin((d / lap) * Math.round(lap * 0.0075) * 2 * Math.PI))
   );
 }
 
-export function banks(scene, assets, point, id) {
+export function banks(scene, assets, point, id, route) {
   const s = uphill(id),
     batches = new Map();
   // All faces share the same distance samples, including the last/first join.
   function section(d) {
     const t = (2 * Math.PI * d) / lap;
-    const h = bankHeight(d, id),
-      f = shore(d, id),
+    const h = bankHeight(d, id, route),
+      f = shore(d, id, route),
       offset = 0.68 * Math.sin(39 * t) + 0.28 * Math.cos(75 * t);
     const at = (x, y) => point(d, s * x, y);
     const ledge = 11.9 + offset;
@@ -201,7 +207,7 @@ export function frontage(d, id) {
   );
   return T.MathUtils.smoothstep(distance, 10, 24);
 }
-export function landmarks(scene, root, id, point, mat, assets) {
+export function landmarks(scene, root, id, point, mat, assets, route) {
   const dark = mat(0x23272c),
     wood = mat(0x593828),
     cream = mat(0xefe7d4);
@@ -334,12 +340,13 @@ export function landmarks(scene, root, id, point, mat, assets) {
     }
   }
   for (const d of plots[id]) {
+    if (reserved(route, d, 12)) continue;
     const side = uphill(id),
       normal = point(d, -side).sub(point(d));
     const p = point(
       d,
       side * (18.25 + Math.cos(d) * 0.68),
-      bankHeight(d, id) - 0.13,
+      bankHeight(d, id, route) - 0.13,
     );
     building(
       p,
@@ -352,7 +359,7 @@ export function landmarks(scene, root, id, point, mat, assets) {
       const q = point(
         d + 3,
         side * 23,
-        bankHeight(d, id) + [3.7, 3, 1, 6.7][id],
+        bankHeight(d, id, route) + [3.7, 3, 1, 6.7][id],
       );
       building(
         q,
@@ -363,7 +370,7 @@ export function landmarks(scene, root, id, point, mat, assets) {
       );
     }
   }
-  if (id === 0)
+  if (id === 0 && route?.biome == null)
     for (const d of stations) {
       const p = point(d - 7, 34, 0.33);
       building(p, d * 0.31, 7.2, 3.9, 5);
@@ -381,7 +388,8 @@ export function landmarks(scene, root, id, point, mat, assets) {
   );
   front.castShadow = front.receiveShadow = true;
 
-  if (id === 1) {
+  if (route?.biome != null) venue(root, route.scene, point, mat);
+  if (id === 1 && route?.biome == null) {
     for (const d of [115, 365, 739, 1015, 1355]) {
       const a = point(d - 27, -39, 14),
         b = point(d + 11, 14, 22);
@@ -408,6 +416,7 @@ export function landmarks(scene, root, id, point, mat, assets) {
     const steel = mat(0x505866);
     const lights = [];
     for (let d = 0; d < lap; d += 20) {
+      if (reserved(route, d)) continue;
       const cold = d % 40 === 0,
         x = cold ? -7.99 : 8.14;
       const a = point(d, x, -0.23),

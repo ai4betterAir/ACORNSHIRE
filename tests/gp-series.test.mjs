@@ -27,7 +27,7 @@ globalThis.document = {
   },
 };
 
-for (const car of [1, 2, 3]) {
+for (const car of [1, 2, 3, 6, 7, 8]) {
   test(
     cars[car].name +
       " supports all seven accessory categories and legacy garages",
@@ -35,7 +35,7 @@ for (const car of [1, 2, 3]) {
       const options = fittings(car);
       assert.equal(options.length, 7);
       const { color, kit } = originalLook(car);
-      assert.equal(color, [null, 1, 2, 5][car]);
+      assert.equal(color, [null, 1, 2, 5, 3, 4, 6, 7, 8][car]);
       assert.deepEqual(kit, [0, 0, 0, 0, 0, 0, 0]);
       for (
         let i = 0;

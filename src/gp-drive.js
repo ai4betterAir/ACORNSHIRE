@@ -40,6 +40,9 @@ const engines = [
   [920, 8100, 8, 0.53],
   [680, 5400, 8, 0.84],
   [1240, 9700, 6, 0.26],
+  [760, 6950, 8, 0.66],
+  [975, 7850, 5, 0.53],
+  [1160, 9390, 10, 0.31],
 ];
 export function drivetrain(p) {
   const [idle, peak, cylinders, edge] = engines[p.car];

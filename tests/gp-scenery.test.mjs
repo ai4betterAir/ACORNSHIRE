@@ -8,9 +8,10 @@ import { grove } from "../src/gp-grove.js";
 import { driverShadows } from "../src/gp-surface.js";
 import { stations, shore } from "../src/gp-landmarks.js";
 
-for (const [id, track] of circuits.entries()) {
+for (const [route, track] of circuits.entries()) {
   test(track.name + " has continuous banks and clear driving lanes", () => {
-    configure(id, 2);
+    configure(route, 2);
+    const id = track.biome ?? route;
     const scene = new T.Scene(),
       root = new T.Group();
     scene.add(root);
@@ -27,11 +28,12 @@ for (const [id, track] of circuits.entries()) {
       ].map((k) => [k, new T.Texture()]),
     );
     const material = new T.MeshBasicMaterial({ side: T.DoubleSide });
-    landmarks(scene, root, id, point, () => material, assets);
-    banks(scene, assets, point, id);
+    landmarks(scene, root, id, point, () => material, assets, track);
+    banks(scene, assets, point, id, track);
     scene.updateMatrixWorld(true);
     assert.ok(
-      Math.abs(bankHeight(track.length, id) - bankHeight(0, id)) < 1e-5,
+      Math.abs(bankHeight(track.length, id, track) - bankHeight(0, id, track)) <
+        1e-5,
     );
     // Check triangles, not just origins. A bridge pier or cable can reach
     // the track even if the centre of the mesh is well outside it.
@@ -76,12 +78,13 @@ for (const [id, track] of circuits.entries()) {
 
 test("Only one lighthouse stands on the loop", () =>
   assert.equal(stations.length, 1));
-for (const [id, track] of circuits.entries()) {
+for (const [route, track] of circuits.entries()) {
   test(
     track.name +
       " has finite tree and rock transforms, clear trunks and an open viaduct",
     () => {
-      configure(id, 2);
+      configure(route, 2);
+      const id = track.biome ?? route;
       const scene = new T.Scene(),
         trees = [];
       const assets = Object.fromEntries(
@@ -90,9 +93,9 @@ for (const [id, track] of circuits.entries()) {
           new T.Texture(),
         ]),
       );
-      grove(scene, assets, point, id, trees);
+      grove(scene, assets, point, id, trees, track);
       const lane = Array.from({ length: track.length }, (_, d) => point(d));
-      assert.ok(lane.some((_, d) => shore(d, id) === 0));
+      assert.ok(lane.some((_, d) => shore(d, id, track) === 0));
       assert.ok(trees.length > 0);
       const m = new T.Matrix4();
       for (const mesh of scene.children) {

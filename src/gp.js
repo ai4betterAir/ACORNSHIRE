@@ -35,6 +35,9 @@ const names = [
   "Deep teal",
   "Pearl silver",
   "Violet",
+  "Tangerine",
+  "Lime",
+  "Lagoon",
 ];
 const storageKey = "shire.gp.cup.1";
 let raw, oldTime;
@@ -172,7 +175,7 @@ function browse(cup) {
   popup(
     cup ? "Coastline Cup" : "Quick race",
     cup
-      ? "Win parts in 16 events. Levels 9–16 add weather and endurance racing."
+      ? "Win parts in 24 events. Levels 17–24 take you to four new circuits."
       : "Pick a circuit for two laps. All tracks support split screen.",
     [["Back", () => {}]],
   );
@@ -396,7 +399,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 16 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 24 solo challenges. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Cars pass through each other so everyone gets a clear run.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -425,7 +428,17 @@ function showCar() {
     [
       "Grip",
       spec.grip / 1.25,
-      ["Balanced", "High", "Sport", "Precise", "All-road", "Race"][car],
+      [
+        "Balanced",
+        "High",
+        "Sport",
+        "Precise",
+        "All-road",
+        "Race",
+        "Touring",
+        "Rally",
+        "Sport",
+      ][car],
     ],
   ]
     .map(
@@ -433,7 +446,7 @@ function showCar() {
         '<div class="stat">' +
         title +
         '<i style="--n:' +
-        100 * f +
+        100 * Math.min(1, f) +
         '%"></i><span>' +
         label +
         "</span></div>",
@@ -441,6 +454,7 @@ function showCar() {
     .join("");
   $("paint").replaceChildren();
   paint.forEach((c, i) => {
+    if (online && i >= 6) return;
     const b = document.createElement("button");
     b.style.backgroundColor = c;
     b.setAttribute("aria-label", names[i]);
@@ -498,6 +512,9 @@ const series = [
   [3, "solara", "Violet speedster with bronze wheels and caramel seats"],
   [4, "ridgeline", "Teal pickup with an ivory roof and bronze rims"],
   [5, "vortex", "Pearl silver prototype with teal accents and a carbon wing"],
+  [6, "sable", "Tangerine fastback with triple rear lamps"],
+  [7, "tern", "Lime estate with roof rails and rally wheels"],
+  [8, "lucent", "Lagoon prototype with a central fin and bridge wing"],
 ];
 function designs(n) {
   const [car, image, desc] = series[n];
@@ -517,10 +534,10 @@ function designs(n) {
       "</div>" +
       '<img id="concept" alt="' +
       desc +
-      ', front and rear concept views" src="art/gp-' +
+      ', front and rear views" src="art/gp-' +
       image +
       '.webp">' +
-      "<p>Concept art · " +
+      (car < 6 ? "<p>Concept art · " : "<p>In-game model · ") +
       desc +
       "</p>",
     [

@@ -1,4 +1,5 @@
 import { skyShader } from "./gp-weather.js";
+import { reserved } from "./gp-venues.js";
 import { grove } from "./gp-grove.js";
 import { roadFinish } from "./gp-surface.js";
 import * as T from "three";
@@ -298,7 +299,7 @@ export function ocean(root, id, sky) {
 }
 
 // Large, alpha-tested foliage cards keep fill cost down in both split-screen views.
-export function landscaping(scene, assets, point, id) {
+export function landscaping(scene, assets, point, id, route) {
   const layers = new Map(),
     trees = [];
   function plant(type, p, h, ratio, tint = 0xffffff) {
@@ -309,8 +310,8 @@ export function landscaping(scene, assets, point, id) {
   for (let d = 0; d < lap; d += 4) {
     const n = Math.sin(d * 71.31),
       f = Math.cos(d * 4.34);
-    const base = bankHeight(d, id);
-    if (base < 0.42) continue;
+    const base = bankHeight(d, id, route);
+    if (reserved(route, d) || base < 0.42) continue;
     const plot = frontage(d, id);
     const at = (x, y = 0) => point(d, side * x, y);
     if (id === 0) {
@@ -353,7 +354,7 @@ export function landscaping(scene, assets, point, id) {
         d % 40 === 8 ? 0x838e96 : 0xcb995d,
       );
   }
-  if (id === 0)
+  if (id === 0 && route?.biome == null)
     for (const d of stations) {
       const centre = point(d, 34, -7);
       for (let k = 0; k < 38; k++) {
@@ -423,7 +424,7 @@ export function landscaping(scene, assets, point, id) {
     group.frustumCulled = false;
     scene.add(group);
   }
-  grove(scene, assets, point, id, trees);
+  grove(scene, assets, point, id, trees, route);
   return trees;
 }
 export function raceDetails(root, point, mat) {

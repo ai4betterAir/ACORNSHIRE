@@ -89,7 +89,7 @@ export function bend(d) {
     b = sample(d + 4).t;
   return (a.x * b.z - a.z * b.x) / 8;
 }
-function terrain(scene, assets, renderer, id, sky, light) {
+function terrain(scene, assets, renderer, id, sky, light, route) {
   const root = new T.Group();
   scene.add(root);
   const cache = new Map(),
@@ -148,7 +148,7 @@ function terrain(scene, assets, renderer, id, sky, light) {
       // Dark seal and intermittent drainage grates between track and shoulder.
       strip(mat(0x454443), d, e, s * 7, s * 7.36, 0, -0.02);
       if (d % 24 === 0) strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
-      if (!land || shore(d, id) < 0.93) {
+      if (!land || shore(d, id, route) < 0.93) {
         // Underside of the viaduct, supported on tapered concrete piers.
         strip(mat(0xa49d89), d, e, s * 8.12, s * 8.12, -0.06, -0.85);
         strip(mat(0x645f56), d, e, s * 8.12, s * 7.7, -0.85, -1.3);
@@ -221,12 +221,12 @@ function terrain(scene, assets, renderer, id, sky, light) {
   }
   const water = ocean(scene, id, sky);
   road.userData.clock = water;
-  banks(scene, assets, point, id);
-  const trees = landscaping(scene, assets, point, id);
+  banks(scene, assets, point, id, route);
+  const trees = landscaping(scene, assets, point, id, route);
   assets.canopy = road.userData.canopy = canopyMap(id, trees, point, light);
-  landmarks(scene, root, id, point, mat, assets);
-  if (id === 0) raceDetails(root, point, mat);
-  for (const d of id === 0 ? stations : []) {
+  landmarks(scene, root, id, point, mat, assets, route);
+  if (route.scene === "bay") raceDetails(root, point, mat);
+  for (const d of route.scene === "bay" ? stations : []) {
     const base = point(d, 34, -7);
     const g = new T.SphereGeometry(1, 36, 16);
     g.scale(17, base.y + 16.6, 15);
@@ -338,11 +338,13 @@ function terrain(scene, assets, renderer, id, sky, light) {
 }
 export async function circuit(
   canvas,
-  id = 0,
+  routeIndex = 0,
   laps = 2,
   previous = null,
   options = preferences(null),
 ) {
+  const route = circuits[routeIndex],
+    id = route.biome ?? routeIndex;
   const assets = await loadCoast(id);
   const renderer =
     previous?.renderer ??
@@ -354,7 +356,7 @@ export async function circuit(
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.12, 850);
   previous?.dispose();
-  configure(id, laps);
+  configure(routeIndex, laps);
   const dome = atmosphere(scene, assets, id);
   scene.fog = new T.FogExp2(
     [0xb7d6e2, 0x95aabe, 0xe1a37b, 0x19294f][id],
@@ -412,6 +414,7 @@ export async function circuit(
     id,
     dome.material.map,
     light,
+    route,
   );
   scene.add(camera);
   const cabin = interior(camera),

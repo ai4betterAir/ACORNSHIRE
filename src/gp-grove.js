@@ -5,7 +5,8 @@ import { bankHeight, frontage, uphill, stations } from "./gp-landmarks.js";
 
 // Use real limbs for the foreground silhouettes. The leaf clusters cross at
 // several angles so passing a trunk does not turn the entire tree with the car.
-export function grove(scene, assets, point, id, trees) {
+import { reserved } from "./gp-venues.js";
+export function grove(scene, assets, point, id, trees, route) {
   const trunks = [],
     crowns = [],
     rocks = [];
@@ -90,7 +91,8 @@ export function grove(scene, assets, point, id, trees) {
     );
   }
   for (let d = 0; d < lap; d += 4) {
-    const h = bankHeight(d, id);
+    if (reserved(route, d)) continue;
+    const h = bankHeight(d, id, route);
     if (h < 0.37) continue;
     if (id === 1) {
       if (d % 24 === 0 && frontage(d, id) > 0.42)
@@ -127,7 +129,7 @@ export function grove(scene, assets, point, id, trees) {
       }
     }
   }
-  if (id === 0) {
+  if (id === 0 && route?.biome == null) {
     for (const d of [...stations, 442, 878]) {
       const core = point(d, 34);
       for (let j = 0; j < 48; j++) {

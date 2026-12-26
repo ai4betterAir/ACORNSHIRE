@@ -6,7 +6,7 @@ Acorn Shire is a community games collection from Acorn & Shine. The home page fe
 
 | Game | How to play |
 | --- | --- |
-| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive six cars across four circuits, race a friend or complete the 16-level solo Cup. |
+| [Coastline GP](https://ai4betterair.github.io/ACORNSHIRE/gp.html) | Drive nine cars across eight circuits, race a friend or complete the 24-level solo Cup. |
 | [Tic-Tac-Toe](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=tic) | Connect three symbols in a row. |
 | [Four in a Row](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=four) | Drop counters to make a line of four. |
 | [Memory Match](https://ai4betterair.github.io/ACORNSHIRE/play.html?game=memory) | Turn over two cards each turn and collect pairs. |
@@ -243,7 +243,7 @@ Select Rookie, Club or Expert in Settings for quick races. Apex, Comet and Reef 
 
 ### Circuits and progression
 
-The four track cards show the concept artwork. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The original routes and boost pads remain in place. Earlier best times are retained, although the handling model has changed.
+The original four track cards show concept artwork. The four new cards show the game engine’s rendering of each track. In the race, tyre marks follow the bends, kerbs mark the apexes and a lower chase camera adjusts for screen shape and vehicle height. The original routes and boost pads remain in place. Earlier best times are retained, although the handling model has changed.
 
 | Circuit | Roadside details |
 | --- | --- |
@@ -251,15 +251,19 @@ The four track cards show the concept artwork. In the race, tyre marks follow th
 | Alpine Crest | Layered granite slopes, lakeside fir stands, mountain lodges and gondola crossings |
 | Copper Canyon | Eroded sandstone, juniper, yucca, pit garages and open reservoir viaducts in late sunlight |
 | Midnight Quay | Brick warehouses, a cable-stayed crossing, warm street lights, cold floodlights and broken reflections on wet asphalt |
+| Skyspan Bay (1.68 km) | Twin cable-stayed crossings, sailboats and palm-lined shore |
+| Cedar Pass (1.84 km) | Two climbs, three open-sided avalanche galleries and suspended gondolas |
+| Sunstone Circuit (1.96 km) | Covered grandstands, glazed pit garages and a ridge of wind turbines |
+| Prism Marina (2.04 km) | Cyan and pink illuminated arches and two observation wheels |
 
 The road uses variable surface roughness, grain, tyre polish and repair seams. Car shadows follow each driver and respect split-screen visibility. Foreground trees combine 3D trunks and branches with crossed foliage. Distant foliage uses lighter textured planes. The water blends reflections into the panorama with distance, and the roadway uses a separate wet shader at night.
 
-Use **Tracks** to select Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) or Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. Levels 9–12 introduce wet clean driving, a timed lap in mist, a peak speed target on dust and a wet podium with a boost target. Levels 13–16 combine time, control, boosts and finishing position over three laps. Win the final rain race at Midnight Quay with six or more boosts and at most three rail hits. Each new level unlocks a wheel finish, stripe or light colour. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
+Use **Tracks** to select any circuit immediately, including Lighthouse Loop (1.2 km), Alpine Crest (1.4 km), Copper Canyon (1.6 km) and Midnight Quay (1.8 km). Each quick race covers two laps. The **Cup** starts with four one-lap challenges. Its second round adds two-lap goals for clean driving, boosts, finishing position and a championship win. Levels 9–12 introduce wet clean driving, a timed lap in mist, a peak speed target on dust and a wet podium with a boost target. Levels 13–16 combine time, control, boosts and finishing position over three laps. Win the Level 16 rain race at Midnight Quay with six or more boosts and at most three rail hits. Levels 17–20 use the four new circuits for two laps each. Levels 21–24 use the same routes for three laps with rain, mist or dust. Collect at least two boosts on **each lap** in Crosswind. The final, Marina Masters, requires first place, eight boosts and at most three rail hits. Each event unlocks a part. The level card shows the goal before each race. Finish a level to open the next one. You can retry or replay a level at any time.
 
-**Designs** shows the original front and rear artwork for all six cars. Choose a model to see the playable 3D version. The Marlin has ruby paint and graphite stripes. The Ridgeline has teal bodywork, an ivory roof, amber roof lights, a roll bar and a strapped spare. The Vortex has a pearl silver finish, teal accents, a carbon wing and a finned diffuser.
+**Designs** shows the original front and rear artwork for the original six cars. The Sable V8, Tern XR and Lucent LM previews are front and rear 3D renders. Choose a model to see the playable 3D version. The Marlin has ruby paint and graphite stripes. The Ridgeline has teal bodywork, an ivory roof, amber roof lights, a roll bar and a strapped spare. The Vortex has a pearl silver finish, teal accents, a carbon wing and a finned diffuser.
 
 The Kestrel R rally hatch pairs azure paint, white wheels and a white bonnet stripe with a high rear wing. The Skyrill S has a gold long-tail body, graphite wheels and a V-shaped rear light. The open Solara RS has violet bodywork, bronze rims, twin roll hoops and a transparent windscreen.
 
-**Accessories** changes wheel finish, stripes, rear aero, lights, trim and spokes. The seventh menu on the Kestrel changes its roof scoop. On the Skyrill it changes rim, brake and sill accents. On the Solara it changes the upholstery between caramel, espresso and ivory. All three choices in each of these menus are available immediately. Win Cup levels to unlock more common parts. Each player can keep a separate setup for each of the six cars. Use **Factory look** to restore only the selected car's original paint and parts. Changes save automatically and have no effect on top speed, acceleration or grip. The garage saves setups, completed levels and best solo times by Cup event or quick-race circuit and weather in this browser under `shire.gp.cup.1`. The first load imports your earlier Lighthouse Loop best. Clearing browser data removes local progress.
+**Accessories** changes wheel finish, stripes, rear aero, lights, trim and spokes. The seventh menu on the Kestrel changes its roof scoop. On the Skyrill it changes rim, brake and sill accents. On the Solara it changes the upholstery between caramel, espresso and ivory. The Sable V8 has a choice of roof finishes, the Tern XR can carry a basket and the Lucent LM has an adjustable dorsal fin. These options are available immediately. Win Cup levels to unlock more common parts. Each player can keep a separate setup for each of the nine cars. Use **Factory look** to restore only the selected car's original paint and parts. Changes save automatically and have no effect on top speed, acceleration or grip. The garage saves setups, completed levels and best solo times by Cup event or quick-race circuit and weather in this browser under `shire.gp.cup.1`. The first load imports your earlier Lighthouse Loop best. Clearing browser data removes local progress.
 
 The automated Cup test replays steering inputs derived from the track and physics, checks a failed attempt, then verifies each level and accessory unlock. It reloads the game to check persistence and completes split-screen races on the additional tracks. Run the tests from the repository root with Node installed.

@@ -3,7 +3,9 @@ import { surface, loft, mirror, part } from "./gp-parts.js";
 
 // Body stations [lengthwise position, half width, deck height, shoulder height].
 // The axle coordinates also drive the arch openings and suspension assemblies.
+import { masters, mastersDetails } from "./gp-masters.js";
 export const designs = {
+  ...masters,
   1: {
     base: 0.176,
     track: 0.939,
@@ -432,6 +434,7 @@ function aeroKit({ index, kit, body, rear, lip, trim, enamel, line, b }) {
   }
 }
 export function buildDetails(ctx) {
+  if (masters[ctx.index]) return mastersDetails(ctx);
   const {
     index,
     kit,

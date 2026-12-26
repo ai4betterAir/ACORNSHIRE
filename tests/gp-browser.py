@@ -138,23 +138,23 @@ def cup_test(b,name,w,h):
  if late:
   # An isolated returning player's local profile. New levels are driven with the public UI.
   p.add_init_script('''if(!localStorage.getItem('shire.gp.cup.1')){
-    localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:8,times:{'0-2':82},drivers:[{car:1,color:1,kit:[3,0,0,0,0,0,0]}]}));
+    localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:16,times:{'0-2':82},drivers:[{car:6,color:6,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=9');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=9'
+ p.goto(base+'gp.html?v=10');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=10'
  if late:
-  assert text('#cup')=='Cup 8/16'
+  assert text('#cup')=='Cup 16/24'
   click('#fit')
   assert p.locator('#part0').input_value()=='3',p.locator('#part0').input_value()
-  assert p.locator('#part0 option').nth(5).evaluate('e=>e.disabled')
+  assert p.locator('#part0 option').nth(8).evaluate('e=>e.disabled')
   click('#doneKit')
   click('#cup')
-  assert p.locator('#route9').is_disabled()
+  assert p.locator('#route17').is_disabled()
   capture('Cup-continued')
-  click('#route8');wait()
+  click('#route16');wait()
   click('#settings')
-  assert p.locator('#weather').is_disabled() and p.locator('#weather').input_value()=='Rain'
+  assert p.locator('#weather').is_disabled() and p.locator('#weather').input_value()=='Clear'
   click('#apply')
  else:
   click('#fit')
@@ -163,8 +163,10 @@ def cup_test(b,name,w,h):
   click('#doneKit')
   click('#cup');assert p.locator('#route1').is_disabled();click('#route0');wait()
  for n,run in enumerate(scripts):
-  if late and n<8:continue
-  if n:click('#next')
+  if late and n<16:continue
+  if n and (not late or n!=16):
+   delta=run['car']-scripts[n-1]['car']
+   for _ in range(abs(delta)):click('#next' if delta>0 else '#prev')
   assert 'level '+str(n+1) in text('#go'),text('#go')
   assert p.evaluate('()=>document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight+1')
   if n==2:
@@ -177,42 +179,42 @@ def cup_test(b,name,w,h):
   p.evaluate("alignClock()")
   click('#go')
   assert text('.telemetry span')=='LV '+str(n+1)
-  assert text('.telemetry b')==(['CLEAR']*8+['RAIN','MIST','DUST','RAIN','CLEAR','RAIN','DUST','RAIN'])[n]
-  if shots and n>=8:
-   mark=[35,43,42,45,36,51,42,39][n-8]
+  assert text('.telemetry b')==run['weather'].upper()
+  if shots and n>=16:
+   mark=[35,47,39,43,53,40,52,51][n-16]
    p.evaluate("args=>drive(...args)",[run['script'],True,mark])
    assert int(text('.speed b'))>0
    capture('Level-%02d'%(n+1))
    p.evaluate("args=>drive(...args)",[run['script'][mark:],True,-1,True])
   else:p.evaluate("args=>drive(...args)",[run['script'],n!=4,-1])
   assert p.locator('#box').is_visible(),(n,text('.hud'),text('.speed'),errors)
-  assert text('#box h2')==('Cup champion!' if n==15 else 'Level complete!'),(n,text('#box h2'),text('#info'))
+  assert text('#box h2')==('Cup champion!' if n==23 else 'Level complete!'),(n,text('#box h2'),text('#info'))
   assert 'Unlocked' in text('#info')
   assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).completed")==n+1
-  if n==15:capture('Cup-champion')
+  if n==23:capture('Cup-champion')
   print(name,'Cup',n+1,'goal + reward PASS',flush=True)
   if n<len(scripts)-1:click('#actions button:first-child');wait()
   else:click('#actions button:last-child');wait()
  p.reload();wait()
- assert text('#cup')=='Cup 16/16'
+ assert text('#cup')=='Cup 24/24'
  if late:
   assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length")==8
   assert p.evaluate("JSON.parse(localStorage['shire.gp.cup.1']).times['0-2']")==82
   click('#settings')
   assert p.locator('#weather').input_value()=='Dust' and p.locator('#skill').input_value()=='Expert'
   click('#apply');click('#fit')
-  for key,value in [('part0','7'),('part1','6'),('part3','5')]:
+  for key,value in [('part0','9'),('part1','8'),('part3','6'),('part4','5'),('part5','4')]:
    el=p.locator('#'+key)
    assert not el.locator('option').nth(int(value)).evaluate('e=>e.disabled')
    el.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))}",value)
   click('#doneKit')
   capture('Final-rewards')
   assert not errors,errors[:4]
-  print(name,'returning driver, levels 9–16, rewards and reload PASS',flush=True)
+  print(name,'returning driver, levels 17–24, rewards and reload PASS',flush=True)
   p.close()
   return
- assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length") == 16
- for _ in range((len(scripts)-1)%6):click('#prev')
+ assert p.evaluate("Object.keys(JSON.parse(localStorage['shire.gp.cup.1']).times).filter(k=>k.startsWith('cup-')).length") == 24
+ for _ in range(scripts[-1]["car"]):click('#prev')
  assert text('#name')=='Marlin GT'
  click('#fit');assert p.locator('#part0').input_value()=='1'
  for g in range(6):
@@ -222,13 +224,13 @@ def cup_test(b,name,w,h):
  p.reload();wait();click('#fit')
  assert all(p.locator('#part'+str(g)).input_value()=='3' for g in range(6))
  click('#doneKit');click('#split')
- for n in [1,2,3]:
+ for n in [1,2,3,4,5,6,7]:
   click('#routes');click('#route'+str(n));wait()
   assert 'Personal best' not in text('#record')
   click('#go');click('#go')
   assert p.locator('.view').count()==2
   p.keyboard.down('ArrowUp');p.keyboard.down('w')
-  p.evaluate('tick(800)');p.keyboard.up('ArrowUp');p.keyboard.up('w')
+  p.evaluate('tick(1250)');p.keyboard.up('ArrowUp');p.keyboard.up('w')
   assert 'wins' in text('#box h2') or 'heat' in text('#box h2')
   click('#actions button:last-child');wait()
   print(name,'split',n+1,'PASS',flush=True)
@@ -244,11 +246,12 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=9')
+ p.goto(base+'gp.html?v=10')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
   point=p.locator(s).evaluate("""e=>{
+    e.scrollIntoView({block:"nearest"});
     const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
     if(r.top<0||r.bottom>innerHeight+1||r.right>innerWidth+1||r.left<0||!e.contains(document.elementFromPoint(x,y)))return null;
     return [x,y]}""")
@@ -262,10 +265,10 @@ def studio_test(b,name,w,h):
  def prefs():return p.evaluate("JSON.parse(localStorage.getItem('shire.gp.cup.1')).drivers[0]")
  wait()
  p.evaluate("document.fonts.ready")
- cars=[('Marlin GT',0,0,0),('Kestrel R',1,1,1),('Skyrill S',2,2,2),('Solara RS',3,5,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3)]
- indexes=[1,2,3] if os.getenv('SERIES_ONLY') else range(6)
- tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay']
- surfaces=['villa','lodge','workshop','warehouse']
+ cars=[('Marlin GT',0,0,0),('Kestrel R',1,1,1),('Skyrill S',2,2,2),('Solara RS',3,5,0),('Ridgeline X',4,3,2),('Vortex P1',5,4,3),('Sable V8',6,6,4),('Tern XR',7,7,5),('Lucent LM',8,8,7)]
+ indexes=[1,2,3] if os.getenv('SERIES_ONLY') else range(len(cars))
+ tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay','Skyspan Bay','Cedar Pass','Sunstone Circuit','Prism Marina']
+ surfaces=['villa','lodge','workshop','warehouse']*2
  current=0
  for i in indexes:
   car,index,color,route=cars[i]
@@ -273,7 +276,7 @@ def studio_test(b,name,w,h):
    current=route
    press('#routes')
    p.evaluate('Promise.all(Array.from(document.querySelectorAll("#box img"),i=>i.decode()))')
-   assert p.locator('#box img').count()==4
+   assert p.locator('#box img').count()==8
    p.locator('#route'+str(route)).evaluate('el=>el.click()')
    wait()
   assert tracks[route].upper() in p.locator('#where').text_content()
@@ -293,7 +296,7 @@ def studio_test(b,name,w,h):
   pick(0,1)
   pick(3,1)
   pick(5,1)
-  extra=index in (1,2,3)
+  extra=index in (1,2,3,6,7,8)
   if extra:pick(6,2)
   assert prefs()['kit']==[1,0,0,1,0,1]+([2] if extra else [])
 
@@ -312,7 +315,7 @@ def studio_test(b,name,w,h):
   snap('race'+str(index))
   p.keyboard.up('ArrowDown')
   p.keyboard.up('ArrowRight')
-  p.evaluate('tick(850)')
+  p.evaluate('tick(1200)')
   p.keyboard.up('ArrowUp')
   assert p.locator('#box h2').text_content() in ('Race complete','You won!')
   press('#actions button:last-child')
@@ -356,8 +359,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=9',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=9'
+ p.goto(base+'gp.html?v=10',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=10'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -375,7 +378,7 @@ def track_test(b,name,w,h):
    p.screenshot(path=dest)
  ready()
  p.evaluate('document.fonts.ready')
- tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay']
+ tracks=['Lighthouse Loop','Alpine Crest','Copper Canyon','Midnight Quay','Skyspan Bay','Cedar Pass','Sunstone Circuit','Prism Marina']
  cars=['Marlin GT','Kestrel R','Skyrill S','Solara RS','Ridgeline X','Vortex P1']
  for i,(track,car) in enumerate([(0,0),(0,3),(1,1),(2,2),(2,4),(3,5)]):
   if i in [2,3,5]:

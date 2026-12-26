@@ -167,11 +167,12 @@ function wheelSet(
     circular(caliper, 0.046, 0.161, 0.014);
     circular(lip, 0.031, 0.171, 0.015);
   }
-  const spokes = [hatch ? 12 : truck ? 8 : hyper ? 9 : 5, 6, 12, 7][style];
+  const spokes = [hatch ? 12 : truck ? 8 : hyper ? 9 : 5, 6, 12, 7, 10][style];
   for (let i = 0; i < spokes; i++) {
     const a = (i * TAU) / spokes;
     for (const branch of style === 1 ||
     style === 3 ||
+    style === 4 ||
     (!style && (truck || hatch))
       ? [0]
       : sides) {
@@ -1164,6 +1165,35 @@ export function coachwork(ctx) {
           20,
         );
       }
+    if (extras === 4) {
+      for (const z of [-0.75, 0.75])
+        b(
+          lip,
+          s * 1.039,
+          base + 0.085,
+          z,
+          0.043,
+          0.169,
+          0.411,
+          0.018,
+        ).rotation.x = z * 0.33;
+      b(brass, s * 1.04, base + 0.009, 0, 0.045, 0.046, 1.913, 0.015);
+    }
+    if (extras === 5) {
+      const y = base + 0.108;
+      b(trim, s * 0.651, y, front - 0.008, 0.377, 0.137, 0.179, 0.04);
+      for (let q = -1; q <= 1; q++)
+        b(
+          led,
+          s * 0.651 + q * 0.106,
+          y,
+          front - 0.102,
+          0.083,
+          0.072,
+          0.017,
+          0.008,
+        );
+    }
     if (extras === 3)
       for (let i = 0; i < 3; i++) {
         b(
@@ -1305,7 +1335,7 @@ export function coachwork(ctx) {
   const raceCar = index === 2 || hyper;
   const width = raceCar ? 0.32 : 0.462;
   const px = raceCar ? -0.538 : 0,
-    py = [0.537, 0.724, 0.481, 0.468, 0.831, 0.476][index];
+    py = [0.537, 0.724, 0.481, 0.468, 0.831, 0.476, 0.662, 0.586, 0.321][index];
   const plane = zAt(px, rear) + (raceCar ? 0.088 : 0.037);
   b(lip, px, py, plane - 0.038, width + 0.053, 0.148, 0.102, 0.021);
   b(chrome, px, py, plane + 0.014, width, 0.119, 0.006);
@@ -1321,7 +1351,7 @@ export function coachwork(ctx) {
       0.008,
     ).rotation.z = -0.32;
   // Two stamped numbers in a compact seven-segment face.
-  const number = ["07", "24", "38", "46", "55", "91"][index];
+  const number = ["07", "24", "38", "46", "55", "91", "68", "32", "86"][index];
   const glyph = [
     "abcdef",
     "bc",

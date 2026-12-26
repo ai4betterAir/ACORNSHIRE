@@ -166,7 +166,7 @@ export function frameCamera(camera, p, options, point, bend, state, dt) {
   const speed = p.v / 65;
   if (["Bonnet", "Cockpit"].includes(options.camera)) {
     const inside = options.camera === "Cockpit";
-    const level = [1.15, 1.34, 1.06, 1.12, 1.69, 1.03][p.car];
+    const level = [1.15, 1.34, 1.06, 1.12, 1.69, 1.03, 1.18, 1.43, 1.04][p.car];
     const x = p.x - (inside ? 0.27 : 0);
     camera.fov = clamp(64 / a, 62, 83) + speed * 4;
     camera.position.copy(

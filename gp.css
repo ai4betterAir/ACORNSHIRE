@@ -1552,3 +1552,9 @@ header {
     font-size: 14px;
   }
 }
+/* Keep all nine paints in one row, even on narrow split-screen devices. */
+#paint button {
+  max-width: 9.4%;
+  height: auto;
+  aspect-ratio: 1;
+}
