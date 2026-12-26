@@ -3,9 +3,10 @@ import { cars } from "./gp-model.js";
 import { part, box } from "./gp-parts.js";
 export function instruments(cabin) {
   const c = document.createElement("canvas");
-  c.width = 960;
-  c.height = 300;
+  c.width = 1440;
+  c.height = 450;
   const ctx = c.getContext("2d");
+  ctx.scale(1.5, 1.5);
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.minFilter = T.LinearFilter;
@@ -95,6 +96,9 @@ export function instruments(cabin) {
       Math.floor(p.tyres.temperature),
       Math.floor(p.tyres.rotor),
       Math.round(p.gear.damage * 100),
+      Math.round(p.tyres.plane * 10),
+      Math.round(p.throttle * 10),
+      p.pit?.tyre,
       p.car,
       gear,
       Math.round(rpm / 50),
@@ -147,7 +151,29 @@ export function instruments(cabin) {
         label(802, 252, Math.floor(p.tyres.rotor) + "°C", 53);
       } else gauge(802, speed / 240, 240, "KM/H", tone);
     }
-    label(480, 48, cars[p.car].name.toUpperCase(), 30, tone);
+    for (const x of [307, 647]) {
+      const value = x === 307 ? Number(p.brake) : p.throttle;
+      ctx.fillStyle = "#192f46";
+      ctx.fillRect(x, 98, 10, 106);
+      ctx.fillStyle = x === 307 ? "#f85342" : tone;
+      ctx.fillRect(x, 204 - 106 * value, 10, 106 * value);
+    }
+    const warning =
+      p.tyres.plane > 0.15
+        ? "AQUAPLANING"
+        : p.tyres.rotor > 500
+          ? "BRAKE TEMP"
+          : p.gear.damage > 0.58
+            ? "BODY DAMAGE"
+            : "";
+    label(
+      480,
+      48,
+      warning || cars[p.car].name.toUpperCase(),
+      30,
+      warning ? "#ff9b54" : tone,
+    );
+    if (p.pit) label(568, 274, p.pit.tyre.toUpperCase(), 19, tone);
     for (let i = 0; i < 24; i++) {
       ctx.fillStyle =
         i > rev * 24
@@ -164,7 +190,7 @@ export function instruments(cabin) {
     label(435, 229, "KM/H", 26);
     label(589, 224, "GEAR", 23);
     label(
-      480,
+      p.pit ? 427 : 480,
       275,
       p.gear.sliding
         ? "DRIFT"

@@ -58,7 +58,13 @@ export function travel(p, k, dt, crest = 0) {
           end * longitudinal * 0.0022 -
           vertical * 0.004);
     const error = target - state.stroke[i];
-    const spring = omega * omega * error - 1.43 * omega * state.velocity[i];
+    // Rising-rate bump stops and stronger damping on rebound.
+    const velocity = state.velocity[i];
+    const stop = Math.max(0, Math.abs(state.stroke[i]) - 0.077);
+    const compression = velocity > 0;
+    const spring =
+      omega * omega * (error - Math.sign(state.stroke[i]) * stop * 1.85) -
+      (compression ? 1.31 : 1.57) * omega * velocity;
     state.velocity[i] += spring * dt;
     const height = (state.stroke[i] = limit(
       state.stroke[i] + state.velocity[i] * dt,
@@ -139,6 +145,7 @@ export function contacts(field, lap, dt) {
               p,
               side ? (sx * direction > 0 ? 3 : 2) : sz * direction > 0 ? 0 : 1,
               impact,
+              (side ? -dz : ax) * direction * 0.5,
             );
           }
           p.contact = 0.39;

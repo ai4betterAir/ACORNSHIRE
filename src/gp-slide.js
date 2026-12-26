@@ -14,6 +14,7 @@ export function runningGear() {
     shock: 0,
     zone: 0,
     panels: [0, 0, 0, 0],
+    strikes: [0, 0, 0, 0],
     heat: 0,
     rearSlipDistance: 0,
   };
@@ -54,12 +55,19 @@ export function slideStep(p, input, curve, grip, dt, base) {
 }
 // Front, rear, left and right. Glancing rubs leave paint scuffs. Panel
 // deformation saturates so the wheel arches remain open even after a pile-up.
-export function damage(p, zone, speed) {
+export function damage(p, zone, speed, position) {
   if (!p.gear || speed <= 1.5 || p.done) return;
   const s = p.gear;
   const depth = clamp((speed - 1.5) * 0.052, 0.05, 0.68);
   s.shock = Math.min(1, depth * 1.8);
   s.zone = zone;
+  const impact = Number.isFinite(position)
+    ? clamp(position, zone < 2 ? -0.83 : -1.16, zone < 2 ? 0.83 : 1.16)
+    : zone < 2
+      ? clamp(p.dx * 0.095 + Math.sin(p.d * 0.47) * 0.31, -0.83, 0.83)
+      : clamp(p.dx * 0.073 + Math.cos(p.d * 0.23) * 0.65, -1.16, 1.16);
+  s.strikes[zone] +=
+    ((impact - s.strikes[zone]) * depth) / (s.panels[zone] + depth);
   s.panels[zone] += depth * (1 - s.panels[zone]);
   s.damage = Math.min(1, s.panels.reduce((sum, n) => sum + n, 0) * 0.7);
   s.rate *= 0.35;

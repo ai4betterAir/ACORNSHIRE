@@ -83,7 +83,15 @@ function lacquer(material, panorama, glass, model, livery = 0) {
       : `
 
     float fleck=fract(sin(dot(floor(chassis*490.),vec3(21.43,37.61,47.02)))*17453.3);
-    outgoingLight*=.978+.045*fleck;
+    // Body-space microflakes use a derivative fade to avoid distant sparkle.
+    float detail=1.-smoothstep(.0015,.016,length(fwidth(chassis)));
+    float flake2=fract(sin(dot(floor(chassis*1100.),vec3(73.2,17.28,19.68)))*27143.);
+    float glint=pow(max(0.,dot(r,normalize(vec3(-.33,.75,.48)))),42.);
+    outgoingLight*=.982+.032*fleck+detail*(flake2-.5)*.056;
+    outgoingLight+=vec3(1.,.91,.8)*glint*(.24+detail*.34*fleck);
+    float ribbon=exp(-abs(r.y-.19-.042*sin(7.*r.x))*47.);
+    outgoingLight+=ribbon*(.032+.12*angle)*skyGrade(vec3(.76,.87,.97));
+    outgoingLight+=detail*pow(flake2,19.)*sceneryColor*.142;
     outgoingLight+=vec3(.078,.087,.091)*smoothstep(.976,1.,fleck)*max(r.y,0.);
     // The clear coat picks up narrow horizon highlights as the car turns.
     outgoingLight*=.51+.38*smoothstep(.19,.8,chassis.y);
@@ -178,7 +186,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   glass.opacity = 0.39;
   glass.forceSinglePass = true;
   const cell = tub(index, paint[shade], kit);
-  root.add(cell.root);
+  body.add(cell.root);
   cell.root.visible = index !== 3;
   const lip = mat(0x171c21, 0.26, 0.49),
     brass = mat(0xdf9033, 0.34, 0.45);

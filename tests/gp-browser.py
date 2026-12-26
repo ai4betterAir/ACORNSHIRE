@@ -35,7 +35,7 @@ def run(b,name,w,h):
  p.on('console',lambda e:errors.append(e.text[:120]) if e.type=='error' else None)
  p.goto(base)
  p.wait_for_selector('article[data-id=gp] a')
- assert p.locator('article').count()==6
+ assert p.locator('article').count()==7
  p.add_init_script(clock)
  p.locator('article[data-id=gp] a').click()
  p.wait_for_selector('#paint button',state='attached')
@@ -141,8 +141,8 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:24,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=18');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
+ p.goto(base+'gp.html?v=20');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
  if late:
   assert text('#cup')=='Cup 24/32'
   click('#fit')
@@ -248,7 +248,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=18')
+ p.goto(base+'gp.html?v=20')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -362,8 +362,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=18',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
+ p.goto(base+'gp.html?v=20',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -481,7 +481,7 @@ def drift_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:600]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=18')
+ p.goto(base+'gp.html?v=20')
  p.wait_for_function('!!document.querySelector("#paint button")',polling=100)
  def click(s):p.locator(s).evaluate('el=>el.click()')
  def read(s):return p.locator(s).text_content()
@@ -603,9 +603,9 @@ def endurance_test(b,name,w,h):
  def snap(tag):
   if os.getenv("GP_SHOTS"):p.screenshot(path=Path(os.environ["GP_SHOTS"])/(tag+"-"+name+".png"))
   assert not errors,errors[:2]
- p.goto(base+'gp.html?v=18')
+ p.goto(base+'gp.html?v=20')
  wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=18'
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
  press('#insideCar')
  for j,label in enumerate(['Cutaway','Seats','Pedals','Controls']):
   if j:press('#presets button:nth-child('+str(j+1)+')')
@@ -676,6 +676,8 @@ def endurance_test(b,name,w,h):
    assert text('#filmLabel')=='RACE REPLAY' and p.locator('#replay').is_visible()
    p.evaluate("tick(7)")
    snap('Finish')
+   press('#keepFilm')
+   p.wait_for_function("document.getElementById('keepFilm').textContent==='Saved'",polling=180)
    press('#whole')
    p.evaluate("tick(23)")
    press('#playFilm')
@@ -710,11 +712,100 @@ def endurance_test(b,name,w,h):
   press('#actions button:first-child')
  p.reload();wait()
  assert text('#cup')=='Cup 0/32'
+ press('#historyGP')
+ p.wait_for_function("!!document.querySelector('.watchRace')",polling=150)
+ assert 'Docklight' in text('.watchRace') and text('.career div:first-child b')=='4'
+ assert '40/40' in text('.scoreLine') and p.locator('.cups .earned').count()>=2
+ snap('Trophies')
+ press('#actions button:first-child')
  press('#cup');press('#actions button:first-child')
  assert '40/40' in text('#box h2') and 'Endurance champion' in text('#info')
  snap('Standings')
  print(name,'standings reload PASS',flush=True)
  p.close()
+
+def archive_test(b,name,w,h):
+ from pathlib import Path
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1,has_touch=touch,is_mobile=touch)
+ p.set_default_timeout(170000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('console',lambda e:errors.append(e.text[:1300]) if e.type=='error' else None)
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.add_init_script(clock)
+ def check():assert not errors,errors[:2]
+ def snap(label):
+  if os.getenv("GP_SHOTS"):p.screenshot(path=Path(os.environ["GP_SHOTS"])/(label+"-"+name+".png"))
+  check()
+ def wait(sel):
+  p.wait_for_function("sel=>!!document.querySelector(sel)?.offsetWidth",arg=sel,polling=160)
+  check()
+ def press(sel):
+  wait(sel)
+  point=p.locator(sel).evaluate("""el=>{
+   el.scrollIntoView({block:'nearest'});
+   const b=el.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
+   return el.contains(document.elementFromPoint(x,y))?[x,y]:null}""")
+  assert point,(sel,p.locator(sel).bounding_box())
+  if touch:p.touchscreen.tap(*point)
+  else:p.mouse.click(*point)
+  check()
+ def tick(n):p.evaluate('n=>tick(n)',n);check()
+ def label(sel):return p.locator(sel).text_content()
+ p.goto(base+'gp.html?v=20')
+ wait('#paint button');snap("Garage")
+ press("#settings")
+ p.locator('#time').select_option('Day to night')
+ press("#apply")
+ press('#go')
+ tick(16);p.keyboard.down('ArrowUp')
+ tick(39);snap('Morning')
+ tick(600);p.keyboard.up('ArrowUp')
+ assert label('#box h2') in ['Race complete','You won!']
+ press('#actions button:nth-last-child(2)')
+ press('#keepFilm')
+ p.wait_for_function("['Saved','Retry save'].includes(document.getElementById('keepFilm').textContent)",polling=200)
+ assert label('#keepFilm')=='Saved',(errors,label('#filmMessage'))
+ print(name,'saved race PASS',flush=True)
+ press('#results');press('#actions button:last-child')
+ before=p.evaluate("localStorage['shire.gp.career.1']")
+ p.reload();wait('#paint button')
+ press('#historyGP');wait('.watchRace')
+ assert 'Lighthouse' in label('.watchRace') and label('.career div:first-child b')=='1'
+ snap('Archive')
+ press('.watchRace');wait('#playFilm')
+ assert label('#results')=='My races'
+ def seek(f):
+  p.locator('#scrub').evaluate("(el,f)=>{el.value=Number(el.max)*f;el.dispatchEvent(new Event('input'))}",f)
+  check()
+ seek(.49);snap('Sunset')
+ seek(.90);snap('Night')
+ seek(.07)
+ press('#filmCam')
+ assert not p.locator('#video').is_disabled()
+ p.on('download',lambda download:print("download",download.suggested_filename,flush=True))
+ with p.expect_download(timeout=160000) as video:
+  press('#video')
+  assert 'Stop' in label('#video'),label('#filmMessage')
+  print(name,'video started',flush=True)
+  p.wait_for_function("parseFloat(document.querySelector('#video').textContent.split('·')[1])>=0.5",polling=100,timeout=120000)
+  if 'Stop' in label('#video'):press('#video')
+  p.wait_for_timeout(1100)
+  print(name,'video requested',label('#filmMessage'),label('#video'),errors[:1],flush=True)
+ clip=video.value.path()
+ assert clip.stat().st_size>1000,clip
+ if os.getenv('GP_SHOTS'):video.value.save_as(Path(os.environ['GP_SHOTS'])/(name+'-'+video.value.suggested_filename))
+ print(name,'clip',video.value.suggested_filename,clip.stat().st_size,flush=True)
+ press('#results')
+ if p.locator('#replay').is_visible():press('#results')
+ wait('.watchRace')
+ assert p.evaluate("localStorage['shire.gp.career.1']")==before
+ press('#savedFilms button:last-child');press('#actions button:last-child')
+ p.wait_for_function("document.querySelector('#savedFilms')?.textContent.includes('After a finish')",polling=150)
+ assert p.evaluate("localStorage['shire.gp.career.1']")==before
+ print(name,'day to night, replay reload, video export, delete and unchanged statistics PASS',flush=True)
+ check();p.close()
 
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
@@ -722,6 +813,9 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('ARCHIVE_ONLY'):
+    archive_test(b,*size)
+    continue
    if os.getenv('ENDURANCE_ONLY'):
     endurance_test(b,*size)
     continue

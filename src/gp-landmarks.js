@@ -231,6 +231,32 @@ export function landmarks(scene, root, id, point, mat, assets, route) {
     new T.MeshBasicMaterial({ color, side: T.DoubleSide });
   const led = light(0xf6faff),
     lamp = light(0xffc578);
+  // Window panes pick up the sky by day and warm interior light at dusk.
+  const panes = new T.MeshStandardMaterial({
+    color: 0x315369,
+    roughness: 0.14,
+    metalness: 0.66,
+    side: T.DoubleSide,
+  });
+  panes.onBeforeCompile = (shader) => {
+    shader.uniforms.dusk = scene.userData.lamps ??= { value: 0 };
+    shader.vertexShader =
+      "varying vec3 panePos;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\npanePos=position;",
+      );
+    shader.fragmentShader =
+      "uniform float dusk;varying vec3 panePos;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      float blind=sin(52.*panePos.y);
+      float room=step(.37,fract(sin(dot(floor(panePos.xz*.25),vec2(12.99,17.52)))*12351.));
+      outgoingLight+=vec3(1.,.59,.185)*smoothstep(.15,.84,dusk)*(.17+.83*room)*(.69+.15*blind);
+      #include <opaque_fragment>`,
+      );
+  };
   const faces = [],
     map = assets[["villa", "lodge", "workshop", "warehouse"][id]];
   map.anisotropy = 8;
@@ -350,6 +376,66 @@ export function landmarks(scene, root, id, point, mat, assets, route) {
         box(group, dark, 0, level + y, depth / 2 + 1.23, w, 0.063, 0.07);
     if (style === 3)
       box(group, lamp, 0, h - 0.27, depth / 2 + 0.1, w, 0.072, 0.1);
+    const steel = mat(0x80919b);
+    // Ground floor bays, door frames, threshold, drain pipes and roof vents.
+    for (const i of [-1, 0, 1]) {
+      const x = i * w * 0.316,
+        y = level * 0.465,
+        z = depth * 0.5;
+      box(group, panes, x, y, z + 0.045, w * 0.256, level * 0.722, 0.076);
+      for (const k of [-1, 0, 1])
+        box(
+          group,
+          trim,
+          x + k * w * 0.128,
+          y,
+          z + 0.116,
+          0.084,
+          level * 0.74,
+          0.102,
+        );
+      for (const f of [0.11, 0.69, 0.83])
+        box(group, trim, x, level * f, z + 0.13, w * 0.265, 0.074, 0.15);
+      box(group, cream, x, 0.12, z + 0.23, w * 0.27, 0.19, 0.48);
+      if (!i) box(group, steel, x + 0.14, y, z + 0.207, 0.043, 0.45, 0.041);
+    }
+    for (const side of [-1, 1]) {
+      box(
+        group,
+        steel,
+        side * (w * 0.5 - 0.33),
+        h * 0.498,
+        depth * 0.5 + 0.244,
+        0.115,
+        h,
+        0.126,
+      );
+      for (let k = 1; k < 4; k++)
+        box(
+          group,
+          trim,
+          side * (w * 0.5 - 0.33),
+          k * h * 0.24,
+          depth * 0.5 + 0.244,
+          0.165,
+          0.078,
+          0.159,
+        );
+      if (style >= 2) {
+        box(group, steel, side * w * 0.22, h + 0.49, 0, 1.8, 0.79, 1.68);
+        for (let k = 0; k < 6; k++)
+          box(
+            group,
+            dark,
+            side * w * 0.22,
+            h + 0.23 + k * 0.102,
+            0.85,
+            1.63,
+            0.048,
+            0.067,
+          );
+      }
+    }
     frontageDetails(group, style, w, h, depth, level, mat, lamp, led, route);
     for (const obj of [...group.children]) {
       obj.applyMatrix4(group.matrix);

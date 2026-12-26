@@ -83,6 +83,43 @@ export function pitBox(scene, position, orientation) {
         0.14,
       ).rotation.x = -0.32;
   }
+  // Suspended wheel guns. The upper rails stay fixed as each reel pays out.
+  const rigs = [];
+  for (const z of [-1.4, 1.4]) {
+    box(bay, graphite, 0, 3.28, z, 3.62, 0.15, 0.19);
+    box(bay, cyan, 0, 3.195, z, 3.06, 0.024, 0.06);
+    for (const side of [-1, 1]) {
+      const gun = new T.Group();
+      bay.add(gun);
+      const reel = new T.Group();
+      bay.add(reel);
+      reel.position.set(side * 1.55, 3.1, z);
+      rod(reel, gold, V(0, 0, -0.146), V(0, 0, 0.146), 0.147, 16);
+      rod(reel, graphite, V(0, 0, -0.158), V(0, 0, 0.158), 0.074, 16);
+      const cord = box(bay, rubber, 0, 0, 0, 0.039, 1, 0.039);
+      box(gun, gold, 0, 0, 0, 0.32, 0.152, 0.186, 0.031);
+      box(
+        gun,
+        graphite,
+        0.058,
+        -0.111,
+        0,
+        0.085,
+        0.239,
+        0.111,
+        0.02,
+      ).rotation.z = 0.18;
+      rod(gun, steel, V(-0.246, 0, 0), V(-0.114, 0, 0), 0.057, 12);
+      box(gun, cyan, 0, 0.034, 0.095, 0.159, 0.021, 0.006);
+      batch(gun);
+      batch(reel);
+      rigs.push({ gun, reel, cord, side, z });
+    }
+  }
+  const release = new T.MeshBasicMaterial({ color: 0xff4321 });
+  box(bay, graphite, 0, 3.04, -2.79, 1.35, 0.27, 0.25);
+  for (const x of [-0.45, -0.15, 0.15, 0.45])
+    rod(bay, release, V(x, 3.04, -2.69), V(x, 3.04, -2.61), 0.093, 14);
   batch(bay);
   batch(tools);
   const label = document.createElement("canvas");
@@ -115,9 +152,37 @@ export function pitBox(scene, position, orientation) {
         s.phase === "service" ||
         s.exit > 0 ||
         (s.phase === "booked" && s.target - p.d < 250));
+    const remaining = s?.phase === "service" ? s.remaining : 0;
+    const reach = toolReach(remaining);
+    release.color.set(
+      s?.phase === "service" && remaining < 0.63 ? 0x41ff93 : 0xff4321,
+    );
+    for (const { gun, reel, cord, side, z } of rigs) {
+      const x = side * (1.56 + 0.19 * Math.sin(reach * 3.14) - reach * 0.218);
+      gun.position.set(x, 2.67 - 2.04 * reach, z);
+      gun.scale.x = side;
+      gun.rotation.x = reach * Math.sin(remaining * 37) * 0.16;
+      reel.position.x = x;
+      reel.rotation.z = reach * 12;
+      cord.position.set(x, (3.1 + gun.position.y) / 2, z);
+      cord.scale.y = 3.1 - gun.position.y;
+    }
     tools.visible = s?.phase === "service";
     tools.scale.y = tools.visible ? 0.23 + 0.77 * lift(s.remaining) : 1;
   };
+}
+export function toolReach(t) {
+  const f = Math.min(
+    1,
+    Math.max(0, (5 - t) * 1.05),
+    Math.max(0, (t - 0.29) * 1.28),
+  );
+  return (
+    f *
+    f *
+    (3 - 2 * f) *
+    (1 - 0.37 * Math.max(0, 1 - Math.abs(t - 2.65) / 1.28))
+  );
 }
 export const lift = (t) => Math.min(1, (5 - t) * 1.6, t * 1.65);
 export function service(car, p) {

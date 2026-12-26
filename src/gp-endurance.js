@@ -185,6 +185,7 @@ export function pitStep(p, road, dt) {
     s.tyre = s.fit;
     p.gear.damage = 0;
     p.gear.panels.fill(0);
+    p.gear.strikes.fill(0);
     p.gear.shock = 0;
     p.tyres.temperature = 55;
     p.tyres.rotor = 75;

@@ -7,6 +7,7 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
     wheel.traverse((node) => {
       if (node.material) wheelMaterials.add(node.material);
     });
+  const strikes = { value: new T.Vector4() };
   const panels = { value: new T.Vector4() };
   const sides = { value: 0 };
   for (const mesh of body.children) {
@@ -25,9 +26,10 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
     material.onBeforeCompile = function (shader, renderer) {
       previous.call(this, shader, renderer);
       shader.uniforms.dents = panels;
+      shader.uniforms.strikes = strikes;
       shader.uniforms.roadFilm = sides;
       shader.vertexShader =
-        "varying vec3 panelXYZ; varying float bruise; uniform vec4 dents;\n" +
+        "varying vec3 panelXYZ; varying float bruise; uniform vec4 dents, strikes;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `
@@ -35,6 +37,15 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
        panelXYZ=position;
        float endDent=(position.z>0.?dents.y:dents.x)*smoothstep(1.51,2.22,abs(position.z));
        float sideDent=(position.x>0.?dents.w:dents.z)*smoothstep(.72,1.,abs(position.x))*(1.-smoothstep(.62,1.41,abs(position.z)));
+       float offsetX=position.x-(position.z>0.?strikes.y:strikes.x);
+       float offsetZ=position.z-(position.x>0.?strikes.w:strikes.z);
+       float localEnd=exp(-offsetX*offsetX*4.);
+       float localSide=exp(-offsetZ*offsetZ*2.4);
+       sideDent*=.6+localSide*.74;
+       endDent*=.63+localEnd*.71;
+       float buckle=sin(position.y*39.+offsetX*12.+offsetZ*7.);
+       transformed.z-=sign(position.z)*endDent*localEnd*(.048+.037*buckle);
+       transformed.x-=sign(position.x)*sideDent*localSide*(.036+.022*buckle);
        float fold=1.-smoothstep(.61,1.24,position.y);
        float crumple=sin(36.*position.y+7.*position.x)*sin(position.z*16.+position.x*3.);
        transformed.y+=endDent*endDent*(.051+.044*crumple)*smoothstep(.43,.8,position.y);
@@ -99,6 +110,11 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
            : ""
        }
        if(bruise>.008){
+          float gouge=smoothstep(.11,.58,bruise);
+          float foldLight=.65+.35*cos(32.*pc.y+10.*along+6.*bruise);
+          outgoingLight*=1.-.48*foldLight*gouge;
+          float scars=abs(fract((pc.y+.18*along+.02*sin(along*15.))*18.)-.5);
+          outgoingLight+=vec3(.23,.21,.19)*gouge*(1.-smoothstep(.0,.05,scars))*smoothstep(.16,.72,grit);
           float scrape=pc.y+.086*along+.009*sin(along*12.);
           float breakup=.65+.25*sin(along*8.4+pc.y*7.)+.16*cos(along*13.4-pc.y*16.);
           float spot=1.-smoothstep(.04,.95,abs(along+.42-.33*sin(pc.y*8.)));
@@ -116,6 +132,7 @@ export function bodyFinish(body, enamel, glass, lip, disc, wheels) {
     };
   }
   return (p, weather) => {
+    strikes.value.fromArray(p.gear.strikes);
     panels.value.fromArray(p.gear.panels);
     sides.value = Math.min(
       1,

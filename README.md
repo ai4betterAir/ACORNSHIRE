@@ -250,7 +250,17 @@ Rain increases the depth of standing water. At speed, crossing a deep patch temp
 
 After a local race, select **Replay & photo**. The opening shot follows the final eight seconds at half speed. Choose **Full race** to start at the grid, **Finish** to revisit the closing shot, or drag the timeline to pause at a particular moment. Cycle through Cinema, Chase, Front and High views, switch cars with the car number and change playback speed from 0.25× to 2×. With motion disabled the replay opens paused.
 
-**Photo** freezes the scene. Adjust orbit, height and distance, then select **Save PNG** to save the canvas without game controls. **Results** returns to the same standings without submitting a second finish. The silent replay uses sampled positions and reconstructed weather. It stays in memory until you leave the results or reload. Photos are saved only on request.
+**Photo** freezes the scene. Adjust orbit, height and distance, then select **Save PNG** to save the canvas without game controls. **Results** returns to the same standings without submitting a second finish. The silent replay uses sampled positions and reconstructed weather. Select **Save replay** before leaving the results to keep a race. It stores the race and car settings in IndexedDB on this device. Browsers with compression support use gzip. The garage’s **My races** button lists saved races, their sizes and dates. Select one to play it or choose Delete and confirm to remove it. Playback never awards extra points. Clearing site data removes local replays and progress. Private browsing and storage limits may prevent saving.
+
+**Video** records up to 30 seconds of the current replay view. Tap Stop to save a shorter clip. The game renders a WebM file at 20 frames per second until you select Stop, reach the finish or encounter the 30-second or 56 MB limit. Slower devices can take longer to export. Clips are silent and contain only the race canvas. Browsers without WebP canvas encoding can still use Save PNG.
+
+The trophy cabinet honours a first win, 100 km covered, the 32-level Cup and the Endurance title. Existing Cup and Endurance progress counts. Finishes, wins, podiums, distance, longest drift and pit stops count new solo results on this browser. Split-screen replays can be saved separately.
+
+### Lighting and vehicle details
+
+Select **Settings → Time of day → Day to night** in quick races. The sun moves as the first player's car completes two laps. Light passes through sunset around the halfway mark. The same distance sets the light when seeking through a saved replay. Shaded windows, lit rooms, roadside shrubs and secondary tree growth add depth to the circuits.
+
+Wheel camber responds to suspension travel. The dampers resist rebound more than compression and the bump stops stiffen near the end of travel. Brake rotors glow as they heat up. The cockpit shows throttle and brake bars, compound where available, and warnings for water, high brake temperatures and body damage. Vehicle contacts move the centre of the crease according to the impact offset. The pit rig lowers four wheel guns and retracts them before release.
 
 ### Camera, sound and graphics
 

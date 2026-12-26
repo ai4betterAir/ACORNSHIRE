@@ -53,6 +53,11 @@ export function climate(scene, sun, dome, id, road) {
         float vapor=skyMist(cloudUV)*.57+skyMist(cloudUV*2.4)*.29+skyMist(cloudUV*5.1)*.14;
         float band=smoothstep(.572,.68,vMapUv.y)*smoothstep(.14,.54,outgoingLight.b+.28*amber);
         outgoingLight=skyGrade(mix(outgoingLight,vec3(.94,.94,.95),band*.43*smoothstep(.46,.82,vapor)));
+        vec2 solar=vec2(min(abs(vMapUv.x-.73),1.-abs(vMapUv.x-.73))*2.,vMapUv.y-.603+.068*amber);
+        float disk=length(solar);
+        float openSky=smoothstep(.514,.546,vMapUv.y);
+        vec3 sunRadiance=mix(vec3(.8,.88,.99),vec3(1.,.42,.09),amber);
+        outgoingLight+=sunRadiance*openSky*(.24*exp(-disk*12.)+1.8*exp(-disk*105.)+.8*(1.-smoothstep(.006,.007,disk)))*(1.-wet*.94)*(1.-veil)*smoothstep(.32,.89,skyTint.r);
         #include <opaque_fragment>`,
     );
   };
@@ -103,8 +108,28 @@ export function climate(scene, sun, dome, id, road) {
       uniforms.veil.value,
     ] = a.slice(6);
   }
-  let current, states;
-  return function apply({ time, weather, front }, seconds = 0) {
+  let current, states, cycleWeather, cycleStates;
+  scene.userData.lamps ??= { value: 0 };
+
+  return function apply({ time, weather, front }, seconds = 0, distance = 0) {
+    if (!front && time === "Day to night") {
+      if (cycleWeather !== weather) {
+        cycleWeather = weather;
+        cycleStates = ["Day", "Sunset", "Night"].map((t) => {
+          const power = apply({ time: t, weather }, seconds);
+          return [capture(), power];
+        });
+      }
+      last = null;
+      uniforms.skyTime.value = seconds;
+      const j = distance < 0.5 ? 0 : 1,
+        u = 2 * distance - j,
+        f = u * u * (3 - 2 * u);
+      const [a, k] = cycleStates[j],
+        [b, l] = cycleStates[j + 1];
+      set(blend(a, b, f));
+      return k + (l - k) * f;
+    }
     if (front) {
       const { event, mix, sun: progress } = front;
       if (current !== event) {

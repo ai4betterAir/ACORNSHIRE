@@ -1,3 +1,11 @@
+import {
+  loadRace,
+  listRaces,
+  saveRace,
+  forgetRace,
+  recordResult,
+  cabinet,
+} from "./gp-archive.js";
 import { recording, playback } from "./gp-replay.js";
 import {
   series16,
@@ -124,6 +132,7 @@ function renderCar() {
 }
 function panel() {
   $("designs").hidden = online || custom;
+  $("historyGP").hidden = online || custom;
   $("normal").hidden = custom;
   $("custom").hidden = !custom;
   $("modes").hidden = custom || online;
@@ -471,7 +480,7 @@ $("box").oncancel = (e) => {
 $("help").onclick = () =>
   popup(
     "How to race",
-    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Choose <b>Cup → Endurance</b> for changing weather. Tap <b>Pit</b> or press B before the last 165 m of a lap to book repairs and fresh tyres. Tap Auto to choose Wet or Road. Service takes five seconds. Stops are optional in solo quick races. Select Interior for the seats, pedals and controls. After a local finish, select Replay &amp; photo for film controls and PNG export. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Slow before deep puddles to avoid aquaplaning. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
+    "<p>Choose <b>Tracks</b> for a quick race or <b>Cup</b> for 32 solo challenges. Choose <b>Cup → Endurance</b> for changing weather. Tap <b>Pit</b> or press B before the last 165 m of a lap to book repairs and fresh tyres. Tap Auto to choose Wet or Road. Service takes five seconds. Stops are optional in solo quick races. Select Interior for the seats, pedals and controls. After a local finish, select Replay &amp; photo to save a race or export a photo or video. Reopen saved races in My races. Use Accessories to fit parts. Progress stays in this browser. Your car cruises and follows the bends. Hold <b>GO</b> to accelerate. Steer into yellow strips for a boost and brake before tight turns.</p><p>Set rival skill in Settings. Rain and dust reduce grip. Slow before deep puddles to avoid aquaplaning. Brake when the red turn cue appears. Follow close behind another car for a slipstream. Avoid the rails. Leave room to overtake. Tyres gain grip as they warm up. Ease off the brakes between corners so the discs can cool. Hard hits dent panels and cancel boost. Heavy damage adds drag. Repairs are automatic at the next start.</p><p><b>Drift</b> above 60 km/h. Steer and briefly hold Drift (Space for P1, F for P2). Release and steer the other way to straighten up. Rain makes slides last longer.</p><p><b>Player 1</b> uses the arrow keys. <b>Player 2</b> uses W, A, S and D. On touchscreens, use the buttons in your view. Tap the camera or press C to change views. Pause for settings. Press M to mute or restore sound.</p>",
     [["Got it", () => {}]],
   );
 function showCar() {
@@ -911,7 +920,92 @@ function hud(i) {
 }
 let update = [];
 let tape, redrawFilm, replaySky;
-function replay() {
+let raceCard;
+async function historyGP() {
+  if (online || phase !== "garage") return;
+  popup("My races", cabinet(profile, titleWon(profile.endurance)), [
+    ["Garage", () => {}],
+  ]);
+  const target = $("savedFilms");
+  try {
+    const cards = await listRaces();
+    if (!target.isConnected) return;
+    target.textContent = cards.length
+      ? ""
+      : "After a finish, open Replay & photo and select Save replay.";
+    for (const card of cards.reverse()) {
+      const row = document.createElement("div");
+      const watch = document.createElement("button"),
+        remove = document.createElement("button");
+      watch.className = "watchRace";
+      const title = document.createElement("b"),
+        detail = document.createElement("small");
+      title.textContent =
+        "▶  " + circuits[card.track].name + " · " + cars[card.car].name;
+      detail.textContent =
+        new Date(card.id).toLocaleDateString("en-AU") +
+        "  ·  " +
+        format(card.duration) +
+        "  ·  " +
+        (card.bytes / 1048576).toFixed(1) +
+        " MB";
+      watch.append(title, detail);
+      watch.onclick = async () => {
+        watch.disabled = true;
+        title.textContent = "Loading replay…";
+        try {
+          const frames = await loadRace(card.id);
+          if (!watch.isConnected || !$("box").open) return;
+          if (!frames?.length || !frames[0].players?.length)
+            throw Error("Missing frames");
+          await selectCourse(card.track, card.level);
+          if (track !== card.track || level !== card.level || $("box").open)
+            return;
+          tape = recording(3600, frames);
+          players = frames[0].players.map((p, i) => ({
+            ...p,
+            kit: card.kits[i] || undefined,
+          }));
+          view.reset(players);
+          $("garage").hidden = true;
+          replay(true);
+        } catch {
+          watch.disabled = false;
+          title.textContent = "Replay unavailable";
+          if (!$("box").open) menu();
+        }
+      };
+      remove.textContent = "Delete";
+      remove.onclick = () =>
+        popup(
+          "Delete replay?",
+          "This removes the saved race from this browser. Your points and trophies stay.",
+          [
+            ["Keep", historyGP],
+            [
+              "Delete",
+              async () => {
+                try {
+                  await forgetRace(card.id);
+                  historyGP();
+                } catch {
+                  popup("Could not delete", "Browser storage is unavailable.", [
+                    ["Back", historyGP],
+                  ]);
+                }
+              },
+            ],
+          ],
+        );
+      row.append(watch, remove);
+      target.append(row);
+    }
+  } catch {
+    target.textContent = "Replay storage is unavailable in this browser.";
+  }
+}
+$("historyGP").onclick = historyGP;
+function replay(archived = false) {
   view.clearRubber();
   phase = "replay";
   $("race").hidden = true;
@@ -930,6 +1024,11 @@ function replay() {
     },
     () => {
       redrawFilm = null;
+      if (archived) {
+        menu();
+        historyGP();
+        return;
+      }
       phase = "result";
       $("race").hidden = false;
       view.draw(players, false, split);
@@ -937,6 +1036,13 @@ function replay() {
     },
     options.motion,
     format,
+    archived || raceCard?.saved
+      ? null
+      : ((card, data) => async () => {
+          await saveRace(card, data);
+          card.saved = true;
+        })(raceCard, tape.frames),
+    archived,
   );
 }
 function start(match) {
@@ -975,6 +1081,7 @@ function start(match) {
       if (i === 1) p.pit.target += lap;
     });
   }
+  raceCard = null;
   tape = online ? null : recording();
   tape?.capture(0, players, conditions.weather, conditions.time);
   $("views").replaceChildren();
@@ -1141,6 +1248,17 @@ function end() {
   const order = players
     .slice()
     .sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.d - a.d);
+  if (!online && tape) {
+    if (!split) recordResult(players[0], order.indexOf(players[0]) + 1);
+    raceCard = {
+      id: Date.now(),
+      track,
+      level,
+      car: players[0].car,
+      duration: tape.duration,
+      kits: players.map((p) => p.kit?.slice() || null),
+    };
+  }
   const cleared = tour()
     ? score(profile.endurance, level, order.indexOf(players[0]) + 1, players[0])
     : cupEvent() &&

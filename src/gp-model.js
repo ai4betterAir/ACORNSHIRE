@@ -307,7 +307,12 @@ export function advance(
         0.935,
       );
       p.suspension.yawRate += Math.sign(p.x) * Math.min(1.8, sideways * 0.28);
-      damage(p, p.x > 0 ? 3 : 2, sideways + speed * 0.115);
+      damage(
+        p,
+        p.x > 0 ? 3 : 2,
+        sideways + speed * 0.115,
+        Math.max(-1.13, Math.min(1.13, p.gear.yaw * Math.sign(p.x) * 4 - 0.45)),
+      );
       p.hits++;
       p.hit = 0.29 + 0.06 * Math.min(9, sideways);
     }

@@ -98,3 +98,9 @@ The Node tests include 48 endurance combinations plus surface transitions, tyre 
 The endurance browser run also checks all four Interior views. It captures the lane, service and exit, tunnel, bridge and wet cockpit. After Harbour six it opens the cinematic finish, restarts at the grid, changes camera and speed, seeks, adjusts all three photo controls and downloads a PNG. It follows the second car and returns to results. The saved profile must remain byte-for-byte unchanged. The tests do not upload race data or photos.
 
 Run `node --test tests/gp-replay.test.mjs` for replay interpolation, bounded memory, end-frame retention, water depth on successive laps, all four service slots and tunnel lighting. For a manual check use a local race, follow each driver, pause over the finish and save a photo. Verify that the downloaded PNG has no game overlays.
+
+### Saved races and video
+
+Run `ARCHIVE_ONLY=1 python tests/gp-browser.py phone tablet desk` on a browser supporting WebP canvas encoding. Use a fresh context. The test plays a two-lap race in Day to night, saves a replay, reloads the garage, reopens the recording and seeks through changing light. It records a short clip and deletes the test replay after checking the download. Career totals must be unchanged. Set `GP_SHOTS` to a directory to save captures and clips. Use `ffprobe -count_frames` to check that each video has multiple decodable frames. The Endurance test also saves a full six-lap race and checks the trophy cabinet after reload.
+
+The six tests in `tests/gp-career.test.mjs` cover scoring, saved poses, impact bounds, suspension settling, wheel gun timing and lighting preferences.

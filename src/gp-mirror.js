@@ -20,7 +20,7 @@ export function reflectionPass(renderer, scene, road, point) {
     dispose() {
       target.dispose();
     },
-    render(camera, p, options, split, menu, night, factor) {
+    render(camera, p, options, split, menu, night, factor, reviewing = false) {
       const wet = options.weather === "Rain";
       const enabled =
         (wet || night) &&
@@ -33,13 +33,14 @@ export function reflectionPass(renderer, scene, road, point) {
       }
       // Keep the projection and texture from the same frame at reduced cadence.
       if (
+        !reviewing &&
         !split &&
         options.quality !== "High" &&
         uniforms.mirrorGain.value > 0 &&
         ++frame % 2
       )
         return;
-      const width = options.quality === "High" ? 512 : 320;
+      const width = options.quality === "High" ? 768 : 384;
       target.setSize(width, Math.min(592, Math.round(width / camera.aspect)));
       const pos = point(p.d),
         tangent = point(p.d + 1).sub(pos);

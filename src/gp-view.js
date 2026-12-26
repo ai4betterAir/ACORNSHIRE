@@ -535,16 +535,24 @@ export async function circuit(
     }
     scene.userData.gust.value = machineTime;
     const shade = tunnelLight(route, players[film?.focus ?? 0].d);
-    const strength = Math.max(0.87 * shade, apply(options, machineTime));
+    const cycle = options.time === "Day to night" && !options.front;
+    const progress = cycle
+      ? Math.max(0, Math.min(1, players[0].d / (2 * lap)))
+      : options.front?.sun || 0;
+    const strength = Math.max(
+      0.87 * shade,
+      apply(options, machineTime, progress),
+    );
+    scene.userData.lamps.value = strength;
     lane(!menu && !!players[0].pit);
     showBay(players[0], menu);
     // Bound shadow-map work independently of the video frame rate.
-    const progress = options.front?.sun || 0;
+
     const bucket = Math.round(progress * (quality === "Economy" ? 8 : 36));
     if (bucket !== sunStep) {
       sunStep = bucket;
       light.copy(solar).applyAxisAngle(V(0, 1, 0), progress * 0.83);
-      light.y *= 1 - progress * 0.48;
+      light.y *= 1 - progress * 0.59;
       sun.position.copy(sun.target.position).add(light);
       renderer.shadowMap.needsUpdate = true;
     }
@@ -595,6 +603,20 @@ export async function circuit(
         const corner =
           (wheel.position.z > 0 ? 2 : 0) + (wheel.position.x > 0 ? 1 : 0);
         const bump = state.road[corner];
+        const side = corner % 2 ? 1 : -1;
+        const compression = state.stroke[corner] - bump;
+        wheel.rotation.z =
+          side *
+          (0.017 +
+            0.29 * compression +
+            0.055 * p.gear.panels[side < 0 ? 2 : 3]) *
+          motion;
+        const heat = Math.min(1, Math.max(0, (p.tyres.rotor - 195) / 320));
+        wheel.userData.rotor.emissive.setRGB(
+          heat * 1.25,
+          0.105 * heat * heat,
+          0.007 * heat,
+        );
         wheel.position.y = wheel.userData.radius + bump;
         wheel.userData.brake.position.y = wheel.position.y;
 
@@ -730,7 +752,16 @@ export async function circuit(
               (gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05);
           });
       }
-      mirror.render(camera, p, options, split, menu, strength === 1, factor);
+      mirror.render(
+        camera,
+        p,
+        options,
+        split,
+        menu,
+        strength > 0.72,
+        factor,
+        !!film,
+      );
       renderer.render(scene, camera);
       if (!film && !menu && !inside)
         speedFX.draw(left, bottom, w, h, p, options);

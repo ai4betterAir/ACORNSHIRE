@@ -186,6 +186,39 @@ export function grove(scene, assets, point, id, trees, route) {
     inst.receiveShadow = true;
     scene.add(inst);
   }
+  // Secondary growth behind the guardrail. Use instancing so each tree
+  // variety adds no extra draw calls, and leave garages and crossings clear.
+  for (let d = 6; d < lap; d += 8) {
+    if (
+      reserved(route, d, 4) ||
+      bankHeight(d, id, route) < 0.5 ||
+      frontage(d, id) < 0.15
+    )
+      continue;
+    const t = d + vary(-1.4, 1.4),
+      base = point(t, s * vary(8.5, 9.6), 0.05);
+    const green = new T.Color([0x89b768, 0x94ac76, 0xc4a672, 0x829870][id]);
+    if (route?.scene === "ember") green.set(0xec993c);
+    for (let i = 0; i < 3; i++) {
+      const bush = base
+        .clone()
+        .add(V(vary(-0.49, 0.49), vary(0.1, 0.74), vary(-0.62, 0.62)));
+      leaves(
+        bush,
+        vary(1.35, 2.41),
+        vary(1.23, 2.62),
+        vary(0, 3.14),
+        green.clone().multiplyScalar(vary(0.64, 1.23)),
+      );
+    }
+    if (d % 32 === 6 && id !== 3 && frontage(d, id) > 0.4)
+      tree(
+        t,
+        s * vary(12.3, 14.2),
+        bankHeight(t, id, route) * 0.57 - 0.5,
+        vary(5.25, 8.2),
+      );
+  }
   const bark = new T.MeshLambertMaterial();
   bark.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -219,16 +252,22 @@ export function grove(scene, assets, point, id, trees, route) {
     alphaToCoverage: true,
   });
   leaf.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      "#include <alphatest_fragment>",
-      `
+    s.uniforms.evening = scene.userData.lamps ??= { value: 0 };
+    s.fragmentShader =
+      "uniform float evening;\n" +
+      s.fragmentShader.replace(
+        "#include <alphatest_fragment>",
+        `
       float feather=smoothstep(.0,.19,(vMapUv.y-${start.toFixed(3)})/(1.-${start.toFixed(3)}));
       vec2 ellipse=vec2(vMapUv.x-.5,(vMapUv.y-(.5+.5*${start.toFixed(3)}))/(1.-${start.toFixed(3)}));
       float edge=length(ellipse)+.11*(.21-diffuseColor.g)+.026*sin(vMapUv.x*62.);
       diffuseColor.a*=feather*${id === 1 ? "1." : "(1.-smoothstep(.4,.55,edge))"};
-      diffuseColor.rgb*=.53+.56*smoothstep(.2,.9,vMapUv.y);
+      float crown=smoothstep(.2,.92,vMapUv.y);
+      diffuseColor.rgb*=.45+.67*crown;
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.38,.49,.73),evening);
+      diffuseColor.rgb+=vec3(.092,.075,.018)*crown*(1.-evening)*smoothstep(.29,.62,diffuseColor.g);
       #include <alphatest_fragment>`,
-    );
+      );
   };
   const clock = (scene.userData.gust = { value: 0 });
   wind(leaf, clock, 0.022);

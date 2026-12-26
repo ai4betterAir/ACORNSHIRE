@@ -107,7 +107,54 @@ function wheelSet(
   ring(tyre, rr + 0.022, 0.007, depth);
   ring(lip, rr + 0.046, 0.003, depth + 0.004);
   circular(trim, rr, 0.015, 0.132);
-  circular(disc, rr * 0.81, 0.099, 0.021);
+  const rotor = disc.clone();
+  circular(rotor, rr * 0.81, 0.099, 0.021);
+  for (let k = 0; k < 4; k++)
+    ring(rotor, rr * (0.54 + k * 0.067), 0.0017, 0.11);
+  for (let k = 0; k < 16; k++) {
+    const a = (k * TAU) / 16;
+    const slot = box(
+      hub,
+      lip,
+      0.111,
+      Math.cos(a) * rr * 0.63,
+      Math.sin(a) * rr * 0.63,
+      0.003,
+      0.062,
+      0.005,
+    );
+    slot.rotation.x = a + 0.62;
+    const sidewall = box(
+      hub,
+      tyre,
+      depth + 0.004,
+      Math.cos(a) * (radius - 0.034),
+      Math.sin(a) * (radius - 0.034),
+      0.004,
+      0.012,
+      0.043,
+    );
+    sidewall.rotation.x = a;
+  }
+  // Valve stem, raised shoulder blocks and staggered tread.
+  box(hub, lip, depth + 0.006, rr * 0.93, 0.02, 0.019, 0.025, 0.012);
+  for (let i = 0; i < 48; i++) {
+    const a = (i * TAU) / 48;
+    for (const sign of [-1, 1]) {
+      const groove = box(
+        hub,
+        trim,
+        0.059 * sign,
+        (radius - 0.001) * Math.cos(a),
+        (radius - 0.001) * Math.sin(a),
+        0.095,
+        0.003,
+        0.006,
+      );
+      groove.rotation.x = a;
+      groove.rotateY(sign * 0.38);
+    }
+  }
   ring(rim, rr, 0.012, depth);
   // Machined bead, concentric braking surfaces and offset vent holes.
   ring(disc, rr + 0.007, 0.0035, depth + 0.009);
@@ -259,6 +306,7 @@ function wheelSet(
       w.scale.x = sign;
       w.position.set(sign * x, radius, z);
       w.userData.radius = radius;
+      w.userData.rotor = rotor;
       root.add(w);
       wheels.push(w);
       w.userData.brake = box(

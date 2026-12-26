@@ -23,7 +23,7 @@ export function preferences(raw, reduced = false) {
     skill: ["Rookie", "Club", "Expert"],
     quality: ["Auto", "Economy", "Balanced", "High"],
     weather: ["Clear", "Rain", "Mist", "Dust"],
-    time: ["Circuit", "Day", "Sunset", "Night"],
+    time: ["Circuit", "Day", "Sunset", "Night", "Day to night"],
     motion: [true, false],
   }))
     if (values.includes(saved[key])) defaults[key] = saved[key];

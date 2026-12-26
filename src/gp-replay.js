@@ -1,7 +1,8 @@
+import { videoControls } from "./gp-clip.js";
 // Keep one local race. Thin older samples at long durations instead of
 // dropping the start of a race, and always retain the final pose.
-export function recording(limit = 3600) {
-  let frames = [],
+export function recording(limit = 3600, saved = []) {
+  let frames = saved,
     interval = 0.08;
   function capture(t, players, weather, time, force = false) {
     const last = frames[frames.length - 1];
@@ -17,9 +18,18 @@ export function recording(limit = 3600) {
       time,
       players: players.map(({ splits, lapBoosts, kit, ...p }) => ({
         ...p,
-        gear: { ...p.gear, panels: [...p.gear.panels] },
+        gear: {
+          ...p.gear,
+          strikes: [...p.gear.strikes],
+          panels: [...p.gear.panels],
+        },
         tyres: { ...p.tyres },
-        suspension: { ...p.suspension, road: [...p.suspension.road] },
+        suspension: {
+          ...p.suspension,
+          stroke: [...p.suspension.stroke],
+          velocity: undefined,
+          road: [...p.suspension.road],
+        },
         pit: p.pit && { ...p.pit },
       })),
     });
@@ -57,6 +67,9 @@ export function recording(limit = 3600) {
   return {
     capture,
     read,
+    get frames() {
+      return frames;
+    },
     get duration() {
       return frames[frames.length - 1]?.t || 0;
     },
@@ -66,7 +79,7 @@ export function recording(limit = 3600) {
   };
 }
 
-export function playback(tape, draw, close, motion, format) {
+export function playback(tape, draw, close, motion, format, save, archived) {
   const $ = (id) => document.getElementById(id);
   const end = tape.duration,
     start = Math.max(0, end - 8),
@@ -88,6 +101,54 @@ export function playback(tape, draw, close, motion, format) {
   const angle = $("orbit"),
     height = $("elevation"),
     zoom = $("distance");
+  let timeout;
+  const report = (message) => {
+    clearTimeout(timeout);
+    $("filmMessage").textContent = message;
+    timeout = setTimeout(() => ($("filmMessage").textContent = ""), 3200);
+  };
+  const keep = $("keepFilm");
+  keep.disabled = !save;
+  keep.textContent = save ? "Save replay" : "Saved";
+  keep.onclick = async () => {
+    keep.disabled = true;
+    keep.textContent = "Saving…";
+    const handler = keep.onclick;
+    try {
+      await save();
+      if (keep.onclick === handler) {
+        keep.textContent = "Saved";
+        report("Saved in My races");
+      }
+    } catch {
+      if (keep.onclick === handler) {
+        keep.disabled = false;
+        keep.textContent = "Retry save";
+        report("Check free space and browser storage");
+      }
+    }
+  };
+  $("results").textContent = archived ? "My races" : "Results";
+  const video = videoControls(
+    $("road"),
+    $("video"),
+    report,
+    (dt) => {
+      time = Math.min(end, time + rate * dt);
+      redraw();
+      return time >= end;
+    },
+    () => {
+      run(false);
+      if (time >= end - 0.25) time = 0;
+      $("filmTools").inert = true;
+      $("filmDriver").disabled = true;
+    },
+    () => {
+      $("filmTools").inert = false;
+      $("filmDriver").disabled = false;
+    },
+  );
   function redraw() {
     const u = motion ? Math.max(0, Math.min(1, (time - start) / 8)) : 0;
     const pose = photo
@@ -116,6 +177,7 @@ export function playback(tape, draw, close, motion, format) {
     return pose;
   }
   function run(on) {
+    if (!on) video.stop();
     cancelAnimationFrame(raf);
     playing = on;
     last = performance.now();
@@ -138,12 +200,19 @@ export function playback(tape, draw, close, motion, format) {
       zoom.value = pose[2];
     }
     photo = on;
+    $("clipTools").hidden = on;
     $("photoTools").hidden = !on;
     $("filmTools").hidden = on;
     $("filmLabel").textContent = on ? "PHOTO MODE" : "RACE REPLAY";
     redraw();
   }
   function exit() {
+    if (video.active) {
+      run(false);
+      return;
+    }
+    clearTimeout(timeout);
+    $("filmMessage").textContent = "";
     run(false);
     $("replay").hidden = true;
     removeEventListener("keydown", key);
