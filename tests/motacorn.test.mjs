@@ -10,6 +10,10 @@ import {
   bikes,
   progress,
   record,
+  complete,
+  recover,
+  inWake,
+  passingLine,
 } from "../src/motacorn/model.js";
 import { motorcycle } from "../src/motacorn/bike.js";
 const tracks = routes.map((r, i) => circuit(i));
@@ -73,7 +77,7 @@ for (const [i, e] of events.entries())
       ["place", e.place, 1],
       ["hits", e.hits, 1],
     ])
-      if (max) {
+      if (max != null) {
         assert.equal(score(e, { ...p, [field]: max }), "");
         assert.ok(score(e, { ...p, [field]: max + wrong }));
       }
@@ -89,8 +93,8 @@ test("Crown progress survives reload, failed replay and repeated award", () => {
     assert.equal(record(profile, i, "L" + i, { ...p, done: false }), false);
     assert.equal(profile.won, i + 1);
   }
-  assert.equal(new Set(events.map((e) => e.prize)).size, 8);
-  assert.equal(Object.keys(profile.best).length, 8);
+  assert.equal(new Set(events.map((e) => e.prize)).size, 24);
+  assert.equal(Object.keys(profile.best).length, 24);
   assert.equal(record(profile, -1, "changed", ride(events[0]), false), false);
   assert.equal(profile.best.changed, undefined);
 });
@@ -120,13 +124,13 @@ test("Rider and bike geometry, steering, suspension and idle recovery", () => {
     assert.equal(g.p.lean, 0);
   }
 });
-for (let i = 0; i < 6; i++)
+for (let i = 0; i < bikes.length; i++)
   test(
-    bikes[i].name + " finishes a two-lap Open Ride on all four routes",
+    bikes[i].name + " finishes a two-lap Open Ride on all eight routes",
     () => {
-      for (let j = 0; j < 4; j++) {
+      for (let j = 0; j < tracks.length; j++) {
         const p = ride(
-          { ...events[j], laps: 2 },
+          { ...events[j], track: j, laps: 2 },
           i,
           ["Dry", "Rain", "Fog", "Dust"][(i + j) % 4],
         );
@@ -136,3 +140,113 @@ for (let i = 0; i < 6; i++)
       }
     },
   );
+test("Wet paint reduces grip with only the front tyre over the line", () => {
+  function braking(weather, edge) {
+    const g = race(tracks[4], { weather, bike: 6, laps: 2, skill: "Sport" });
+    Object.assign(g.p, {
+      x: edge ? g.track.width / 2 - 0.34 : 0,
+      v: 28,
+      lat: 3,
+      lean: 0.4,
+    });
+    step(g, { brake: true });
+    return g.p;
+  }
+  const wet = braking("Rain", true),
+    dry = braking("Dry", false),
+    road = braking("Rain", false);
+  assert.ok(wet.kerb && !wet.off && wet.hits === 0);
+  assert.ok(wet.grip < road.grip && road.grip < dry.grip);
+  assert.ok(wet.v > road.v && road.v > dry.v);
+});
+test("Wake needs a moving rival ahead, with side clearance for a pass", () => {
+  const p = { x: 0, d: 10 },
+    front = { x: 0, d: 18, v: 27 };
+  assert.ok(inWake(p, [front]));
+  for (const o of [{ v: 0 }, { d: 34 }, { d: 10 }, { x: 1.7 }, { done: true }])
+    assert.equal(inWake(p, [{ ...front, ...o }]), false);
+  assert.equal(passingLine(p, front, [p, front], 6, 0.04), null);
+  assert.equal(
+    passingLine(p, front, [p, front, { x: 2, d: 12 }, { x: -2, d: 14 }], 6, 0),
+    null,
+  );
+  assert.equal(passingLine(p, front, [p, front, { x: 2, d: 12 }], 6, 0), -2);
+});
+test("Trap boundaries, recovered laps and strict lap goals", () => {
+  for (let n of [10, 11, 15, 17, 20]) {
+    const e = events[n - 1],
+      p = ride(e);
+    if (e.peak) {
+      assert.ok(score(e, { ...p, peak: e.peak - 0.1 }));
+      assert.equal(score(e, { ...p, peak: e.peak }), "");
+      const g = race(tracks[e.track], { ...e, bike: e.loan });
+      g.p.d = g.track.trap[1] + 2;
+      g.p.v = 81;
+      progress(g, g.p, g.p.d - 1);
+      assert.equal(g.p.peak, 0);
+    } else {
+      assert.ok(score(e, { ...p, fastest: e.fast }));
+      assert.equal(score(e, { ...p, fastest: e.fast - 1 }), "");
+    }
+  }
+  const g = race(tracks[1], { ...events[9], bike: 2 });
+  g.p.d = 114;
+  g.p.sectors = 3;
+  g.ticks = 3000;
+  assert.ok(recover(g));
+  assert.equal(g.p.d, 114);
+  assert.equal(g.p.clean, false);
+  g.p.d = g.track.length;
+  progress(g, g.p, g.p.d - 0.2);
+  assert.equal(g.p.times[0], 53000);
+  assert.equal(g.p.fastest, Infinity);
+  assert.deepEqual(g.p.invalidLaps, [true]);
+  assert.ok(score(events[12], { ...ride(events[12]), ms: 143000 + 3000 }));
+});
+test("L16 and L24 reject a single missing goal. L21 counts exits per lap", () => {
+  for (const n of [16, 24]) {
+    const e = events[n - 1],
+      p = { ...ride(e), place: 1, hits: 3, exits: e.exits };
+    assert.equal(score(e, p), "");
+    for (const miss of [{ place: 2 }, { hits: 4 }, { exits: p.exits - 1 }])
+      assert.ok(score(e, { ...p, ...miss }));
+  }
+  const e = events[20],
+    p = { ...ride(e), exits: 6 };
+  assert.equal(score(e, { ...p, byLap: [2, 2, 2] }), "");
+  assert.ok(score(e, { ...p, byLap: [3, 1, 2] }));
+});
+test("Twin Grid separates steering, braking, finishes and records on T05–T08", () => {
+  for (const t of tracks.slice(4)) {
+    const g = race(t, {
+      twin: true,
+      weather: "Dry",
+      bike: 6,
+      second: 8,
+      assists: [true, true],
+      laps: 2,
+    });
+    const [a, b] = g.riders;
+    for (let j = 0; j < 85; j++) step(g, { go: true }, { go: true });
+    step(g, { left: true, brake: true }, { right: true, brake: true });
+    assert.ok(a.turn < 0 && b.turn > 0 && a.brake && b.brake);
+    while (!complete(g) && g.ticks < 16000) step(g, { go: true }, { go: true });
+    assert.ok(a.done && b.done && a.ms !== b.ms && a.place !== b.place);
+    const profile = { best: {}, won: 0 };
+    for (const p of [a, b]) record(profile, -1, "Open", p);
+    assert.deepEqual(profile, { best: {}, won: 0 });
+  }
+});
+test("Both wet practice sectors end after the first gate without rewards", () => {
+  for (const level of [20, 23]) {
+    const e = events[level],
+      t = tracks[e.track],
+      profile = { best: {}, won: level };
+    const g = race(t, { ...e, assist: true, bike: 2, practice: true });
+    while (!complete(g) && g.ticks < 2400) step(g, { go: true });
+    assert.ok(g.p.done && g.p.d >= t.zones[0].out && g.p.d < t.zones[1].entry);
+    assert.equal(record(profile, level, "L" + level, g.p), false);
+    assert.equal(profile.won, level);
+    assert.deepEqual(profile.best, {});
+  }
+});

@@ -78,6 +78,45 @@ export const bikes = [
     "#ff4822",
     "Wide bars & torque",
   ],
+  [
+    "Mica 600",
+    "Inline four",
+    172,
+    1385,
+    93,
+    14500,
+    120,
+    180,
+    "#c3ccd7",
+    "#343996",
+    "Precise high-rev sport",
+  ],
+  [
+    "Tallow 820",
+    "Triple",
+    188,
+    1435,
+    104,
+    11800,
+    120,
+    180,
+    "#e4a025",
+    "#34475e",
+    "Broad climbing torque",
+  ],
+  [
+    "Gale 950",
+    "V-twin",
+    195,
+    1455,
+    112,
+    10800,
+    120,
+    190,
+    "#8d193c",
+    "#d8a658",
+    "Strong corner exits",
+  ],
 ].map(
   (
     [name, engine, mass, base, kw, rpm, front, rear, paint, accent, trait],
@@ -94,8 +133,8 @@ export const bikes = [
     paint,
     accent,
     trait,
-    max: [47, 54, 72, 59, 61, 66][i],
-    cyl: [1, 2, 3, 4, 2, 2][i],
+    max: [47, 54, 72, 59, 61, 66, 71, 74, 76][i],
+    cyl: [1, 2, 3, 4, 2, 2, 4, 3, 2][i],
   }),
 );
 export const routes = [
@@ -201,6 +240,115 @@ export const routes = [
       [0, 0, 66],
     ],
   ],
+  [
+    "Windlass Sound",
+    1730,
+    12,
+    "Day",
+    "Tidal barrage",
+    "horizons",
+    [
+      [0, 0, 0],
+      [0, 0, -165],
+      [0, 0, -328],
+      [37, 2, -412],
+      [126, 5, -453],
+      [231, 12, -412],
+      [222, 17, -308],
+      [166, 15, -245],
+      [212, 10, -172],
+      [331, 6, -183],
+      [390, 4, -102],
+      [353, 3, 23],
+      [233, 0, 62],
+      [105, 0, 14],
+      [39, 0, 65],
+      [0, 0, 42],
+    ],
+  ],
+  [
+    "Bellbird Hollow",
+    1910,
+    10.8,
+    "Day",
+    "Wooded descent",
+    "horizons",
+    [
+      [0, 0, 0],
+      [0, 0, -116],
+      [-71, 8, -209],
+      [-152, 15, -237],
+      [-191, 26, -326],
+      [-140, 34, -385],
+      [-34, 35, -340],
+      [76, 30, -405],
+      [166, 26, -368],
+      [119, 22, -279],
+      [178, 16, -199],
+      [270, 10, -111],
+      [206, 6, -20],
+      [98, 3, -83],
+      [65, 1, -29],
+      [116, 0, 64],
+      [36, 0, 97],
+      [0, 0, 42],
+    ],
+  ],
+  [
+    "Ochre Works",
+    2030,
+    12.6,
+    "Dusk",
+    "Quarry esses",
+    "horizons",
+    [
+      [0, 0, 0],
+      [0, 0, -167],
+      [0, 1, -317],
+      [-47, 3, -386],
+      [-198, 5, -369],
+      [-287, 4, -431],
+      [-394, 9, -397],
+      [-337, 11, -275],
+      [-378, 15, -194],
+      [-294, 12, -133],
+      [-265, 8, -18],
+      [-159, 4, 20],
+      [-203, 2, 123],
+      [-124, 1, 207],
+      [-23, 0, 148],
+      [0, 0, 53],
+    ],
+  ],
+  [
+    "Lantern Reach",
+    2100,
+    12,
+    "Night",
+    "Festival riverfront",
+    "horizons",
+    [
+      [0, 0, 0],
+      [0, 0, -117],
+      [42, 0, -215],
+      [145, 1, -271],
+      [169, 2, -357],
+      [115, 3, -400],
+      [42, 2, -350],
+      [-65, 0, -371],
+      [-167, 0, -277],
+      [-135, 1, -155],
+      [-215, 0, -61],
+      [-163, 0, 50],
+      [-64, 1, 83],
+      [-13, 1, 178],
+      [98, 0, 188],
+      [144, 0, 89],
+      [75, 0, 36],
+      [18, 0, 75],
+      [0, 0, 46],
+    ],
+  ],
 ].map(([name, length, width, time, tag, sky, points]) => ({
   name,
   length,
@@ -267,6 +415,185 @@ export const events = [
     { place: 1 },
   ][i],
 }));
+const series = [
+  [
+    "First Shower",
+    "Rain",
+    "Day",
+    1,
+    "No barrier strikes",
+    "Brake early above the surf",
+    "Rainleaf fairing",
+    { hits: 0 },
+  ],
+  [
+    "Glass in the Cloud",
+    "Fog",
+    "Day",
+    2,
+    "Lap under 58 s",
+    "Use the cistern as a braking marker",
+    "Cloud silver levers",
+    { fast: 58000 },
+  ],
+  [
+    "Red Air",
+    "Dust",
+    "Dusk",
+    2,
+    "155 km/h in trap",
+    "Tuck on the kiln straight",
+    "Ember copper heel guards",
+    { peak: 155, loan: 2 },
+  ],
+  [
+    "Signals in the Rain",
+    "Rain",
+    "Night",
+    2,
+    "Top 3 • 4 exits",
+    "Stand up beyond the lit arches",
+    "Rainstroke wheel stripe",
+    { place: 3, exits: 4 },
+  ],
+  [
+    "Low Sun Run",
+    "Dry",
+    "Dusk",
+    3,
+    "Finish within 145 s",
+    "Check the tower split",
+    "Saffron tail stripe",
+    { limit: 145000 },
+  ],
+  [
+    "Downhill Rhythm",
+    "Rain",
+    "Day",
+    3,
+    "6 exits • ≤4 hits",
+    "Ease on power after the glasshouse",
+    "Fern green jacket",
+    { exits: 6, hits: 4 },
+  ],
+  [
+    "Kiln Pursuit",
+    "Dust",
+    "Day",
+    3,
+    "Top 2 • lap under 54 s",
+    "Use the sweeper split",
+    "Fired copper exhaust shield",
+    { place: 2, fast: 54000 },
+  ],
+  [
+    "Roundhouse Gold",
+    "Rain",
+    "Night",
+    3,
+    "Win • 6 exits • ≤3 hits",
+    "Pass on the platform straight",
+    "Roundhouse helmet",
+    { place: 1, exits: 6, hits: 3 },
+  ],
+  [
+    "Across the Lock",
+    "Dry",
+    "Day",
+    2,
+    "Top 3 • trap 170 km/h",
+    "Tuck across the barrage",
+    "Lockgate fork decals",
+    { place: 3, peak: 170, loan: 6 },
+  ],
+  [
+    "Valley Discipline",
+    "Dry",
+    "Day",
+    2,
+    "At most 1 strike",
+    "Tightening bend at the tower",
+    "Blue gum knee sliders",
+    { hits: 1 },
+  ],
+  [
+    "Quarry Pair",
+    "Dry",
+    "Dusk",
+    2,
+    "Top 2 • 6 exits",
+    "Pass beyond the conveyor",
+    "Quarry ochre rims",
+    { place: 2, exits: 6 },
+  ],
+  [
+    "After the Lanterns",
+    "Dry",
+    "Night",
+    2,
+    "Top 3 • lap under 68 s",
+    "Brake before leaving the tunnel",
+    "Paper lantern livery",
+    { place: 3, fast: 68000 },
+  ],
+  [
+    "Barrage Rain",
+    "Rain",
+    "Dusk",
+    3,
+    "2 exits every lap",
+    "Follow the yellow boards",
+    "Tidal teal gloves",
+    { each: 2 },
+  ],
+  [
+    "Bells in the Mist",
+    "Fog",
+    "Day",
+    3,
+    "Top 2 • ≤3 strikes",
+    "Watch the downhill left",
+    "Silver bell tank trim",
+    { place: 2, hits: 3 },
+  ],
+  [
+    "Three Turns Ahead",
+    "Dust",
+    "Day",
+    3,
+    "≤204 s • 8 exits",
+    "Watch your cumulative splits",
+    "Sandglass race boots",
+    { limit: 204000, exits: 8 },
+  ],
+  [
+    "River Lights",
+    "Rain",
+    "Night",
+    3,
+    "Win • 8 exits • ≤3 hits",
+    "Straighten for both river exits",
+    "Festival gold helmet",
+    { place: 1, exits: 8, hits: 3 },
+  ],
+];
+for (let [
+  n,
+  [name, weather, time, laps, goal, hint, prize, objectives],
+] of series.entries()) {
+  events.push({
+    name,
+    weather,
+    time,
+    laps,
+    goal,
+    hint,
+    prize,
+    ...objectives,
+    skill: n % 8 < 4 ? "Sport" : "Ace",
+    track: (n % 4) + (n >= 8 ? 4 : 0),
+  });
+}
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   dt = 1 / 60;
 export function circuit(id) {
@@ -327,22 +654,31 @@ export function circuit(id) {
       out++;
     return { entry: apex - 22, apex, out };
   });
-  return { ...r, id, at, sample, zones, samples };
+  const trap = id === 2 ? [215, 317] : id === 4 ? [195, 277] : null;
+  return { ...r, id, at, sample, zones, samples, trap };
 }
 export function score(e, p) {
   if (!p.done || p.lap !== e.laps || p.sectors !== e.laps * 4)
     return "Complete all sectors";
-  if (p.exits < (e.exits || 0))
-    return "Clean exits " + p.exits + " / " + e.exits;
-  if (p.hits > (e.hits ?? Infinity))
-    return p.hits + " barrier strikes (limit " + e.hits + ")";
-  if (p.ms > (e.limit ?? Infinity))
-    return "Over by " + ((p.ms - e.limit) / 1000).toFixed(3) + " s";
-  if (p.place > (e.place || 4)) return "Finished P" + p.place + " • " + e.goal;
-  return "";
+  const misses = [];
+  if (e.exits && p.exits < e.exits)
+    misses.push("Clean exits " + p.exits + " / " + e.exits);
+  if (e.each && (p.byLap?.length !== e.laps || p.byLap.some((n) => n < e.each)))
+    misses.push("Need " + e.each + " clean exits on every lap");
+  if (e.hits != null && p.hits > e.hits)
+    misses.push(p.hits + " strikes (limit " + e.hits + ")");
+  if (e.limit && p.ms > e.limit)
+    misses.push("Over by " + ((p.ms - e.limit) / 1000).toFixed(3) + " s");
+  if (e.fast && !(p.fastest < e.fast))
+    misses.push("Need a valid lap under " + e.fast / 1000 + " s");
+  if (e.peak && !(p.peak >= e.peak))
+    misses.push("Trap speed below " + e.peak + " km/h");
+  if (e.place && p.place > e.place)
+    misses.push("Finished P" + p.place + " • need P" + e.place + " or better");
+  return misses.join(" / ");
 }
 export function record(profile, index, key, p, eligible = true) {
-  if (!eligible || !p.done) return false;
+  if (!eligible || !p.done || p.unranked) return false;
   if (index >= 0 && (index > profile.won || score(events[index], p)))
     return false;
   const first = index === profile.won;
@@ -351,16 +687,31 @@ export function record(profile, index, key, p, eligible = true) {
   return first;
 }
 export function race(track, config) {
-  let riders = [0, 1, 2, 3].map((i) => ({
+  const lanes = config.twin ? [-1.6, 1.6] : [-0.9, 1.9, -2.3, 0.3];
+  const starts = config.twin ? [0, 0] : [0, 4, 8, 12];
+  let riders = lanes.map((_, i) => ({
     i,
-    b: i ? [1, 0, 2][i - 1] : config.bike,
-    d: [0, 4, 8, 12][i],
-    x: [-0.9, 1.9, -2.3, 0.3][i],
+    b: i ? (config.twin ? config.second : [1, 0, 2][i - 1]) : config.bike,
+    human: !i || !!config.twin,
+    unranked: !!(config.twin || config.practice),
+    invalidLaps: [],
+    byLap: [],
+    peak: 0,
+    fastest: Infinity,
+    draft: 0,
+    grip: 1,
+    penalty: 0,
+    invalid: false,
+    compression: 0,
+    posture: 0,
+
+    d: starts[i],
+    x: lanes[i],
     v: 0,
     lean: 0,
     roll: 0,
-    prevD: [0, 4, 8, 12][i],
-    prevX: [-0.9, 1.9, -2.3, 0.3][i],
+    prevD: starts[i],
+    prevX: lanes[i],
     prevLean: 0,
     lat: 0,
     sectors: 0,
@@ -372,7 +723,7 @@ export function race(track, config) {
     times: [],
     gear: 1,
     rpm: 1400,
-    place: 4 - i,
+    place: config.twin ? 1 : 4 - i,
     done: false,
     ms: 0,
     clean: true,
@@ -381,7 +732,20 @@ export function race(track, config) {
     turn: 0,
     fork: 0,
   }));
-  return { track, config: { ...config }, riders, p: riders[0], ticks: 0 };
+  const practice = config.practice,
+    zone = track.zones[config.zone || 0];
+  if (practice) {
+    riders.length = 1;
+    riders[0].d = riders[0].prevD = Math.max(0, zone.entry - 110);
+  }
+  return {
+    track,
+    config: { ...config },
+    riders,
+    p: riders[0],
+    ticks: 0,
+    practiceEnd: practice ? zone.out + 12 : null,
+  };
 }
 export function progress(g, p, old) {
   const { track: t, config: c } = g,
@@ -390,9 +754,18 @@ export function progress(g, p, old) {
   const offset = p.lap * L,
     prior = old - offset,
     now = p.d - offset;
+  if (t.trap && now >= t.trap[0] && now <= t.trap[1])
+    p.peak = Math.max(p.peak, p.v * 3.6);
+  if (
+    prior < (t.id === 0 ? 63 : t.zones[0].out) &&
+    now >= (t.id === 0 ? 63 : t.zones[0].out)
+  ) {
+    p.split = Math.round((g.ticks * 1000) / 60) + p.penalty;
+    p.splitUntil = g.ticks + 105;
+  }
   for (let z of t.zones) {
     if (prior < z.entry && now >= z.entry) p.clean = true;
-    if (p.contact || p.rail) p.clean = false;
+    if (p.contact || p.rail || p.off) p.clean = false;
     if (prior < z.apex && now >= z.apex) p.entryLean = p.lean;
     if (
       prior < z.out &&
@@ -410,17 +783,28 @@ export function progress(g, p, old) {
       p.flash = g.ticks + 70;
     }
   }
+  if (c.practice) {
+    if (p.d >= g.practiceEnd) {
+      p.done = true;
+      p.ms = Math.round((g.ticks * 1000) / 60);
+    }
+    return;
+  }
   const mark = ((p.sectors + 1) * L) / 4;
   if (old < mark && p.d >= mark) {
     p.sectors++;
     if (p.sectors % 4 === 0) {
       p.lap++;
       p.gates?.clear();
+      p.byLap.push(p.lapExits);
       p.lapExits = 0;
-      const time = Math.round(
-        ((g.ticks - (p.d - mark) / (p.d - old)) * 1000) / 60,
-      );
+      const time =
+        p.penalty +
+        Math.round(((g.ticks - (p.d - mark) / (p.d - old)) * 1000) / 60);
       p.times.push(time - p.last);
+      p.invalidLaps.push(p.invalid);
+      if (!p.invalid) p.fastest = Math.min(p.fastest, time - p.last);
+      p.invalid = false;
       p.last = time;
       if (p.lap === c.laps) {
         p.done = true;
@@ -431,17 +815,98 @@ export function progress(g, p, old) {
   }
 }
 const approach = (a, b, h) => a + clamp(b - a, -h, h);
-export function step(g, keys = {}) {
-  if (g.p.done) return;
+export function inWake(p, others) {
+  return others.some(
+    (o) =>
+      o !== p &&
+      !o.done &&
+      o.v > 14 &&
+      o.d - p.d > 2.4 &&
+      o.d - p.d < 19 &&
+      Math.abs(p.x - o.x) < 0.83,
+  );
+}
+export function passingLine(p, front, riders, edge, bend) {
+  if (Math.abs(bend) > 0.028) return null;
+  for (const dir of front.x > 0 ? [-1, 1] : [1, -1]) {
+    const x = front.x + dir * 2;
+    if (Math.abs(x) > edge - 0.65) continue;
+    if (
+      !riders.some(
+        (o) =>
+          o !== p &&
+          o !== front &&
+          !o.done &&
+          o.d > p.d - 4 &&
+          o.d < front.d + 7 &&
+          o.x >= Math.min(x, p.x) - 1.23 &&
+          o.x <= Math.max(x, p.x) + 1.23,
+      )
+    )
+      return x;
+  }
+  return null;
+}
+// Return to a clear position at the same course station. No extra distance or gate credit.
+export function recover(g) {
+  const p = g.p;
+  if (p.done || g.config.twin || g.config.practice) return false;
+  const line = [0, -1.4, 1.4, -2.8, 2.8].find(
+    (x) =>
+      !g.riders.some(
+        (o) =>
+          o !== p &&
+          !o.done &&
+          Math.abs(o.d - p.d) < 2.2 &&
+          Math.abs(o.x - x) < 1.04,
+      ),
+  );
+  if (line === undefined) return false;
+  p.penalty += 3000;
+  Object.assign(p, {
+    x: line,
+    prevX: line,
+    line,
+    lat: 0,
+    turn: 0,
+    lean: 0,
+    prevLean: 0,
+    v: 0,
+    gear: 1,
+    rpm: 1400,
+    rail: false,
+    contact: false,
+    clean: false,
+    invalid: true,
+  });
+  return true;
+}
+export function complete(g) {
+  return g.config.twin ? g.riders.every((p) => p.done) : g.p.done;
+}
+export function step(g, first = {}, second = {}) {
+  if (complete(g)) return;
   g.ticks++;
   const { riders, track: t, config: c } = g,
-    grip = { Rain: 0.74, Dust: 0.82, Fog: 0.93, Dry: 1 }[c.weather] || 1;
+    baseGrip = { Rain: 0.74, Dust: 0.82, Fog: 0.93, Dry: 1 }[c.weather] || 1;
   for (let p of riders) {
     if (p.done) continue;
     const { i, d, x, v } = p,
       b = bikes[p.b],
       s = t.sample(d),
-      edge = t.width / 2 - 0.48;
+      edge = t.width / 2 + 0.35,
+      keys = i ? second : first;
+    const half = t.width / 2;
+    const contact = [
+      x + (b.base * 0.5 * p.lat) / Math.max(v, 3),
+      x - (b.base * 0.5 * p.lat) / Math.max(v, 3),
+    ];
+    p.kerb = contact.some((x) => Math.abs(x) > half - 0.31);
+    p.off = Math.abs(x) > half + 0.22;
+    const grip = baseGrip * (p.kerb ? (c.weather === "Rain" ? 0.66 : 0.88) : 1);
+    p.grip = grip;
+    p.draft = approach(p.draft, inWake(p, riders) ? 1 : 0, dt * 3);
+
     p.prevD = d;
     p.prevX = x;
     p.prevLean = p.lean;
@@ -450,15 +915,16 @@ export function step(g, keys = {}) {
       gas = keys.go ? 1 : c.cruise ? 0.44 : 0,
       brake = keys.brake ? 1 : 0;
     let limit = b.max;
-    for (let h = 0; h <= 148; h += 6)
+    for (let h = 0; h <= (c.weather === "Fog" ? 98 : 148); h += 6)
       limit = Math.min(
         limit,
         Math.sqrt(
-          (13.8 * grip) / (Math.abs(t.sample(d + h).k) + 0.0003) + h * 16,
+          (13.8 * grip) / (Math.abs(t.sample(d + h).k) + 0.0003) +
+            h * 15 * grip,
         ),
       );
     p.warn = v > limit * 0.93;
-    if (i) {
+    if (!p.human) {
       const pace =
         ({ Novice: 0.66, Sport: 0.815, Ace: 0.96 }[c.skill] || 0.8) +
         [0, -0.028, 0.012, 0.036][i];
@@ -472,33 +938,59 @@ export function step(g, keys = {}) {
       );
       let line = [0, 2.2, -2.3, 0][i] + Math.sin(d / 50 + i) * 0.45;
       if (i === 3 && c.skill === "Novice") line += 1.34;
-      if (ahead)
-        line = clamp(ahead.x + (ahead.x > 0 ? -2 : 2), -edge + 0.7, edge - 0.7);
+      p.yielding = false;
+      if (ahead) {
+        let target = passingLine(p, ahead, riders, edge, t.sample(d + 14).k);
+        if (target == null) {
+          p.yielding = true;
+          line = x;
+          limit = Math.min(
+            limit,
+            Math.max(2, ahead.v + (ahead.d - d - 6) * 0.56),
+          );
+        } else line = target;
+      }
       steer = clamp((line - x) * 0.64, -1, 1);
       gas = v < limit * pace ? pace : 0;
       brake = v > limit * pace + 1 ? 0.75 : 0;
-    } else if (c.assist && v > limit) {
+    } else if ((c.assists?.[i] ?? c.assist) && v > limit) {
       brake = Math.max(brake, clamp((v - limit) * 0.34, 0, 1));
     }
     p.brake = brake > 0;
-    p.tuck = !i && !!keys.tuck && v > 12 && Math.abs(p.lean) < 0.5;
+    p.tuck =
+      (p.human ? !!keys.tuck : v > 27) &&
+      !brake &&
+      v > 12 &&
+      Math.abs(p.lean) < 0.5;
+    p.posture = approach(p.posture, p.tuck ? 1 : 0, dt * 4);
+    const engineBrake =
+      [2.8, 2, 1.8, 1.6, 3.3, 2.6, 1.75, 2.2, 3.25][p.b] *
+      (0.68 + (0.44 * p.rpm) / b.rpm);
+
     const acc = brake
-      ? -13 * grip * brake
+      ? -13 * grip * brake * (1 - 0.28 * Math.abs(Math.sin(p.lean)))
       : gas *
-          (6.9 + b.kw / 30) *
-          (1 - (v / (b.max * (p.tuck ? 1.055 : 1))) ** 2) -
-        (gas ? 0.26 : p.b === 4 ? 3.3 : 2) -
+          ((6.9 + b.kw / 30) *
+            (256 / (b.mass + 75)) ** 0.3 *
+            (p.b === 6 ? 0.86 + (0.2 * p.rpm) / b.rpm : 1)) *
+          (1 - (v / (b.max * (1 + p.posture * 0.055 + p.draft * 0.035))) ** 2) -
+        (gas ? 0.26 : engineBrake) -
         s.f.y * 8;
     p.v = clamp(v + acc * dt, 0, b.max * 1.07);
     p.fork = approach(p.fork, brake * 0.043 - gas * 0.009, 0.002);
-    p.turn = approach(p.turn, steer, 0.062);
+    p.turn = approach(p.turn, steer, 0.062 * grip);
+    p.compression = approach(p.compression, clamp(acc / 10, 0, 1), dt * 5);
     const lateral = s.k * v * v,
       excess =
         Math.sign(lateral) * Math.max(0, Math.abs(lateral) - 15.4 * grip);
+    // With assist the rider can pick a line for an overtake and hold it.
+    if (steer) p.line = clamp(x + p.lat * 0.16, -half + 0.65, half - 0.65);
     const target =
-      p.turn * Math.min(6.8, v * 0.49) -
+      p.turn * Math.min(6.8, v * 0.49) * Math.sqrt(grip) -
       clamp(excess * 0.52, -9, 9) -
-      (i || !c.assist || steer ? 0 : x * 0.38);
+      (!p.human || !(c.assists?.[i] ?? c.assist) || steer
+        ? 0
+        : (x - (p.line ?? (c.twin ? (i ? 1.6 : -1.6) : 0))) * 0.38);
     p.lat = approach(p.lat, target, dt * 17 * grip);
     p.x += p.lat * dt;
     p.lean = approach(
@@ -508,7 +1000,7 @@ export function step(g, keys = {}) {
         -1.03,
         1.03,
       ),
-      dt * 2.85,
+      dt * (p.b === 7 ? 2.49 : p.b === 6 ? 3.08 : 2.85) * Math.sqrt(grip),
     );
     if (Math.abs(p.x) >= edge) {
       if (!p.rail) {
@@ -523,14 +1015,20 @@ export function step(g, keys = {}) {
     p.d += (p.v * dt) / (1 - clamp(p.x * s.k, -0.17, 0.17));
     p.roll += (p.v * dt) / 0.306;
     const ratio = [2.82, 2.08, 1.66, 1.36, 1.15, 1];
+    // Combined primary and final reduction, calibrated in sixth at peak power.
+    const wheelRpm = (p.v * 60) / (2 * Math.PI * 0.306),
+      finalDrive = (b.rpm * 2 * Math.PI * 0.306) / (60 * b.max);
     const rev = () =>
-      Math.max(1400, ((b.rpm * p.v) / b.max) * ratio[p.gear - 1]);
+      Math.max(
+        1400 + gas * 1350 * Math.max(0, 1 - p.v / 6),
+        wheelRpm * finalDrive * ratio[p.gear - 1],
+      );
     if (rev() > b.rpm * 0.98 && p.gear < 6) {
       p.gear++;
       p.shift = g.ticks + 5;
     }
     if (rev() < b.rpm * 0.6 && p.gear > 1) p.gear--;
-    p.rpm = rev();
+    p.rpm = approach(p.rpm, rev(), dt * 24500);
   }
   for (let a of riders)
     for (let b of riders)

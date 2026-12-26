@@ -1,15 +1,28 @@
 # Motacorn
 
-[Play Motacorn](https://ai4betterair.github.io/ACORNSHIRE/motacorn.html) from Acorn Shire. This release includes six bikes, four circuits, two-lap Open Ride races and eight sequential Crown Series events. WebGL 2 is required. The hub and fallback use the original Coronet concept image. The showroom and race use the model built in src/motacorn/bike.js. Circuit artwork and surface textures are shared with the existing Acorn Shire art collection. No third-party vehicle models or music are used.
+[Play Motacorn on Acorn Shire](https://ai4betterair.github.io/ACORNSHIRE/motacorn.html). This release covers phases 1–8. It includes nine bikes, eight circuits and 24 sequential Crown Series events. It requires WebGL 2. The Coronet concept image appears on the hub and fallback page. The paddock and races use original 3D models in `src/motacorn/bike.js`. Route Atlas uses captures from the game. The environment shares textures with other Acorn Shire games.
 
 ## Riding
 
-Hold GO or the up arrow. Move left or right to pass. Brake with the down arrow or Brake. Hold Space or Tuck on a straight. Use C to change view, M to mute and P to pause. The pause menu can change weather in Open Ride. Changing conditions excludes that run from best times. On a phone use both thumbs. Ride Setup supports reversed touch layout, automatic cruise, assisted cornering and a stable horizon.
+Hold GO or ↑. Steer with ← and →. Brake with ↓. Hold Space to tuck at speed on a straight. Use C to change view, M to mute and P to pause. Ride Setup includes corner assist, automatic cruise, a stable horizon and reversed touch controls. Changing the weather during Open Ride excludes that run from best times.
 
-Each circuit has four turquoise exit gates. Pass an orange approach sign, avoid contact and reduce lean by the gate at 35 km/h or more. Gate credit is limited to once per lap. Earned cosmetics and times stay in this browser. Fit Kit holds separate looks for two riders on each bike. There is no account link or multiplayer in these five phases.
+There are four turquoise exit gates per lap. Stay on the road from the orange approach sign, avoid contact and reduce lean by the gate at 35 km/h or faster. In rain, brake early and avoid painted edges. The slipstream indicator appears when following closely behind a moving rival. Recovery in a solo race adds three seconds and invalidates that lap for fastest-lap goals.
+
+Choose Crown Series to continue from your last unlocked level. Two free loan options appear at Levels 11 and 17. Level 21 requires at least two clean exits on **each** lap. Missed laps are highlighted in amber. Use Practise to rehearse the first sector of a circuit without affecting records. Select Windlass Sound for the barrage approach or Lantern Reach for the underpass and hairpin.
+
+## Twin Grid
+
+Choose two motorcycles, suit colours, views, corner assists and control layouts. Fit Kit keeps the complete look for each rider and bike. The split switches from side by side to stacked in portrait. Both halves accept touch. On keyboard use the following controls.
+
+| Action | Rider 1 | Rider 2 |
+|---|---|---|
+| Accelerate and brake | ↑ and ↓ | W and S |
+| Steer | ← and → | A and D |
+| Tuck | Space | F |
+| Camera | C | V |
+
+The race finishes when both riders cross the line. Twin Grid is local to one device. Each rider's last time is saved separately from solo records. Progress and preferences use browser storage under `motacorn.profile.v1`, `motacorn.settings.v1` and `motacorn.twin.v1`. Existing eight-level progress is retained. Clearing site data removes it.
 
 ## Verification
 
-The baseline on 26 December 2026 was main at 357a4145. The existing build and 182 automated checks passed before integration. The sibling URLs gp.html, spoolwing.html, play.html and the standalone adventure pages retain their original filenames and bundles.
-
-Run npm ci, npm run build, npm test and npm start. Set SHIRE_URL to http://127.0.0.1:4173/ and CHROMIUM_PATH to a WebGL-capable Chromium. With Python Playwright available, run python tests/motacorn-browser.py followed by one of Desktop, Mobile, Tablet or Flats. The last preset checks a landscape phone at Ironbark Flats. Set CAPTURES to an output directory. The browser test steps the animation clock and skips intermediate drawing for software rendering. It checks controls and rendered frames, not native device frame rates.
+Run `npm ci`, `npm run build`, `npm test` and `npm start`. Install Python Playwright and set SHIRE_URL to the server URL including its trailing slash. CHROMIUM_PATH may specify a WebGL-capable Chromium. CAPTURES selects the screenshot directory. Run `python tests/motacorn-browser.py Desktop`, then repeat with Mobile, Tablet and Flats (landscape phone). Each preset tests a different new route, four views, controls, pause, a split-screen race and resizing. Desktop also checks the two-rider finish. The browser test steps the animation clock and skips intermediate draws on software rendering. It measures behaviour and layout. Physical device performance requires separate testing.

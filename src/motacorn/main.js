@@ -8,10 +8,13 @@ import {
   step,
   score,
   record,
+  complete,
+  recover,
   dt,
   clamp,
 } from "./model.js";
 import { studio, landscape, dispose } from "./scene.js";
+import { twinGrid } from "./twin.js";
 const $ = (id) => document.getElementById(id),
   on = (id, f) => ($(id).onclick = f);
 const views = ["Follow", "Trackside", "Fairing", "Visor"],
@@ -33,7 +36,7 @@ function read(k) {
 const raw = read("profile"),
   pref = read("settings");
 const profile = {
-  won: Number.isInteger(raw.won) ? clamp(raw.won, 0, 8) : 0,
+  won: Number.isInteger(raw.won) ? clamp(raw.won, 0, events.length) : 0,
   best: { ...raw.best },
   looks: { ...raw.looks },
 };
@@ -63,7 +66,7 @@ for (let [k, v] of Object.entries(defaults)) {
 opts.volume = clamp(opts.volume, 0, 100);
 for (const k of Object.keys(profile.best))
   if (
-    !/^(L[0-7]|Open[ A-Za-z0-9•]+)$/.test(k) ||
+    !/^(L\d{1,2}|Open[ A-Za-z0-9•]+)$/.test(k) ||
     !Number.isFinite(profile.best[k])
   )
     delete profile.best[k];
@@ -72,12 +75,19 @@ let bike = Number.isInteger(raw.bike) && bikes[raw.bike] ? raw.bike : 2,
   level = -1,
   who = raw.who === 2 ? 2 : 1,
   angle = -1.029;
+let twin = false,
+  showRider = false,
+  keys2 = {},
+  retry = {};
+const pair = twinGrid(read("twin"), views, save, pause);
+const number = (n) => String(n + 1).padStart(2, "0");
 function save() {
   try {
     localStorage.setItem(
       "motacorn.profile.v1",
       JSON.stringify({ ...profile, bike, track, who }),
     );
+    localStorage.setItem("motacorn.twin.v1", JSON.stringify(pair.riders));
     localStorage.setItem("motacorn.settings.v1", JSON.stringify(opts));
   } catch {
     $("warn").textContent = "Storage unavailable • This session only";
@@ -85,13 +95,16 @@ function save() {
   }
 }
 const key = () => who + "-" + bike,
-  kit = () => {
-    let o = profile.looks[key()] || {};
+  kit = (r = who, b = bike) => {
+    let o = profile.looks[r + "-" + b] || {};
     return {
       paint: /^#[0-9a-f]{6}$/i.test(o.paint) ? o.paint : undefined,
       suit: /^#[0-9a-f]{6}$/i.test(o.suit) ? o.suit : undefined,
       rim: /^#[0-9a-f]{6}$/i.test(o.rim) ? o.rim : undefined,
-      part: Number.isInteger(o.part) && o.part <= profile.won ? o.part : 0,
+      part:
+        Number.isInteger(o.part) && o.part >= 0 && o.part <= profile.won
+          ? o.part
+          : 0,
     };
   };
 let renderer,
@@ -167,6 +180,62 @@ function pick(name, label, options, value) {
     "</select></label>"
   );
 }
+function twinSetup() {
+  const names = bikes.map((b) => b.name);
+  modal(
+    "Twin Grid",
+    "<p>Two riders on one screen • Two laps</p>" +
+      pair.riders
+        .map(
+          (r, i) =>
+            "<h3>Rider " +
+            (i + 1) +
+            " • " +
+            (i ? "WASD / F tuck / V view" : "Arrows / Space tuck / C view") +
+            "</h3>" +
+            pick("mount" + i, "Bike", names, names[r.bike]) +
+            pick("camera" + i, "Camera", views, r.view) +
+            '<label>Leathers<input type="color" id="leather' +
+            i +
+            '"></label>' +
+            '<label>Left-handed pad<input id="hand' +
+            i +
+            '" type="checkbox" ' +
+            (r.left ? "checked" : "") +
+            "></label>" +
+            '<label>Corner assist<input id="assist' +
+            i +
+            '" type="checkbox" ' +
+            (r.assist ? "checked" : "") +
+            "></label>" +
+            (r.last ? "<small>Last finish • " + fmt(r.last) + "</small>" : ""),
+        )
+        .join("") +
+      '<p>Each rider uses their saved Fit Kit for the selected bike. Touch controls work on both halves.</p><button class="primary" id="ready">Save grid</button>',
+  );
+  pair.riders.forEach((r, i) => {
+    const update = () => {
+      $("leather" + i).value =
+        kit(i + 1, +$("mount" + i).value).suit || (i ? "#ac351d" : "#19242e");
+    };
+    $("mount" + i).onchange = update;
+    update();
+  });
+  on("ready", () => {
+    pair.riders.forEach((r, i) => {
+      r.bike = +$("mount" + i).value;
+      r.view = views[$("camera" + i).value];
+      r.left = $("hand" + i).checked;
+      r.assist = $("assist" + i).checked;
+      profile.looks[i + 1 + "-" + r.bike] = {
+        ...kit(i + 1, r.bike),
+        suit: $("leather" + i).value,
+      };
+    });
+    panel.close();
+    home();
+  });
+}
 function setup() {
   let paused = mode === "pause",
     fields = [
@@ -175,7 +244,9 @@ function setup() {
       ["time", "Light", ["Circuit", ...times]],
       ["skill", "Rivals", skills],
     ].filter(
-      ([k]) => !paused || k === "view" || (k === "weather" && level < 0),
+      ([k]) =>
+        (!twin || !["view", "skill"].includes(k)) &&
+        (!paused || k === "view" || (k === "weather" && level < 0)),
     );
   modal(
     "Ride Setup",
@@ -192,6 +263,7 @@ function setup() {
         stable: "Stable horizon",
         left: "Left-handed controls",
       })
+        .filter(([k]) => !twin || ["guide", "stable"].includes(k))
         .map(
           ([k, v]) =>
             "<label>" +
@@ -214,7 +286,7 @@ function setup() {
   on("apply", () => {
     for (let [k, , arr] of fields) opts[k] = arr[$("set" + k).value];
     for (let k of ["assist", "guide", "cruise", "stable", "left"])
-      opts[k] = $("set" + k).checked;
+      if ($("set" + k)) opts[k] = $("set" + k).checked;
     opts.volume = Number($("volume").value);
     if (paused) {
       if (level < 0 && opts.weather !== game.config.weather) {
@@ -222,7 +294,11 @@ function setup() {
         stage.weather(opts.weather);
         game.config.weather = opts.weather;
       }
-      Object.assign(game.config, { assist: opts.assist, cruise: opts.cruise });
+      Object.assign(game.config, {
+        assist: opts.assist,
+        cruise: !twin && opts.cruise,
+        guide: opts.guide,
+      });
       $("pad").classList.toggle("flip", opts.left);
       pause();
     } else {
@@ -236,8 +312,8 @@ function routeCard(id, tag, title, sub, action) {
   return (
     '<button class="route" data-action="' +
     action +
-    '" style="--photo:url(art/gp-' +
-    routes[id].sky +
+    '" style="--photo:url(art/motacorn-t' +
+    (id + 1) +
     '.webp)"><span><small>' +
     tag +
     "</small><b>" +
@@ -255,12 +331,16 @@ function home(rebuild = true) {
   $("bikeName").textContent = b.name;
   $("bikeTag").textContent =
     "B0" + (bike + 1) + "   /   " + b.engine + "   /   " + b.kw + " kW";
-  $("open").classList.toggle("active", !e);
+  $("open").classList.toggle("active", !e && !twin);
+  $("twin").classList.toggle("active", twin);
+  $("practice").hidden = twin;
+  $("riderToggle").classList.toggle("active", showRider);
+  $("riderToggle").setAttribute("aria-pressed", String(showRider));
   $("series").classList.toggle("active", !!e);
   $("course").innerHTML = e
     ? routeCard(
         id,
-        "Level 0" + (level + 1) + " • " + t.name,
+        "Level " + number(level) + " • " + t.name,
         e.name,
         e.goal,
         "levels",
@@ -278,12 +358,15 @@ function home(rebuild = true) {
       " lap" +
       (e.laps === 1 ? "" : "s") +
       " • " +
+      e.weather +
+      " • " +
       e.time +
       " • " +
       e.skill +
       "<br><small>" +
       e.hint +
-      "</small></span>"
+      "</small></span>" +
+      (e.loan != null ? btn("loan", "Free loan • B" + number(e.loan)) : "")
     : [
         ["Weather", opts.weather],
         ["Light", times.includes(opts.time) ? opts.time : t.time],
@@ -292,9 +375,18 @@ function home(rebuild = true) {
         .map(([k, v]) => btn("setup", "<small>" + k + "</small>" + v))
         .join("");
   $("launch").textContent = e
-    ? "Start Level 0" + (level + 1) + "   →"
+    ? "Start Level " + number(level) + "   →"
     : "Start ride   →";
-  if (rebuild) showroom.set(bike, kit());
+  if (twin) {
+    $("meta").innerHTML =
+      btn(
+        "grid",
+        "<small>Choose riders</small>" +
+          pair.riders.map((r) => bikes[r.bike].name).join(" / "),
+      ) + btn("setup", "<small>Weather</small>" + opts.weather);
+    $("launch").textContent = "Start Twin Grid   →";
+  }
+  if (rebuild) showroom.set(bike, kit(), showRider);
   size();
   save();
 }
@@ -365,8 +457,7 @@ function list(levels = false) {
                 ? "Locked • "
                 : ""
             : "B") +
-          "0" +
-          (i + 1) +
+          number(i) +
           "   " +
           o.name +
           "<span>" +
@@ -389,7 +480,7 @@ function showLog() {
     "Ride Log",
     "<p>" +
       profile.won +
-      " of 8 complete • Saved in this browser</p>" +
+      " of 24 complete • Saved in this browser</p>" +
       events
         .map(
           (e, i) =>
@@ -415,7 +506,7 @@ function showLog() {
 function instructions() {
   modal(
     "How to ride",
-    "<p>Hold GO or ↑ to accelerate. Steer with ‹ › or the left and right arrows. Brake with ↓. Hold Space to tuck on a straight. Corner assist helps follow the road. Steer around rivals and ease off before a turn.</p><p>For a clean exit, stay on track from the orange chevrons to the turquoise gate. Avoid contact and straighten from the apex at 35 km/h or more. Each gate counts once per lap.</p><p>P pauses, C changes camera and M mutes sound. Open Ride lasts two laps. Crown Series awards a new accessory for each win.</p>" +
+    "<p>Hold GO or ↑ to accelerate. Steer with ‹ › or the left and right arrows. Brake with ↓. Hold Space to tuck on a straight. Corner assist helps follow the road. Steer around rivals and ease off before a turn.</p><p>For a clean exit, stay on track from the orange chevrons to the turquoise gate. Avoid contact and straighten from the apex at 35 km/h or more. Each gate counts once per lap.</p><p>P pauses, C changes camera and M mutes sound. Open Ride lasts two laps. Practise repeats the first sector without changing records. Use a slipstream on the straight and brake before wet kerbs. Twin Grid uses arrows and Space for Rider 1, WASD and F for Rider 2. C and V switch cameras. Crown Series awards a new accessory for each win.</p>" +
       btn("close", "Got it"),
   );
 }
@@ -460,6 +551,10 @@ function action(a) {
     dirty = true;
     return;
   }
+  if (a === "recover") {
+    recover(game);
+    return action("resume");
+  }
   if (a === "resume") {
     mode = "race";
     panel.close();
@@ -467,7 +562,12 @@ function action(a) {
     return;
   }
   if (a === "paddock") return paddock();
-  if (a === "again") return start();
+  if (a === "grid") return twinSetup();
+  if (a === "again") return start(retry);
+  if (a === "loan") return start({ loan: true });
+  if (a === "practice")
+    return start({ practice: true, loan: mode !== "home" && retry.loan });
+  if (a === "retryRace") return start({ loan: retry.loan });
   if (a === "nextRound") {
     level++;
     paddock();
@@ -499,9 +599,14 @@ function pause() {
     "<p>" +
       game.track.name +
       " • " +
-      bikes[bike].name +
+      (twin
+        ? pair.riders.map((r) => bikes[r.bike].name).join(" / ")
+        : bikes[game.p.b].name) +
       '</p><button data-action="resume" class="primary">Resume</button>' +
       btn("setup", "Ride Setup") +
+      (!twin && !game.config.practice && game.ticks
+        ? btn("recover", "Recover bike • +3 s • Lap invalid")
+        : "") +
       btn("again", "Restart") +
       btn("paddock", "Paddock"),
     false,
@@ -551,20 +656,24 @@ function rev(p) {
   if (!audio) return;
   let { ctx, mix, voices, wind, filter } = audio,
     n = ctx.currentTime,
-    hz = (p.rpm / 120) * bikes[bike].cyl;
+    hz =
+      (p.rpm / 120) *
+      bikes[p.b].cyl *
+      (p.b === 7 ? 0.84 : p.b === 8 ? 0.89 : 1);
   voices.forEach((o, i) =>
     o.frequency.setTargetAtTime(
-      hz * [1, [2, 1.48, 2, 2.5, 1.52, 1.44][bike], 3.02][i],
+      hz * [1, [2, 1.48, 2, 2.5, 1.52, 1.44, 2.05, 1.62, 1.32][p.b], 3.02][i],
       n,
       0.034,
     ),
   );
-  filter.frequency.value = 220 + bike * 49 + hz * 2;
+  filter.frequency.value = 220 + p.b * 49 + hz * 2;
   wind.gain.value = 0.0016 * p.v + (game.config.weather === "Rain" ? 0.045 : 0);
   mix.gain.value =
     opts.volume * (p.shift > game.ticks ? 0.00045 : keys.go ? 0.0028 : 0.00165);
 }
-async function start() {
+async function start(args = {}) {
+  retry = args;
   if (mode === "load") return;
   sound();
   clear();
@@ -587,10 +696,23 @@ async function start() {
       time: times.includes(opts.time) ? opts.time : t.time,
       laps: 2,
       ...e,
+      twin,
+      practice: !!args.practice,
+      zone: 0,
+      ...(args.loan && e?.loan != null ? { bike: e.loan } : {}),
+      ...(twin
+        ? {
+            bike: pair.riders[0].bike,
+            second: pair.riders[1].bike,
+            kit2: kit(2, pair.riders[1].bike),
+            assists: pair.riders.map((r) => r.assist),
+            cruise: false,
+          }
+        : {}),
     };
   game = race(t, config);
   try {
-    stage = await landscape(game, kit());
+    stage = await landscape(game, kit(twin ? 1 : who, config.bike));
   } catch (error) {
     console.error(error);
     paddock();
@@ -603,6 +725,7 @@ async function start() {
   panel.close();
   scrollTo(0, 0);
   $("home").hidden = true;
+  $("play").classList.toggle("dual", twin);
   $("play").hidden = false;
   mode = "race";
   $("pad").classList.toggle("flip", opts.left);
@@ -630,17 +753,67 @@ function finish() {
           game.config.skill,
           bikes[bike].name,
         ].join(" • ");
+  if (twin) {
+    const [a, b] = game.riders;
+    const times = game.riders
+      .map((o, i) => {
+        pair.riders[i].last = o.ms;
+        return (
+          "<h3>Rider " +
+          (i + 1) +
+          " • " +
+          bikes[o.b].name +
+          "</h3><p>" +
+          fmt(o.ms) +
+          " • " +
+          o.exits +
+          " exits • " +
+          o.hits +
+          " strikes</p><small>" +
+          o.times.map(fmt).join(" / ") +
+          "</small>"
+        );
+      })
+      .join("");
+    save();
+    return modal(
+      a.ms === b.ms ? "Dead heat" : "Rider " + (a.ms < b.ms ? 1 : 2) + " wins",
+      times +
+        "<p>Twin Grid • Solo times unchanged</p>" +
+        btn("again", "Rematch") +
+        btn("paddock", "Paddock"),
+      false,
+    );
+  }
+  if (game.config.practice)
+    return modal(
+      "Line School • Practice",
+      "<p>" +
+        game.track.name +
+        " • " +
+        fmt(p.ms) +
+        "</p><p>" +
+        (p.exits ? "Clean exit" : "Try easing off before the bend") +
+        " • No rewards or records</p>" +
+        btn("again", "Practise again") +
+        btn("retryRace", e ? "Retry level" : "Full ride") +
+        btn("paddock", "Paddock"),
+      false,
+    );
   const first = record(profile, level, k, p, !changed);
   save();
   modal(
     miss
       ? "Try again"
       : e
-        ? level === 7
-          ? "Club champion"
+        ? level === events.length - 1
+          ? "River champion"
           : "Level complete"
         : "Parc Fermé",
     "<small>" +
+      (e
+        ? "Level " + number(level) + " • " + e.name + "<br>" + e.goal + "<br>"
+        : "") +
       game.track.name +
       " • P" +
       p.place +
@@ -651,8 +824,29 @@ function finish() {
       " clean exits • " +
       p.hits +
       " strikes</p>" +
+      (e?.peak
+        ? "<p>Trap • " + (Math.floor(p.peak * 10) / 10).toFixed(1) + " km/h</p>"
+        : "") +
       p.times
-        .map((n, i) => "<p>Lap " + (i + 1) + " — " + fmt(n) + "</p>")
+        .map(
+          (n, i) =>
+            '<p class="' +
+            (p.byLap[i] < e?.each ? "amber" : "") +
+            '">Lap ' +
+            (i + 1) +
+            " — " +
+            fmt(n) +
+            " • " +
+            p.byLap[i] +
+            " exits" +
+            (p.invalidLaps[i] ? " • Recovery +3 s" : "") +
+            (p.byLap[i] < e?.each ? " • Missed" : "") +
+            (level === 22
+              ? " • Σ " +
+                fmt(p.times.slice(0, i + 1).reduce((a, b) => a + b, 0))
+              : "") +
+            "</p>",
+        )
         .join("") +
       (miss
         ? "<p>" + miss + "</p>"
@@ -660,7 +854,10 @@ function finish() {
           ? "<p>Weather changed • Unranked practice</p>"
           : "<p>Best " + fmt(profile.best[k]) + "</p>") +
       (first ? "<p>Unlocked " + e.prize + "</p>" : "") +
-      (!miss && e && level < 7 ? btn("nextRound", "Next round") : "") +
+      (!miss && e && level < events.length - 1
+        ? btn("nextRound", "Next round")
+        : "") +
+      (miss ? btn("practice", "Practise sector") : "") +
       btn("again", "Ride again") +
       btn("paddock", "Paddock"),
     false,
@@ -687,18 +884,63 @@ function paint(alpha) {
   const { track: t, p, riders, config: c, ticks } = game,
     e = events[level],
     v = Math.max(0, views.indexOf(opts.view));
+  if (twin)
+    return pair.render(
+      renderer,
+      cam,
+      game,
+      stage,
+      alpha,
+      opts.stable,
+      countdown,
+    );
   stage.draw(cam, v, alpha, opts.stable);
   renderer.render(stage.scene, cam);
   $("rank").textContent = "P" + p.place + " / 4";
   $("lap").textContent = "LAP " + Math.min(c.laps, p.lap + 1) + "/" + c.laps;
-  $("clock").textContent = fmt(Math.round((ticks * 1000) / 60)).slice(0, -1);
-  $("goal").textContent = e
-    ? e.goal +
-      (e.exits ? " • " + p.exits + "/" + e.exits : e.hits ? " • " + p.hits : "")
-    : t.name;
+  $("clock").textContent = fmt(
+    p.done ? p.ms : Math.round((ticks * 1000) / 60) + p.penalty,
+  ).slice(0, -1);
+  $("goal").textContent = c.practice
+    ? "Line School • Clean exit"
+    : e
+      ? e.goal +
+        (e.exits
+          ? " • " + p.exits + "/" + e.exits
+          : e.each
+            ? " • " + p.lapExits + "/" + e.each
+            : "")
+      : t.name;
   $("view").textContent = views[v];
+  if (c.practice) {
+    $("rank").textContent = "Solo";
+    $("lap").textContent = "Sector 1";
+  }
+  const detail = e?.peak
+    ? "Trap " + (Math.floor(p.peak * 10) / 10).toFixed(1)
+    : e?.fast
+      ? "Best " + (isFinite(p.fastest) ? fmt(p.fastest) : "—")
+      : c.weather;
   $("context").textContent =
-    c.weather + "  /  " + p.exits + " exits  /  " + p.hits + " hits";
+    (p.invalid ? "Recovered +3 s" : detail) +
+    "  /  Lap exits " +
+    p.lapExits +
+    "  /  " +
+    p.hits +
+    " hits";
+  const dist = p.d - p.lap * t.length;
+  const note =
+    p.kerb && c.weather === "Rain"
+      ? "Wet paint"
+      : level === 8 && dist > 48 && dist < 112
+        ? "Brake early"
+        : e?.peak && dist > t.trap[0] - 42 && dist < t.trap[1]
+          ? "Speed trap"
+          : p.splitUntil > ticks && [12, 14, 22].includes(level)
+            ? "Split " + fmt(p.split)
+            : p.draft > 0.78
+              ? "Slipstream"
+              : "";
   $("signal").textContent =
     countdown > 0
       ? "🔴  ".repeat(Math.ceil(countdown)).trim()
@@ -710,12 +952,14 @@ function paint(alpha) {
             ? "Contact"
             : p.flash > ticks
               ? "Clean exit +1"
-              : p.warn && opts.guide
-                ? "BRAKE"
-                : "";
+              : note && note !== "Slipstream"
+                ? note
+                : p.warn && opts.guide
+                  ? "BRAKE"
+                  : note;
   $("speed").textContent = Math.round(p.v * 3.6);
   $("gear").textContent = "G" + p.gear;
-  $("rev").style.width = Math.min(100, (p.rpm / bikes[bike].rpm) * 100) + "%";
+  $("rev").style.width = Math.min(100, (p.rpm / bikes[p.b].rpm) * 100) + "%";
   $("visor").hidden = v !== 3;
   const m = $("map").getContext("2d");
   m.clearRect(0, 0, 240, 160);
@@ -746,20 +990,21 @@ function loop(time) {
     slow = 0;
     size();
   }
-  if (countdown > 0) countdown -= elapsed;
+  if (countdown > 0) countdown = Math.max(0, countdown - elapsed);
   else {
     acc += elapsed;
-    while (acc >= dt) {
-      step(game, keys);
+    while (acc >= dt && !complete(game)) {
+      step(game, keys, keys2);
       acc -= dt;
     }
     rev(game.p);
   }
-  paint(acc / dt);
-  if (game.p.done) finish();
+  paint(Math.min(1, acc / dt));
+  if (complete(game)) finish();
 }
 function clear() {
   keys = {};
+  keys2 = {};
   document.querySelectorAll(".held").forEach((e) => e.classList.remove("held"));
   drag = null;
 }
@@ -803,22 +1048,34 @@ function init() {
     else if (mode === "pause") pause();
   };
   on("prev", () => {
-    bike = (bike + 5) % 6;
+    bike = (bike + bikes.length - 1) % bikes.length;
     home();
   });
   on("next", () => {
-    bike = (bike + 1) % 6;
+    bike = (bike + 1) % bikes.length;
     home();
   });
+  on("riderToggle", () => {
+    showRider = !showRider;
+    home();
+  });
+  on("twin", () => {
+    level = -1;
+    twin = true;
+    home(false);
+    twinSetup();
+  });
   on("open", () => {
+    twin = false;
     level = -1;
     home(false);
   });
   on("series", () => {
-    level = Math.min(profile.won, 7);
+    twin = false;
+    level = Math.min(profile.won, events.length - 1);
     home(false);
   });
-  on("launch", start);
+  on("launch", () => start());
   on("pause", pause);
   const view = () => {
     opts.view = views[(views.indexOf(opts.view) + 1) % 4];
@@ -837,19 +1094,21 @@ function init() {
     }
   };
   $("turn").onlostpointercapture = () => (drag = null);
-  for (let el of document.querySelectorAll("[data-key]")) {
-    let k = el.dataset.key;
+  for (let el of document.querySelectorAll("[data-key],[data-drive]")) {
+    let k = el.dataset.key || el.dataset.drive;
+    const target = () =>
+      el.closest("[data-player]")?.dataset.player === "1" ? keys2 : keys;
     el.onpointerdown = (e) => {
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      keys[k] = true;
+      target()[k] = true;
       el.classList.add("held");
     };
     el.onlostpointercapture =
       el.onpointercancel =
       el.onpointerup =
         () => {
-          keys[k] = false;
+          target()[k] = false;
           el.classList.remove("held");
         };
     el.oncontextmenu = (e) => e.preventDefault();
@@ -860,6 +1119,13 @@ function init() {
     ArrowUp: "go",
     ArrowDown: "brake",
     Space: "tuck",
+  };
+  const second = {
+    KeyA: "left",
+    KeyD: "right",
+    KeyW: "go",
+    KeyS: "brake",
+    KeyF: "tuck",
   };
   window.onkeydown = (e) => {
     if (e.code === "KeyP" && !e.repeat && ["pause", "race"].includes(mode)) {
@@ -872,13 +1138,19 @@ function init() {
       keys[codes[e.code]] = true;
       e.preventDefault();
     }
-    if (e.code === "KeyC" && !e.repeat) view();
+    if (twin && second[e.code]) {
+      keys2[second[e.code]] = true;
+      e.preventDefault();
+    }
+    if (e.code === "KeyC" && !e.repeat) twin ? pair.cycle(0) : view();
+    if (twin && e.code === "KeyV" && !e.repeat) pair.cycle(1);
     if (e.code === "KeyM" && !e.repeat) {
       opts.volume = opts.volume ? 0 : 35;
       save();
     }
   };
   window.onkeyup = (e) => {
+    if (second[e.code]) keys2[second[e.code]] = false;
     if (codes[e.code]) keys[codes[e.code]] = false;
   };
   window.onblur = () => {

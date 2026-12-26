@@ -106,24 +106,25 @@ export function studio() {
   let bike;
   return {
     s,
-    set(id, kit) {
+    set(id, kit, rider = false) {
       if (bike) {
         s.remove(bike.root);
         dispose(bike.root);
       }
-      bike = motorcycle(id, kit, false);
+      bike = motorcycle(id, kit, rider);
+      if (rider) bike.update({ lean: 0, fork: 0, posture: 0 }, 0);
       s.add(bike.root);
     },
     view(cam, angle) {
       cam.fov = 30;
       cam.updateProjectionMatrix();
-      let r = Math.max(2.96, 5.18 / cam.aspect);
+      let r = Math.max(bike.torso ? 3.62 : 2.96, 5.18 / cam.aspect);
       cam.position.set(
         r * Math.sin(angle),
         0.59 + r * 0.202,
         -r * Math.cos(angle),
       );
-      cam.lookAt(0, 0.56, 0);
+      cam.lookAt(0, bike.torso ? 0.755 : 0.56, 0);
     },
   };
 }
@@ -143,7 +144,8 @@ function textMat(str, bg = "#082c34", color = "#f6ffff") {
 export async function landscape(g, kit) {
   const scene = new T.Scene(),
     t = g.track,
-    id = t.id,
+    route = t.id,
+    id = route % 4,
     L = t.length,
     w = t.width / 2,
     night = g.config.time === "Night",
@@ -174,8 +176,13 @@ export async function landscape(g, kit) {
     grad.addColorStop(1, "#283540");
     c.fillStyle = grad;
     c.fillRect(0, 0, 3072, 1536);
-    const h = 545,
-      y = 768 - h * [0.625, 0.7, 0.705, 0.64][id];
+    const h = route >= 4 ? 402 : 545,
+      y =
+        768 -
+        h *
+          (route >= 4
+            ? [0.847, 0.89, 0.88, 0.812][id]
+            : [0.625, 0.7, 0.705, 0.64][id]);
     for (let i = 0; i < 2; i++) {
       c.save();
       if (i) {
@@ -184,7 +191,19 @@ export async function landscape(g, kit) {
       }
       if (night && id !== 3) c.filter = "brightness(35%) saturate(80%)";
       if (dusk && id !== 2) c.filter = "sepia(46%) brightness(89%)";
-      c.drawImage(sky.image, 0, y, 1536, h);
+      if (route >= 4)
+        c.drawImage(
+          sky.image,
+          0,
+          [2, 316, 630, 943][id],
+          sky.image.width,
+          306,
+          0,
+          y,
+          1536,
+          h,
+        );
+      else c.drawImage(sky.image, 0, y, 1536, h);
       c.restore();
     }
     const blend = c.createLinearGradient(0, y, 0, y + 89);
@@ -218,6 +237,31 @@ export async function landscape(g, kit) {
   const scenery = group(scene);
   const asphalt = metal(0xffffff, 0.03, 0.84);
   asphalt.map = road;
+  // Perturb the reflected skyline with the same grain that appears on the asphalt.
+  const wetness = { value: 0 };
+  asphalt.onBeforeCompile = (shader) => {
+    shader.uniforms.coatWet = wetness;
+    shader.uniforms.coastSky = { value: panorama };
+    shader.fragmentShader =
+      "uniform sampler2D coastSky; uniform float coatWet;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+ if(coatWet>0.0){
+  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+  vec2 uv=equirectUv(ray);
+  float grain=texture2D(map,vMapUv*vec2(.8,3.1)).r;
+  uv+=vec2(.03,.08)*(grain-.21);
+  vec3 env=texture2D(coastSky,uv).rgb;
+  float fresnel=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.);
+  float streak=pow(max(0.,1.-abs(abs(vMapUv.x-1.)-.84)*5.),4.);
+  float pools=pow(max(0.,cos(vMapUv.y*1.178)),6.);
+  outgoingLight=mix(outgoingLight*.71,env,.12+.51*fresnel)+vec3(1.,.72,.39)*streak*pools*(.11+grain);
+ }
+ #include <opaque_fragment>`,
+      );
+  };
+
   const ground = new T.MeshBasicMaterial({
     color: [0x8d9976, 0x5d873d, 0xdf955d, 0x484850][id],
     side: T.DoubleSide,
@@ -267,10 +311,17 @@ export async function landscape(g, kit) {
     band(s * (w - 0.31), s * (w - 0.18), 0.012, 0.012, white);
     band(s * w, s * (w + 0.52), 0, 0.055, red, 1, 2, 1);
     band(s * w, s * (w + 0.52), 0, 0.055, white, 1, 2, 2);
-    let coast = id === 0 && s < 0;
+    let coast = route === 4 || (id === 0 && s < 0);
     let verge = coast ? 4 : 19;
     band(s * (w + 0.5), s * (w + verge), 0, -1.38, ground, 3);
-    band(s * (w + verge), s * (w + verge + 12), -1.38, -24, wall, 6);
+    band(
+      s * (w + verge),
+      s * (w + verge + 12),
+      -1.38,
+      -24,
+      route === 5 ? ground : wall,
+      6,
+    );
     band(s * (w + 1), s * (w + 1), -0.08, 0.62, wall, 1, 3);
     band(s * (w + 1), s * (w + 1.18), 0.625, 0.625, white);
   }
@@ -324,6 +375,7 @@ export async function landscape(g, kit) {
         let o = sign(d, s * (w + 0.945), 0.34, 3.12, 0.56, panel);
         o.rotateY((-s * PI) / 2);
       }
+      if (route === 4 && d < 345) continue;
       if (id === 0 && s < 0 && d < L * 0.48) {
         if (d % 16 === 0) sign(d, -w - 3, 0.47, 2.1, 1.57, trees[1]);
         continue;
@@ -371,7 +423,7 @@ export async function landscape(g, kit) {
     );
   for (let n of [0, 4, 8, 12])
     block(n, [-0.9, 1.9, -2.3, 0.3][n / 4], 0.014, 1.36, 0.017, 0.13, white);
-  if (id === 0) {
+  if (route === 0) {
     for (let n = 0; n < L; n += 17) {
       let a = sign(n, w + 10, 2.52, 9, 7, trees[1]);
       a.rotateY(-1.15);
@@ -384,7 +436,7 @@ export async function landscape(g, kit) {
     block(63, -w - 4, 9.46, 0.085, 3, 0.085, iron);
     block(63, -w - 3.3, 10.4, 1.43, 0.84, 0.085, amber);
   }
-  if (id === 1) {
+  if (route === 1) {
     block(74, 15, 3.6, 11, 7.5, 22, metal(0x699394));
     for (let n = 64; n < 86; n += 3)
       block(n, 9.43, 3.6, 0.21, 7.2, 0.17, white);
@@ -400,7 +452,7 @@ export async function landscape(g, kit) {
       4,
     );
   }
-  if (id === 2)
+  if (route === 2)
     for (let j of [0, 1]) {
       let p = place(413 + j * 13, w + 12);
       rod(
@@ -415,12 +467,181 @@ export async function landscape(g, kit) {
         1.25,
       );
     }
-  if (id === 3)
+  if (route === 3)
     for (let n of [68, 118, 412, 885]) {
       for (let s of [-1, 1]) block(n, s * (w + 1), 2.8, 1.3, 5.6, 3, wall);
       block(n, 0, 6.35, w * 2 + 4, 1.73, 3, wall);
       block(n, 0, 5.44, w * 2, 0.1, 2.76, warm);
     }
+  const led = solid(0xffc043),
+    ruby = solid(0xff644b),
+    navy = metal(0x174757),
+    pearl = metal(0xe9dfc6);
+  const span = (a, b, r, m) =>
+    rod(scenery, m, place(...a).toArray(), place(...b).toArray(), r, r, 8);
+  if (t.trap) {
+    for (let [i, d] of t.trap.entries())
+      for (let s of [-1, 1]) {
+        block(d, s * (w + 0.32), 2, 0.15, 4, 0.15, led);
+        sign(
+          d,
+          s * (w - 0.49),
+          3.66,
+          3.61,
+          0.86,
+          textMat(i ? "SPEED • END" : "SPEED TRAP", "#ed7a26", "#151d28"),
+        );
+      }
+  }
+  if (route === 4) {
+    // Water and reeds at the lock gates, on the outer banks.
+    const water = metal(0x116877, 0.51, 0.26);
+    for (let side of [-1, 1]) {
+      for (let d = 4; d < 332; d += 8)
+        block(d, side * (w + 5.8), -0.29, 9.27, 0.1, 8.4, water);
+      for (let n = 0; n < 28; n++) {
+        const d = 307 + n * 1.5;
+        span(
+          [d, side * (w + 2.4), -0.3],
+          [d + 0.67, side * (w + 2 + rand(n)), 0.71 + rand(n + 1)],
+          0.054,
+          navy,
+        );
+      }
+    }
+    // Four concrete sluice towers with steel stays, reflecting panels and a tide gauge.
+    for (let s of [-1, 1]) {
+      for (let d = 12; d < 346; d += 7)
+        block(d, (w + 1.21) * s, 0.88, 0.24, 0.18, 7.15, navy);
+      for (let d of [64, 143, 222, 301]) {
+        block(d, s * (w + 2.6), 4.5, 2.85, 16, 3.6, pearl);
+        block(d, s * (w + 2.6), 12.2, 3.08, 0.81, 4.02, navy);
+        block(d, s * (w + 2.6), 12.81, 2.91, 0.28, 3.59, led);
+        for (let j of [-1, 1])
+          for (let k = 1; k < 5; k++)
+            span(
+              [d, s * (w + 1.84), 11.4],
+              [d + j * k * 9, s * (w + 1.5), 1],
+              0.061,
+              pearl,
+            );
+        block(d, s * (w + 5.3), 3, 3.6, 6.5, 4.4, navy);
+        block(d, s * (w + 4.9), 6.3, 5, 0.19, 4.7, cyan);
+      }
+    }
+    for (let d of [64, 222]) {
+      block(d, 0, 10, 2 * w + 4, 0.7, 1.3, navy);
+      block(d, 0, 9.5, 2 * w + 4, 0.19, 0.99, led);
+    }
+    for (let d of [294, 318, 344])
+      sign(
+        d,
+        w,
+        2.52,
+        3.43,
+        0.95,
+        textMat("RIGHT   >>>", "#ffdb4e", "#0b1728"),
+      );
+  }
+  if (route === 5) {
+    for (let n of [90, 312, 875]) {
+      let x = w + 6;
+      block(n, x, 6, 4.2, 14, 4.2, wall);
+      block(n, x, 13.1, 5, 0.56, 5, pearl);
+      for (let l of [-1, 1])
+        for (let r of [-1, 1])
+          block(n + l * 1.67, x + r * 1.67, 14.9, 0.24, 3.6, 0.24, iron);
+      span([n, x, 14], [n, x, 15.3], 0.78, amber);
+      let roof = mesh(
+        scenery,
+        new T.ConeGeometry(4, 5, 4),
+        navy,
+        ...place(n, x, 19).toArray(),
+      );
+      roof.rotation.y = PI / 4;
+    }
+    for (let d of [240, 266, 291])
+      sign(d, -w, 2.34, 3.52, 1.04, textMat("TIGHTENS", "#fcee9b", "#102425"));
+  }
+  if (route === 6) {
+    for (let line of [52, 219, 744]) {
+      for (let s of [-1, 1])
+        for (let off of [-2, 2])
+          block(line + off, s * (w + 1.5), 5, 0.42, 11, 0.46, amber);
+      for (let offset of [8, 10.1])
+        block(line, 0, offset, 2 * w + 7, 0.29, 4.8, iron);
+      for (let x = -w - 2; x < w + 2; x += 2.5)
+        span([line + 2, x, 8], [line + 2, x + 2.5, 10], 0.16, amber);
+      sign(
+        line + 2.55,
+        0,
+        9,
+        6.05,
+        1.23,
+        textMat("OCHRE   WORKS", "#d78823", "#172531"),
+      );
+    }
+    for (let d = 44; d < 420; d += 18) {
+      block(d, -w - 6, 6, 0.37, 12, 0.5, amber);
+      block(d, -w - 6, 11.5, 3, 1.65, 18.2, iron);
+    }
+  }
+  if (route === 7) {
+    const lanterns = [ruby, warm, led];
+    for (let d = 26; d < L; d += 53) {
+      if (d > 340 && d < 465) continue;
+      for (let s of [-1, 1])
+        block(d, s * (w + 0.77), 3.98, 0.145, 8.18, 0.145, navy);
+      for (let j = -4; j <= 4; j++) {
+        const x = (j * (w + 0.77)) / 4,
+          y = 6.1 + 0.12 * j * j;
+        if (j < 4)
+          span(
+            [d, x, y],
+            [d, x + (w + 0.77) / 4, 6.1 + 0.12 * (j + 1) ** 2],
+            0.027,
+            iron,
+          );
+        let o = mesh(
+          scenery,
+          new T.SphereGeometry(0.334, 10, 8),
+          lanterns[Math.abs(d + j) % 3],
+          ...place(d, x, y - 0.38).toArray(),
+        );
+        o.scale.y = 1.26;
+        block(d, x, y - 0.789, 0.28, 0.084, 0.28, navy);
+      }
+    }
+    for (let d of [302, 325, 450, 476]) {
+      for (let side of [-1, 1]) {
+        block(d, side * (w + 0.67), 2.4, 0.13, 4.8, 0.15, navy);
+        sign(
+          d,
+          side * (w + 0.4),
+          3.5,
+          1.4,
+          2.1,
+          textMat("FESTIVAL", "#982741", "#ffd195"),
+        );
+      }
+    }
+    for (let d = 364; d <= 410; d += 5) {
+      block(d, 0, 5.44, t.width + 4, 1.4, 5.3, wall);
+      for (let s of [-1, 1]) {
+        block(d, s * (w + 1.23), 2.56, 0.55, 5.06, 5.1, navy);
+        block(d, s * (w - 0.28), 4.6, 0.22, 0.15, 5.15, cyan);
+      }
+    }
+    for (let n of [405, 425, 444])
+      sign(
+        n,
+        w - 0.2,
+        2.34,
+        3.32,
+        0.88,
+        textMat("HAIRPIN", "#ffda4b", "#0b1728"),
+      );
+  }
   batch(scenery);
   const cockpit = group(scene),
     chrome = metal(0x9ca6a9, 0.85, 0.24),
@@ -503,9 +724,13 @@ export async function landscape(g, kit) {
   const racers = g.riders.map((p, i) => {
     let model = motorcycle(
       p.b,
-      i ? { paint: ["", "#d76218", "#205dde", "#c63140"][i] } : kit,
+      i && g.config.twin
+        ? g.config.kit2
+        : i
+          ? { paint: ["", "#d76218", "#205dde", "#c63140"][i] }
+          : kit,
       true,
-      !i,
+      !i || g.config.twin,
     );
     shadow(model.root);
     scene.add(model.root);
@@ -534,6 +759,8 @@ export async function landscape(g, kit) {
       fog = mode === "Fog",
       dust = mode === "Dust";
     rain.visible = wet;
+    wetness.value = +wet;
+    red.roughness = white.roughness = wet ? 0.15 : 0.57;
     asphalt.roughness = wet ? 0.22 : 0.85;
     asphalt.metalness = wet ? 0.36 : 0.02;
     scene.fog = new T.FogExp2(
@@ -550,7 +777,7 @@ export async function landscape(g, kit) {
   return {
     scene,
     weather,
-    draw(cam, view, alpha, stable) {
+    draw(cam, view, alpha, stable, player = 0) {
       for (let [i, o] of racers.entries()) {
         const a = g.riders[i],
           d = T.MathUtils.lerp(a.prevD, a.d, alpha),
@@ -563,8 +790,8 @@ export async function landscape(g, kit) {
           { ...a, lean: T.MathUtils.lerp(a.prevLean, a.lean, alpha) },
           a.roll,
         );
-        o.root.visible = i ? !a.done : view < 2;
-        if (i) continue;
+        o.root.visible = i !== player ? !a.done : view < 2;
+        if (i !== player) continue;
         const portrait = cam.aspect < 0.86,
           near = view > 1;
         let back = near

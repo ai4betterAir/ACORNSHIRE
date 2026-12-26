@@ -131,20 +131,49 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     lean = group(root),
     body = group(lean),
     wheelbase = b.base / 2;
-  const paint = metal(kit.paint || b.paint, 0.69, 0.23),
-    trim = metal(kit.part === 3 ? "#d76d47" : b.accent, 0.32, 0.24),
+  const enamel =
+      kit.part === 9
+        ? 0x146451
+        : kit.part === 20
+          ? 0xb92d1a
+          : kit.paint || b.paint,
+    paint = detail
+      ? new T.MeshPhysicalMaterial({
+          color: enamel,
+          metalness: 0.56,
+          roughness: 0.265,
+          clearcoat: 0.92,
+          clearcoatRoughness: 0.16,
+          side: T.DoubleSide,
+        })
+      : metal(enamel, 0.52, 0.24),
+    trim = metal(
+      kit.part === 20 ? 0xf9bc5b : kit.part === 3 ? "#d76d47" : b.accent,
+      0.32,
+      0.24,
+    ),
     black = metal(0x14181c, 0.25, 0.45),
     rubber = metal(0x161619, 0.03, 0.72),
     alloy = metal(0xa5acb0, 0.8, 0.24),
     steel = metal(0x454951, 0.81, 0.29),
     gold = metal(0xd59b36, 0.72, 0.23),
-    rim = kit.part === 6 ? black : metal(kit.rim || 0x34363c, 0.74, 0.26),
+    rim =
+      kit.part === 6
+        ? black
+        : metal(
+            kit.part === 19
+              ? 0xba6e28
+              : kit.rim || (id === 8 ? 0xa66b3c : 0x34363c),
+            0.74,
+            0.26,
+          ),
     screen = metal(0x101923, 0.65, 0.105),
     lamp = solid(0xff2921),
     seat = metal(0x222328, 0.05, 0.7);
   const exposed = [1, 4, 5].includes(id),
     handle = exposed ? 0.986 : 0.917,
-    short = id === 0 || id === 3;
+    pegDrop = id === 7 ? 0.028 : 0,
+    short = id === 6 || id === 0 || id === 3;
   let wheels = [];
   for (let s of [-1, 1]) {
     const rear = s === 1,
@@ -159,10 +188,10 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     for (let sign of [-1, 1]) {
       const side = sign * half * 0.76;
       ring(w, rim, side, 0, 0, 0.215, 0.011);
-      if (kit.part === 1 || id === 3)
+      if ([1, 12].includes(kit.part) || id === 3 || id === 6)
         ring(
           w,
-          kit.part === 1 ? gold : trim,
+          kit.part === 12 ? solid(0x83dcff) : kit.part === 1 ? gold : trim,
           side + sign * 0.009,
           0,
           0,
@@ -302,8 +331,17 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       [s * 0.343, handle - 0.01, -0.411],
       0.006,
     );
-    if (kit.part === 7)
-      oval(body, trim, s * 0.189, 0.477, 0.238, 0.015, 0.064, 0.053);
+    if ([7, 11].includes(kit.part))
+      oval(
+        body,
+        kit.part === 11 ? metal(0xc76d42) : trim,
+        s * 0.189,
+        0.477 - pegDrop,
+        0.238,
+        0.015,
+        0.064,
+        0.053,
+      );
   }
   rod(
     body,
@@ -388,8 +426,8 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       0.047,
     );
   };
-  can(id === 3 ? 0.405 : 0.249, id === 5 ? 0.42 : 0.565);
-  if (id === 2) {
+  can(id === 3 || id === 6 ? 0.405 : 0.249, id === 5 ? 0.42 : 0.565);
+  if (id === 2 || id === 8) {
     rod(body, steel, [-0.134, 0.2, -0.056], [-0.22, 0.32, 0.396], 0.026, 0.064);
     rod(
       body,
@@ -470,17 +508,94 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     ]);
     shell(
       body,
-      screen,
+      id === 7
+        ? new T.MeshPhysicalMaterial({
+            color: 0x86b1bc,
+            roughness: 0.1,
+            opacity: 0.51,
+            transparent: true,
+            side: T.DoubleSide,
+            depthWrite: false,
+          })
+        : screen,
       [
         [-0.824, 0.873, 0.899, 0.094],
         [-0.731, 0.853, 0.974, 0.154],
         [-0.554, 0.892, 1.069, 0.167],
-        [-0.431, 0.943, 1.093, 0.153],
-        [-0.413, 1.083, 1.092, 0.141],
+        [-0.431, 0.943, id === 7 ? 1.159 : 1.093, 0.153],
+        [-0.413, id === 7 ? 1.155 : 1.083, id === 7 ? 1.171 : 1.092, 0.141],
       ],
       0.86,
     );
-    oval(body, black, 0, 0.801, -0.918, 0.107, 0.034, 0.012);
+    const running = solid(0xd1f7ff);
+    shell(
+      body,
+      black,
+      [
+        [-0.936, 0.784, 0.814, 0.063],
+        [-0.91, 0.77, 0.822, 0.084],
+        [-0.852, 0.742, 0.812, 0.102],
+      ],
+      0.43,
+    );
+    for (let side of [-1, 1]) {
+      hose(
+        body,
+        black,
+        0.006,
+        [side * 0.151, 0.961, -0.645],
+        [side * 0.167, 1.004, -0.534],
+        [side * 0.14, id === 7 ? 1.152 : 1.081, -0.417],
+      );
+      stripe(body, black, side, [
+        [0.064, 0.83, -0.927],
+        [0.076, 0.772, -0.925],
+        [0.138, 0.855, -0.891],
+        [0.155, 0.766, -0.887],
+        [0.203, 0.858, -0.811],
+        [0.216, 0.781, -0.811],
+        [0.236, 0.848, -0.739],
+        [0.236, 0.816, -0.739],
+        [0.25, 0.873, -0.657],
+        [0.25, 0.859, -0.657],
+      ]);
+      hose(
+        body,
+        running,
+        0.006,
+        [side * 0.078, 0.797, -0.932],
+        [side * 0.145, 0.801, -0.897],
+        [side * 0.212, 0.822, -0.818],
+        [side * 0.239, 0.841, -0.736],
+      );
+      hose(
+        body,
+        trim,
+        0.007,
+        [side * 0.071, 0.838, -0.914],
+        [side * 0.14, 0.869, -0.882],
+        [side * 0.202, 0.88, -0.8],
+        [side * 0.248, 0.904, -0.657],
+      );
+      stripe(body, trim, side, [
+        [0.249, 0.806, -0.698],
+        [0.25, 0.781, -0.697],
+        [0.269, 0.865, -0.588],
+        [0.267, 0.76, -0.587],
+        [0.27, 0.793, -0.477],
+        [0.266, 0.749, -0.478],
+        [0.241, 0.718, -0.389],
+        [0.241, 0.708, -0.389],
+      ]);
+      for (let j = 0; j < 3; j++)
+        rod(
+          body,
+          steel,
+          [side * (0.014 + j * 0.019), 0.784, -0.936],
+          [side * (0.014 + j * 0.019), 0.814, -0.936],
+          0.002,
+        );
+    }
     shell(body, paint, [
       [-0.429, 0.364, 0.717, 0.181],
       [-0.359, 0.206, 0.777, 0.243],
@@ -613,13 +728,196 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       [0.059, 0.953, tail - 0.019],
       [0.059, 0.944, tail - 0.019],
     ]);
+  // Separate radiator fins, carbon lower panels, chain links, foot controls and alloy fasteners.
+  const carbon = metal(0x20272c, 0.54, 0.36),
+    slate = metal(
+      id === 6 ? 0x22246f : id === 7 ? 0x344652 : 0x161d23,
+      0.52,
+      0.28,
+    );
+  if (detail) {
+    for (let j = 0; j < 12; j++) {
+      const z = 0.124 + j * 0.049;
+      rod(
+        body,
+        steel,
+        [-0.121, 0.462 - j * 0.004, z],
+        [-0.121, 0.462 - j * 0.004, z + 0.035],
+        0.009,
+      );
+      rod(
+        body,
+        alloy,
+        [-0.127, 0.463 - j * 0.004, z],
+        [-0.113, 0.463 - j * 0.004, z],
+        0.005,
+      );
+    }
+    for (let j = 0; j < 12; j++)
+      box(body, steel, 0, 0.43 + j * 0.016, -0.407, 0.284, 0.009, 0.018);
+    for (let i = 0; i < 18; i++) {
+      let a = (Math.PI * i) / 9;
+      rod(
+        body,
+        alloy,
+        [-0.119, 0.306 + 0.084 * Math.sin(a), wheelbase + 0.084 * Math.cos(a)],
+        [-0.125, 0.306 + 0.084 * Math.sin(a), wheelbase + 0.084 * Math.cos(a)],
+        0.006,
+      );
+    }
+  }
+  for (let side of [-1, 1]) {
+    let l = side;
+    // A narrow light strip along the swept tail.
+    hose(
+      body,
+      lamp,
+      0.009,
+      [l * 0.029, 0.918, tail - 0.006],
+      [l * 0.109, 0.907, tail - 0.058],
+      [l * 0.127, 0.894, tail - 0.13],
+    );
+    if (!exposed) {
+      stripe(body, slate, l, [
+        [0.247, 0.365, -0.355],
+        [0.245, 0.216, -0.355],
+        [0.258, 0.317, -0.233],
+        [0.254, 0.152, -0.233],
+        [0.234, 0.272, -0.09],
+        [0.232, 0.151, -0.09],
+        [0.199, 0.244, 0.053],
+        [0.179, 0.164, 0.053],
+        [0.156, 0.206, 0.157],
+        [0.154, 0.181, 0.157],
+      ]);
+      hose(
+        body,
+        trim,
+        0.005,
+        [l * 0.249, 0.363, -0.354],
+        [l * 0.259, 0.318, -0.233],
+        [l * 0.236, 0.272, -0.09],
+        [l * 0.199, 0.245, 0.05],
+      );
+      hose(
+        body,
+        carbon,
+        0.006,
+        [l * 0.239, 0.704, -0.717],
+        [l * 0.259, 0.669, -0.539],
+        [l * 0.239, 0.628, -0.392],
+      );
+      for (let j = 0; j < 3; j++)
+        stripe(body, slate, l, [
+          [0.264, 0.59 - j * 0.046, -0.389],
+          [0.264, 0.581 - j * 0.046, -0.389],
+          [0.267, 0.569 - j * 0.046, -0.319],
+          [0.267, 0.546 - j * 0.046, -0.319],
+        ]);
+      if (id === 8)
+        stripe(body, carbon, l, [
+          [0.21, 0.753, -0.772],
+          [0.213, 0.728, -0.769],
+          [0.383, 0.664, -0.565],
+          [0.38, 0.648, -0.565],
+          [0.244, 0.666, -0.449],
+          [0.241, 0.644, -0.449],
+        ]);
+    }
+    if (id === 7 || id === 8)
+      hose(
+        body,
+        alloy,
+        0.027,
+        [l * 0.18, 0.39, 0.14],
+        [l * 0.202, 0.662, -0.144],
+        [l * 0.14, 0.804, -0.391],
+      );
+    if (kit.part === 17)
+      rod(
+        body,
+        solid(0x53f9df),
+        [l * 0.116, 0.576, -wheelbase + 0.107],
+        [l * 0.116, 0.621, -wheelbase + 0.127],
+        0.031,
+      );
+    if (kit.part === 15)
+      rod(
+        body,
+        metal(0xc36f44, 0.8, 0.24),
+        [l * 0.205, 0.289, 0.298],
+        [l * 0.22, 0.339, 0.448],
+        0.06,
+      );
+    if (kit.part === 10)
+      rod(
+        body,
+        alloy,
+        [l * 0.224, handle, -0.416],
+        [l * 0.349, handle, -0.414],
+        0.011,
+      );
+    if (kit.part === 13)
+      hose(
+        body,
+        solid(0xff9727),
+        0.012,
+        [l * 0.16, 0.818, 0.531],
+        [l * 0.145, 0.888, tail - 0.12],
+        [l * 0.067, 0.94, tail - 0.02],
+      );
+    if (kit.part === 22)
+      hose(
+        body,
+        alloy,
+        0.011,
+        [l * 0.068, 0.982, -0.297],
+        [l * 0.132, 0.959, -0.123],
+        [l * 0.084, 0.898, 0.074],
+      );
+    if (detail) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * PI) / 4;
+        rod(
+          body,
+          alloy,
+          [l * 0.193, 0.406 + 0.088 * Math.sin(a), 0.09 * Math.cos(a)],
+          [l * 0.211, 0.406 + 0.088 * Math.sin(a), 0.09 * Math.cos(a)],
+          0.005,
+          0.006,
+          6,
+        );
+      }
+      for (let j = 0; j < 9; j++)
+        rod(
+          body,
+          steel,
+          [l * (0.192 + j * 0.009), 0.413 - pegDrop, 0.177],
+          [l * (0.197 + j * 0.009), 0.413 - pegDrop, 0.177],
+          0.017,
+        );
+      hose(
+        body,
+        black,
+        0.006,
+        [l * 0.277, handle, -0.349],
+        [l * 0.187, 0.868, -0.321],
+        [l * 0.158, 0.696, -0.365],
+        [l * 0.142, 0.42, -0.559],
+      );
+    }
+  }
   batch(body);
   let torso,
     helmet,
     arms = [];
   if (withRider) {
     const suit = metal(
-      kit.part === 8 ? 0x265fc9 : kit.suit || 0x19242e,
+      kit.part === 14
+        ? 0x166047
+        : kit.part === 8
+          ? 0x265fc9
+          : kit.suit || 0x19242e,
       0.08,
       0.54,
     );
@@ -657,36 +955,175 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         [s * 0.205, 0.324, -0.237],
         [s * 0.157, 0.389, -0.32],
       );
-      const knee = [s * 0.281, 0.617, -0.107],
-        hip = [s * 0.091, 0.9, 0.231],
-        ankle = [s * 0.222, 0.475, 0.23];
-      rod(lean, suit, hip, knee, 0.11, 0.082);
-      oval(lean, black, ...knee, 0.09, 0.092, 0.093);
-      oval(lean, paint, s * 0.35, 0.62, -0.101, 0.03, 0.068, 0.067);
-      rod(lean, suit, knee, ankle, 0.082, 0.055);
-      const boot = kit.part === 5 ? solid(0xf6f4eb) : black;
-      oval(lean, boot, s * 0.227, 0.454, 0.152, 0.069, 0.052, 0.132);
-      rod(lean, boot, ankle, [s * 0.246, 0.544, 0.079], 0.064, 0.077);
-      const hand = [s * 0.275, handle + 0.019, -0.35];
+      const joint = group(lean),
+        boot =
+          kit.part === 23
+            ? metal(0xd39647)
+            : kit.part === 5
+              ? metal(0xedf1f6)
+              : black;
+      const hand = group(joint),
+        gloves =
+          kit.part === 21
+            ? metal(0x068686)
+            : kit.part === 4
+              ? metal(0xd22929)
+              : black;
+      oval(hand, gloves, 0, 0, 0, 0.061, 0.049, 0.059);
+      for (let digit = 0; digit < 4; digit++)
+        oval(
+          hand,
+          steel,
+          (digit - 1.5) * 0.02,
+          0.033,
+          -0.024,
+          0.011,
+          0.018,
+          0.023,
+        );
+      batch(hand);
+      const knee = group(joint),
+        elbow = group(joint);
+      oval(knee, suit, 0, 0, 0, 0.092, 0.095, 0.094);
       oval(
-        lean,
-        kit.part === 4 ? solid(0xea2626) : black,
-        ...hand,
-        0.057,
-        0.042,
-        0.056,
+        knee,
+        kit.part === 18 ? metal(0x318dda) : carbon,
+        s * 0.062,
+        0,
+        -0.028,
+        0.039,
+        0.066,
+        0.061,
       );
-      const elbow = [s * 0.303, 1.004, -0.146];
-      rod(lean, suit, elbow, hand, 0.069, 0.046);
-      oval(lean, trim, ...elbow, 0.074, 0.069, 0.073);
-      arms.push(
-        rod(lean, suit, elbow, [s * 0.181, 1.203, -0.085], 0.067, 0.09),
+      oval(knee, trim, s * 0.086, -0.018, -0.026, 0.016, 0.032, 0.044);
+      batch(knee);
+      oval(elbow, black, 0, 0, 0, 0.071, 0.07, 0.07);
+      oval(elbow, trim, s * 0.049, 0.001, -0.01, 0.028, 0.05, 0.054);
+      for (let n = 0; n < 3; n++)
+        oval(
+          elbow,
+          steel,
+          s * 0.072,
+          0.016 * n - 0.016,
+          -0.014,
+          0.007,
+          0.004,
+          0.028,
+        );
+      batch(elbow);
+      const ankle = V(s * 0.222, 0.476 - pegDrop, 0.205);
+      oval(joint, boot, s * 0.225, 0.456 - pegDrop, 0.149, 0.068, 0.059, 0.133);
+      oval(
+        joint,
+        carbon,
+        s * 0.228,
+        0.419 - pegDrop,
+        0.146,
+        0.071,
+        0.022,
+        0.131,
+      );
+      oval(joint, trim, s * 0.268, 0.473 - pegDrop, 0.192, 0.018, 0.033, 0.055);
+      const limb = (mat, a, b) =>
+        rod(joint, mat, [0, 0, 0], [0, 1, 0], a, b, 14);
+      const upper = limb(suit, 0.09, 0.069),
+        sleeve = limb(suit, 0.069, 0.048),
+        thigh = limb(suit, 0.114, 0.083),
+        shin = limb(boot, 0.057, 0.08),
+        cuff = limb(trim, 0.064, 0.063),
+        stripe = limb(trim, 0.012, 0.011);
+      arms.push({
+        s,
+        upper,
+        sleeve,
+        thigh,
+        shin,
+        ankle,
+        knee,
+        elbow,
+        hand,
+        cuff,
+        stripe,
+        armStripe: limb(trim, 0.01, 0.008),
+        band: limb(alloy, 0.077, 0.076),
+      });
+      hose(
+        torso,
+        alloy,
+        0.005,
+        [s * 0.136, 0.139, 0.036],
+        [s * 0.142, 0.255, -0.086],
+        [s * 0.127, 0.345, -0.19],
+      );
+      oval(torso, black, s * 0.177, 0.31, -0.31, 0.072, 0.074, 0.082);
+    }
+    rod(torso, suit, [0, 0.3, -0.313], [0, 0.446, -0.432], 0.123, 0.091);
+    helmet = group(torso, 0, 0.449, -0.46);
+    const lid =
+      kit.part === 24 ? gold : kit.part === 16 ? metal(0xc23033) : paint;
+    // Closed chin bar and swept visor follow the curve of the brow.
+    shell(
+      helmet,
+      lid,
+      [
+        [-0.192, -0.108, -0.055, 0.045],
+        [-0.156, -0.125, 0.082, 0.09],
+        [-0.089, -0.133, 0.137, 0.133],
+        [0.013, -0.118, 0.159, 0.145],
+        [0.096, -0.094, 0.13, 0.121],
+        [0.164, -0.052, 0.072, 0.06],
+        [0.175, -0.022, 0.038, 0.004],
+      ],
+      0.82,
+    );
+    shell(
+      helmet,
+      screen,
+      [
+        [-0.201, -0.045, 0.044, 0.007],
+        [-0.19, -0.051, 0.062, 0.072],
+        [-0.145, -0.048, 0.074, 0.115],
+        [-0.092, -0.037, 0.073, 0.139],
+        [-0.024, -0.01, 0.042, 0.149],
+        [0.01, 0.001, 0.022, 0.138],
+      ],
+      0.77,
+    );
+    shell(helmet, lid, [
+      [-0.209, -0.109, -0.069, 0.019],
+      [-0.196, -0.128, -0.05, 0.071],
+      [-0.141, -0.137, -0.044, 0.115],
+      [-0.08, -0.126, -0.023, 0.136],
+      [0.018, -0.091, -0.032, 0.126],
+    ]);
+    box(helmet, carbon, 0, -0.091, -0.206, 0.071, 0.026, 0.008);
+    for (let s of [-1, 1]) {
+      hose(
+        helmet,
+        trim,
+        0.006,
+        [0, -0.119, -0.207],
+        [s * 0.074, -0.123, -0.192],
+        [s * 0.113, -0.093, -0.149],
+        [s * 0.139, -0.058, -0.057],
+      );
+      hose(
+        helmet,
+        black,
+        0.006,
+        [s * 0.072, 0.129, -0.071],
+        [s * 0.091, 0.128, -0.018],
+        [s * 0.112, 0.092, 0.049],
+      );
+      hose(
+        helmet,
+        alloy,
+        0.002,
+        [0, 0.063, -0.189],
+        [s * 0.09, 0.068, -0.168],
+        [s * 0.132, 0.065, -0.101],
       );
     }
-    helmet = group(torso, 0, 0.449, -0.46);
-    oval(helmet, paint, 0, 0, 0, 0.143, 0.159, 0.176);
-    oval(helmet, screen, 0, 0.002, -0.049, 0.147, 0.085, 0.153);
-    oval(helmet, black, 0, -0.085, -0.061, 0.139, 0.065, 0.133);
     oval(helmet, trim, 0, 0.123, 0.014, 0.039, 0.04, 0.117);
     oval(helmet, black, 0, -0.098, 0.065, 0.102, 0.083, 0.094);
     for (let s of [-1, 1]) {
@@ -702,10 +1139,37 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       oval(helmet, black, s * 0.14, 0, 0.009, 0.009, 0.03, 0.03);
     }
     oval(helmet, black, 0, -0.077, 0.125, 0.084, 0.018, 0.035);
+    for (let side of [-1, 1]) {
+      hose(
+        helmet,
+        black,
+        0.007,
+        [side * 0.114, -0.016, 0.105],
+        [side * 0.078, -0.04, 0.141],
+        [0, -0.045, 0.168],
+      );
+      hose(
+        helmet,
+        trim,
+        0.005,
+        [side * 0.118, 0.038, 0.092],
+        [side * 0.092, 0.078, 0.116],
+        [side * 0.042, 0.134, 0.075],
+      );
+      oval(helmet, alloy, side * 0.144, 0, 0.006, 0.009, 0.014, 0.014);
+    }
+    oval(helmet, carbon, 0, 0.032, 0.164, 0.083, 0.015, 0.026);
     batch(torso);
     batch(helmet);
   }
   batch(lean);
+  const axis = V(0, 1, 0);
+  function connect(o, a, b) {
+    const dir = b.clone().sub(a);
+    o.position.copy(a).lerp(b, 0.5);
+    o.scale.y = dir.length();
+    o.quaternion.setFromUnitVectors(axis, dir.normalize());
+  }
   return {
     root,
     lean,
@@ -716,14 +1180,86 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     lamp,
     update(p, roll) {
       lean.rotation.z = -p.lean;
-      body.position.y = -p.fork * 0.54;
-      body.rotation.x = -p.fork * 0.68;
+      body.position.y = -p.fork * 0.54 - (p.compression || 0) * 0.012;
+      body.rotation.x = -p.fork * 0.68 + (p.compression || 0) * 0.016;
+      // Small front lift as the Gale loads its rear suspension out of a slow bend.
+      const lift =
+        id === 8
+          ? Math.max(0, (p.compression || 0) - 0.72) *
+            Math.min(1, (p.v || 0) / 6) *
+            0.125
+          : 0;
+      wheels[0].position.y = 0.306 + lift;
+      body.position.y += lift * 0.5;
+      body.rotation.x += lift / b.base;
       for (let w of wheels) w.rotation.x = -roll;
       lamp.color.set(p.brake ? 0xff7452 : 0xed1514);
       if (torso) {
-        torso.rotation.x = p.tuck ? 0.21 : exposed ? -0.21 : -0.045;
-        torso.position.x = p.lean * 0.068;
-        torso.position.y = 0.895 - p.fork * 0.5;
+        const tuck = p.posture || 0,
+          bank = p.lean,
+          load = p.compression || 0;
+        torso.rotation.x =
+          (exposed ? -0.21 : id === 7 ? -0.115 : -0.046) +
+          tuck * 0.284 -
+          p.fork * 2.3;
+        torso.rotation.z = -bank * 0.105;
+        torso.position.set(
+          bank * 0.084,
+          0.898 + body.position.y,
+          0.246 - tuck * 0.044,
+        );
+        helmet.rotation.x = -torso.rotation.x * 0.88;
+        helmet.rotation.z = bank * 0.53;
+        helmet.rotation.y = -bank * 0.36;
+        torso.updateMatrix();
+        body.updateMatrix();
+        for (const a of arms) {
+          const s = a.s,
+            inside = Math.max(0, s * bank);
+          const shoulder = V(s * 0.185, 0.293, -0.324).applyMatrix4(
+            torso.matrix,
+          );
+          const palm = V(s * 0.281, handle + 0.016, -0.35).applyMatrix4(
+            body.matrix,
+          );
+          const joint = shoulder
+            .clone()
+            .lerp(palm, 0.5)
+            .add(V(s * (0.082 + 0.052 * inside), -0.099 + 0.026 * tuck, 0.055));
+          a.hand.position.copy(palm);
+          a.elbow.position.copy(joint);
+          connect(a.upper, shoulder, joint);
+          connect(a.sleeve, joint, palm);
+          connect(
+            a.armStripe,
+            shoulder.clone().add(V(s * 0.088, 0, 0)),
+            joint.clone().add(V(s * 0.066, 0, 0)),
+          );
+          connect(
+            a.band,
+            shoulder.clone().lerp(joint, 0.76),
+            shoulder.clone().lerp(joint, 0.8),
+          );
+          connect(
+            a.cuff,
+            joint.clone().lerp(palm, 0.41),
+            joint.clone().lerp(palm, 0.49),
+          );
+          const hip = V(s * 0.095, 0.004, -0.008).applyMatrix4(torso.matrix);
+          const knee = V(
+            s * (0.266 + 0.107 * inside),
+            0.62 - 0.055 * inside - load * 0.009,
+            -0.086 + inside * 0.048,
+          );
+          a.knee.position.copy(knee);
+          connect(a.thigh, hip, knee);
+          connect(a.shin, a.ankle, knee);
+          connect(
+            a.stripe,
+            hip.clone().add(V(s * 0.103, 0.012, 0.014)),
+            knee.clone().add(V(s * 0.078, 0.022, 0.034)),
+          );
+        }
       }
     },
   };

@@ -783,3 +783,172 @@ dialog .route b {
     min-width: 68px;
   }
 }
+#tools {
+  gap: 5px;
+}
+#tools button {
+  padding-inline: 10px;
+}
+nav button {
+  font-size: clamp(13px, 1.1vw, 16px);
+  white-space: nowrap;
+}
+#minor {
+  gap: 3px;
+}
+#minor button {
+  padding-inline: 6px;
+}
+#riderToggle.active,
+.amber {
+  color: #ffb55d;
+}
+#duo,
+#play.dual > :not(#duo) {
+  display: none;
+}
+#play.dual #duo {
+  display: flex;
+  inset: 0;
+}
+.half {
+  width: 50%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  --accent: #6affdf;
+}
+.half + .half {
+  border-left: 3px solid #061420;
+  --accent: #ffb258;
+}
+.team,
+.controls,
+.duoDial,
+.cue {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  gap: 5px;
+  left: var(--gap);
+  right: var(--gap);
+  top: var(--gap);
+}
+.team b,
+.duoDial,
+.cue {
+  border: 1px solid #ffffff40;
+  background: #031320d9;
+  border-radius: 12px;
+  color: var(--accent);
+  padding: 11px;
+}
+.team b {
+  margin-right: auto;
+}
+.team button {
+  padding: 9px 11px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.duoDial {
+  top: calc(var(--gap) + 52px);
+  right: auto;
+  font-weight: bold;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.duoDial i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--accent);
+}
+.cue {
+  top: 27%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.cue:empty {
+  display: none;
+}
+.controls {
+  top: auto;
+  bottom: max(var(--gap), env(safe-area-inset-bottom));
+  justify-content: space-between;
+}
+.controls.flip {
+  flex-direction: row-reverse;
+}
+.controls > div {
+  display: flex;
+  gap: 5px;
+}
+.controls button {
+  font-size: 13px;
+  width: clamp(44px, 7vw, 63px);
+  height: clamp(48px, 8vw, 65px);
+  padding: 0;
+}
+.controls .steer button {
+  font-size: 32px;
+}
+#duo [data-drive="go"] {
+  background: #07685e;
+}
+#duo [data-drive="brake"] {
+  background: #9d3428;
+}
+@media (max-aspect-ratio: 9999/10000) {
+  #duo {
+    flex-direction: column;
+  }
+  .half {
+    height: 50%;
+    width: 100%;
+  }
+  .half + .half {
+    border-left: none;
+    border-top: 3px solid #061420;
+  }
+  .controls button {
+    width: clamp(44px, 14vw, 72px);
+  }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  .team b,
+  .duoDial {
+    padding: 8px;
+  }
+  #tools button,
+  #minor button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  #goal,
+  #context {
+    max-width: calc(100% - 118px);
+    font-size: 11px;
+  }
+  #context {
+    top: 92px;
+  }
+}
+@media (max-width: 370px), (max-height: 350px) {
+  #tools button,
+  nav button,
+  #minor button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .controls button {
+    font-size: 11px;
+  }
+  .team button {
+    padding: 4px;
+  }
+}

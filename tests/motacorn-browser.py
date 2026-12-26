@@ -6,7 +6,7 @@ url=os.getenv('SHIRE_URL','http://127.0.0.1:4197/')
 out=Path(os.getenv('CAPTURES','../captures'))
 out.mkdir(exist_ok=True,parents=True)
 device=sys.argv[1] if len(sys.argv)>1 else 'Desktop'
-width,height,route,weather={'Desktop':(1366,768,0,0),'Mobile':(390,844,1,0),'Tablet':(1024,768,3,1),'Flats':(844,390,2,3)}[device]
+width,height,route,weather={'Desktop':(1366,768,4,0),'Mobile':(390,844,5,0),'Tablet':(1024,768,7,1),'Flats':(844,390,6,3)}[device]
 mobile=device!='Desktop'
 # Step the existing frame callback and skip intermediate draw calls for software
 # rendering. Screenshots always run the full renderer, with no game-state injection.
@@ -47,9 +47,9 @@ with sync_playwright() as pw:
  p.goto(url+'motacorn.html')
  p.wait_for_selector('#home');frames()
  snap('Paddock')
- go('[data-action=bikes]');assert p.locator('.pick').count()==6
- go('[data-action=bike2]');frames()
- go('#series');go('[data-action=levels]');assert p.locator('.pick:disabled').count()==7
+ go('[data-action=bikes]');assert p.locator('.pick').count()==9
+ go('[data-action=bike'+str(min(8,route+2))+']');go('#riderToggle');frames();snap('Rider')
+ go('#series');go('[data-action=levels]');assert p.locator('.pick:disabled').count()==23
  go('[data-action=close]');go('#open');go('[data-action=tracks]');go('[data-action=track'+str(route)+']')
  go('header [data-action=setup]');p.select_option('#setweather',str(weather));go('#apply')
  go('#launch');p.wait_for_selector('#play');frames(2);snap('Grid')
@@ -76,4 +76,52 @@ with sync_playwright() as pw:
  go('#pause');go('[data-action=paddock]');frames()
  assert p.locator('#home').is_visible() and not errors,errors
  print('PASS',device,url,flush=True)
+ go('#twin')
+ p.select_option('#mount0','6');p.select_option('#mount1','8')
+ p.locator('#hand1').check()
+ p.locator('#leather1').evaluate('el=>el.value="#b93811"')
+ go('#ready')
+ def profile():
+  return p.evaluate("JSON.parse(localStorage.getItem('motacorn.profile.v1'))")
+ assert profile()['looks']['1-6']['suit']=='#19242e' and profile()['looks']['2-8']['suit']=='#b93811'
+ go('[data-action=tracks]');go('[data-action=track'+str(route)+']');frames()
+ go('#launch');p.wait_for_selector('#duo');frames(12)
+ def speeds():
+  return [int(p.locator('#velocity'+str(i)).inner_text().split()[0]) for i in range(2)]
+ def both(down,controls):
+  if mobile:
+   touches=[]
+   for n,key in enumerate(controls):
+    sel='[data-player="'+str(n%2)+'"] [data-drive="'+key+'"]'
+    v=p.locator(sel).bounding_box()
+    touches.append({'id':n+1,'x':v['x']+v['width']/2,'y':v['y']+v['height']/2})
+   c.send('Input.dispatchTouchEvent',{'type':'touchStart' if down else 'touchEnd','touchPoints':touches if down else []})
+   assert p.locator('.held').count()==(len(controls) if down else 0)
+  else:
+   for j,key in enumerate(controls):
+    code=[dict(left='ArrowLeft',go='ArrowUp',brake='ArrowDown'),dict(right='d',go='w',brake='s')][j%2][key]
+    (p.keyboard.down if down else p.keyboard.up)(code)
+ both(True,['go','go']);frames(22);both(False,['go','go'])
+ speed=speeds()
+ assert min(speed)>40,speed
+ snap('TwinGrid')
+ both(True,['brake','brake','left','right']);frames(2);assert all(x<y for x,y in zip(speeds(),speed))
+ both(False,['brake','brake','left','right'])
+ go('#lens1');frames();assert p.locator('#lens0').inner_text()=='Follow' and p.locator('#lens1').inner_text()=='Trackside'
+ stopped=speeds();go('[data-player="0"] .halt');p.set_viewport_size(dict(width=height,height=width));frames(2)
+ assert speeds()==stopped
+ p.set_viewport_size(dict(width=width,height=height));go('[data-action=resume]')
+ after=speeds();frames(2);assert all(x<y for x,y in zip(speeds(),after))
+ assert p.locator('.held').count()==0
+ both(True,['go','go']);frames(12);snap('SplitViews')
+ if device=='Desktop':
+  frames(630);assert 'Solo times unchanged' in p.locator('#panel').inner_text()
+  snap('TwinResult')
+  assert all(r["last"] for r in p.evaluate("JSON.parse(localStorage.getItem('motacorn.twin.v1'))"))
+ else:
+  both(False,['go','go']);go('[data-player="1"] .halt')
+ go('[data-action=paddock]');frames()
+ assert not profile()['best'] and not profile()['won']
+ assert not errors,errors
+ print('TWIN PASS',device,route,flush=True)
  browser.close()

@@ -8,8 +8,8 @@
     />
     <meta name="theme-color" content="#081419" />
     <title>Motacorn • Acorn Shire</title>
-    <link rel="stylesheet" href="motacorn.css?v=1" />
-    <script defer src="motacorn.js?v=1"></script>
+    <link rel="stylesheet" href="motacorn.css?v=8" />
+    <script defer src="motacorn.js?v=8"></script>
   </head>
   <body>
     <canvas id="world" aria-label="3D motorcycle preview and race"></canvas>
@@ -42,6 +42,7 @@
         ><button id="next" aria-label="Next motorcycle">›</button>
         <div id="tools">
           <button data-action="rotate">↻ Rotate</button
+          ><button id="riderToggle">Rider</button
           ><button data-action="kit">Fit Kit</button
           ><button data-action="bikes">Bike Bench</button>
         </div>
@@ -49,12 +50,14 @@
       <section id="entry">
         <nav>
           <button id="open">Open Ride</button
-          ><button id="series">Crown Series</button>
+          ><button id="series">Crown Series</button
+          ><button id="twin">Twin Grid</button>
         </nav>
         <div id="course"></div>
         <div id="meta"></div>
         <button class="primary" id="launch"></button>
         <div id="minor">
+          <button id="practice" data-action="practice">Practise</button>
           <button data-action="log">Ride Log</button
           ><button data-action="help">How to ride</button>
         </div>
