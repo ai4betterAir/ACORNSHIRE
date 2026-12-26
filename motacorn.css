@@ -395,7 +395,7 @@ dialog .route b {
   touch-action: none;
   --gap: max(14px, env(safe-area-inset-left));
   font-size: 14px;
-  text-shadow: 0 2px 5px #0006;
+  text-shadow: none;
 }
 #play > div,
 #map {
@@ -408,8 +408,7 @@ dialog .route b {
 #dial,
 #signal,
 #map {
-  background: #041522da;
-  backdrop-filter: blur(8px);
+  background: #051722ed;
   border: 1px solid #ffffff2b;
   border-radius: 14px;
   padding: 10px 14px;
@@ -440,7 +439,7 @@ dialog .route b {
   touch-action: none;
 }
 #play button.held {
-  filter: brightness(1.35);
+  background-color: #176a66;
   border-color: white;
   transform: scale(0.94);
   color: white;
@@ -498,6 +497,8 @@ dialog .route b {
   color: var(--t);
 }
 #rev {
+  width: 100%;
+  transform-origin: left;
   height: 4px;
   background: var(--mint);
   position: absolute;
@@ -1042,7 +1043,6 @@ nav button {
     inset -1px -2px 2px #001022aa,
     0 1px 2px #00101f55;
   background: radial-gradient(ellipse at 45% 80%, #ffe6cbbb, transparent 42%);
-  backdrop-filter: blur(1.6px);
 }
 #damage,
 #data,
@@ -1163,4 +1163,163 @@ nav button {
   #cluster {
     bottom: 76px;
   }
+}
+#forecast {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  color: var(--mint);
+  padding: 7px 0 12px;
+  font-size: 13px;
+}
+#meta {
+  margin-bottom: 0;
+}
+#more {
+  color: var(--mint);
+}
+#entry nav button {
+  font-size: clamp(11px, 1.05vw, 14px);
+}
+#service {
+  right: var(--gap);
+  top: 158px;
+}
+#service button {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+#play.watch > :not(#film) {
+  display: none !important;
+}
+#film {
+  width: min(520px, 94vw);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  background: #021116da;
+  padding: 9px;
+  border-radius: 14px;
+  border: 1px solid #fff3;
+}
+#film div,
+#film label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#film button {
+  flex: 1;
+  padding: 8px 4px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#film input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--mint);
+}
+#film b {
+  font: 700 12px monospace;
+  color: var(--mint);
+}
+#film label {
+  padding: 8px 4px 1px;
+}
+.champion {
+  background: linear-gradient(115deg, #5a3919, #221819);
+  color: #fbd190;
+  padding: 16px;
+  border-radius: 12px;
+}
+#cluster.cluster0 {
+  border-radius: 30px;
+  border: 2px solid #ecd8a8;
+}
+#cluster.cluster1 {
+  background: #dae3b4;
+  color: #273029;
+  font-family: monospace;
+}
+#cluster.cluster2 {
+  border-left: 4px solid var(--trim);
+  font-style: italic;
+}
+#cluster.cluster3 {
+  border-radius: 4px 25px 4px 25px;
+  color: #fbf098;
+}
+#cluster.cluster4 {
+  background: #281b0f;
+  border: 2px solid #f8b854;
+}
+#cluster.cluster5 {
+  border-radius: 0;
+  color: #f98a3f;
+  letter-spacing: 1px;
+}
+#cluster.cluster6 {
+  background: #133542;
+  color: #bef7ff;
+  border-block: 2px solid var(--trim);
+}
+#cluster.cluster7 {
+  background: #e7e9ef;
+  color: #191e29;
+  border-left: 6px solid var(--trim);
+}
+#cluster.cluster8 {
+  border-radius: 1px 1px 20px 20px;
+  box-shadow: 0 0 8px var(--trim);
+}
+@media (max-height: 540px), (max-width: 760px) {
+  #forecast {
+    padding: 5px 0 7px;
+    font-size: 11px;
+  }
+  #service {
+    top: 145px;
+  }
+  #service button {
+    padding: 10px;
+    font-size: 12px;
+  }
+  #entry nav button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #damage {
+    top: 90px;
+    right: calc(var(--gap) + 97px);
+    font-size: 9px;
+    padding: 4px 6px;
+  }
+  #service {
+    top: 119px;
+  }
+  #entry nav {
+    margin-bottom: 5px;
+  }
+  #entry .route {
+    min-height: 67px;
+  }
+}
+/* Isolate changing telemetry from the full-size race surface. */
+#play {
+  contain: layout paint style;
+}
+#stats,
+#dial,
+#context,
+#damage,
+#data,
+#map {
+  contain: layout style;
+  font-variant-numeric: tabular-nums;
+}
+#rev {
+  will-change: transform;
 }

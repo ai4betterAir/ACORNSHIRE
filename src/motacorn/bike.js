@@ -5,12 +5,14 @@ export const V = (...a) => new T.Vector3(...a),
   PI = Math.PI;
 export function group(parent, x = 0, y = 0, z = 0) {
   const o = new T.Group();
+  o.lod = parent.lod || 0;
   parent.add(o);
   o.position.set(x, y, z);
   return o;
 }
 export function mesh(p, g, m, x = 0, y = 0, z = 0) {
   const o = new T.Mesh(g, m);
+  o.lod = p.lod || 0;
   p.add(o);
   o.position.set(x, y, z);
   return o;
@@ -29,7 +31,11 @@ export const box = (p, m, x, y, z, w, h, l) =>
 const oval = (p, m, x, y, z, w, h, l) => {
   let o = mesh(
     p,
-    new T.SphereGeometry(1, w < 0.005 ? 5 : 20, w < 0.005 ? 3 : 13),
+    new T.SphereGeometry(
+      1,
+      w < 0.005 ? 5 : [22, 12, 5, 5][p.lod || 0],
+      w < 0.005 ? 3 : [14, 8, 3, 3][p.lod || 0],
+    ),
     m,
     x,
     y,
@@ -44,7 +50,14 @@ export function rod(p, m, start, end, r, r2 = r, N = 12) {
     dir = b.clone().sub(a),
     o = mesh(
       p,
-      new T.CylinderGeometry(r2, r, dir.length(), N),
+      new T.CylinderGeometry(
+        r2,
+        r,
+        dir.length(),
+        Math.min(N, [32, 9, 4, 3][p.lod || 0]),
+        1,
+        p.lod >= 2 && r < 0.088,
+      ),
       m,
       ...a.lerp(b, 0.5).toArray(),
     );
@@ -56,24 +69,62 @@ const hose = (p, m, r, ...pts) =>
     p,
     new T.TubeGeometry(
       new T.CatmullRomCurve3(pts.map((a) => V(...a))),
-      16,
+      [16, 10, 4, 3][p.lod || 0],
       r,
-      8,
+      [8, 6, 3, 3][p.lod || 0],
     ),
     m,
   );
 const ring = (p, m, x, y, z, r, w, start = 0, len = PI * 2) => {
-  let o = mesh(p, new T.TorusGeometry(r, w, 10, 48, len), m, x, y, z);
+  let o = mesh(
+    p,
+    new T.TorusGeometry(
+      r,
+      w,
+      [10, 7, 3, 3][p.lod || 0],
+      [48, 32, 11, 9][p.lod || 0],
+      len,
+    ),
+    m,
+    x,
+    y,
+    z,
+  );
   o.rotation.set(start, PI / 2, 0);
   return o;
 };
 // Compress rigid parts by material. Wheel hubs, forks and rider joints remain independent.
 export function batch(p) {
   let sets = new Map();
+  // Retain the source index buffers on articulated models. A fully duplicated
+  // triangle list is particularly expensive on mobile GPUs.
+  const indexed = p.children.every((o) => !o.isMesh || o.geometry.index);
+
   for (let o of [...p.children]) {
     if (!o.isMesh) continue;
+    if (p.lod >= 2) {
+      // Drop fasteners smaller than a screen pixel, retaining painted stripes.
+      const geo = o.geometry,
+        par = geo.parameters || {};
+      const threshold = p.lod === 3 ? 0.014 : 0.012;
+      const tiny =
+        (geo.type === "SphereGeometry" &&
+          Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.041) ||
+        (geo.type === "TubeGeometry" && par.radius < threshold) ||
+        (geo.type === "CylinderGeometry" &&
+          Math.max(par.radiusTop, par.radiusBottom) < threshold) ||
+        (geo.type === "TorusGeometry" && par.radius < 0.15) ||
+        (geo.type === "BoxGeometry" &&
+          Math.max(par.width, par.height, par.depth) < 0.064);
+      if (tiny) {
+        p.remove(o);
+        geo.dispose();
+        continue;
+      }
+    }
     o.updateMatrix();
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+    const g =
+      !indexed && o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
     if (!o.material.map) g.deleteAttribute("uv");
     if (!sets.has(o.material)) sets.set(o.material, []);
     sets.get(o.material).push(g.applyMatrix4(o.matrix));
@@ -85,12 +136,12 @@ export function batch(p) {
 function shell(p, m, rows, power = 0.73) {
   const points = [],
     index = [],
-    n = 32;
+    n = [32, 22, 10, 8][p.lod || 0];
   const path = (a) => new T.CatmullRomCurve3(a, false, "catmullrom", 0.34);
   const curve = path(rows.map(([z, y, h]) => V(z, y, h))),
     width = path(rows.map((r) => V(r[3], 0, 0)));
   const f = (x) => Math.sign(x) * Math.abs(x) ** power;
-  const steps = rows.length * 4;
+  const steps = (rows.length - 1) * [5, 3, 1, 1][p.lod || 0];
   for (let i = 0; i <= steps; i++) {
     let { x: z, y, z: h } = curve.getPoint(i / steps),
       w = width.getPoint(i / steps).x;
@@ -125,18 +176,52 @@ function stripe(p, m, s, pts) {
   g.computeVertexNormals();
   mesh(p, g, m);
 }
-export function motorcycle(id, kit = {}, withRider = true, detail = true) {
+// Mesh-local grain, filtered as the projected texel size decreases.
+function finish(m, kind) {
+  m.customProgramCacheKey = () => "moto-finish-" + kind;
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 materialPoint;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nmaterialPoint=position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 materialPoint;\n" +
+      shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        `
+ #include <roughnessmap_fragment>
+ vec2 fibre=vec2(materialPoint.z+.4*materialPoint.y,materialPoint.x+.73*materialPoint.y)*240.;
+ float atten=1.-smoothstep(.4,2.,length(fwidth(fibre)));
+ float grain=fract(sin(dot(floor(fibre),vec2(74.71,19.43)))*4324.17)-.5;
+ float mark=${kind === 0 ? "sin(fibre.x*2.7)*.45+grain*.38" : kind === 1 ? "sin(fibre.x*1.7)*sin(fibre.y*1.7)*.5" : "grain"};
+ roughnessFactor=clamp(roughnessFactor+mark*atten*.27,.11,.98);
+ diffuseColor.rgb*=1.+mark*atten*.38;
+ `,
+      );
+  };
+}
+export function motorcycle(
+  id,
+  kit = {},
+  withRider = true,
+  detail = true,
+  lod = 0,
+) {
   const b = bikes[id],
-    root = new T.Group(),
+    root = Object.assign(new T.Group(), { lod }),
     lean = group(root),
     body = group(lean),
     wheelbase = b.base / 2;
   const enamel =
-      kit.part === 9
-        ? 0x146451
-        : kit.part === 20
-          ? 0xb92d1a
-          : kit.paint || b.paint,
+      kit.part === 32
+        ? 0x07423e
+        : kit.part === 9
+          ? 0x146451
+          : kit.part === 20
+            ? 0xb92d1a
+            : kit.paint || b.paint,
     paint = detail
       ? new T.MeshPhysicalMaterial({
           color: enamel,
@@ -148,7 +233,13 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         })
       : metal(enamel, 0.52, 0.24),
     trim = metal(
-      kit.part === 20 ? 0xf9bc5b : kit.part === 3 ? "#d76d47" : b.accent,
+      kit.part === 25
+        ? 0xdbeaf4
+        : [20, 32].includes(kit.part)
+          ? 0xf9bc5b
+          : kit.part === 3
+            ? "#d76d47"
+            : b.accent,
       0.32,
       0.24,
     ),
@@ -161,9 +252,11 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       kit.part === 6
         ? black
         : metal(
-            kit.part === 19
-              ? 0xba6e28
-              : kit.rim || (id === 8 ? 0xa66b3c : 0x34363c),
+            kit.part === 27
+              ? 0xf1b433
+              : kit.part === 19
+                ? 0xba6e28
+                : kit.rim || (id === 8 ? 0xa66b3c : 0x34363c),
             0.74,
             0.26,
           ),
@@ -222,13 +315,51 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     wheels.push(w);
     const half = (rear ? b.rear : b.front) / 2000;
     // Rounded rubber shoulder, 17-inch rim, a hollow hub and individual Y spokes.
-    let tyre = mesh(w, new T.TorusGeometry(0.259, 0.047, 16, 56), rubber);
+    let tyre = mesh(
+      w,
+      new T.TorusGeometry(
+        0.259,
+        0.047,
+        [16, 12, 8, 6][lod],
+        [60, 40, 26, 22][lod],
+      ),
+      rubber,
+    );
+    // Sport radial shoulders. Leave a slick centre strip on the race compound.
+    if (detail) {
+      const compound = rubber.clone();
+      compound.onBeforeCompile = (shader) => {
+        shader.vertexShader =
+          "varying vec3 tread;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\ntread=position;",
+          );
+        shader.fragmentShader =
+          "varying vec3 tread;\n" +
+          shader.fragmentShader.replace(
+            "#include <color_fragment>",
+            `
+        #include <color_fragment>
+        float radius=length(tread.yz);
+        float shoulder=abs(tread.x)/${half.toFixed(4)};
+        float groove=atan(tread.z,tread.y)*4.4563384+0.82*shoulder+0.35*step(0.,tread.x);
+        float aa=min(.49,fwidth(groove));
+        float cut=1.-smoothstep(.033,.064+aa,abs(fract(groove)-.5));
+        float pattern=cut*smoothstep(.14,.24,shoulder)*smoothstep(.266,.28,radius)*(1.-smoothstep(.14,.45,aa));
+        diffuseColor.rgb*=1.-pattern*.86;
+        diffuseColor.rgb*=1.+.34*smoothstep(.299,.306,radius);
+        `,
+          );
+      };
+      tyre.material = compound;
+    }
     tyre.rotation.y = PI / 2;
     tyre.scale.z = half / 0.047;
     for (let sign of [-1, 1]) {
       const side = sign * half * 0.76;
       ring(w, rim, side, 0, 0, 0.215, 0.011);
-      if ([1, 12].includes(kit.part) || id === 3 || id === 6)
+      if (lod < 2 || [1, 12].includes(kit.part) || id === 3 || id === 6)
         ring(
           w,
           kit.part === 12 ? solid(0x83dcff) : kit.part === 1 ? gold : trim,
@@ -277,17 +408,59 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       let a = (k * 2 * PI) / (5 + (id % 3)),
         vertex = [0, 0.13 * Math.cos(a), 0.13 * Math.sin(a)];
       rod(w, rim, [0, 0, 0], vertex, 0.021, 0.014);
-      for (let h of [-1, 1])
+      if (lod >= 2)
         rod(
           w,
           rim,
           vertex,
-          [0, 0.212 * Math.cos(a + h * 0.21), 0.212 * Math.sin(a + h * 0.21)],
+          [0, 0.212 * Math.cos(a), 0.212 * Math.sin(a)],
           0.014,
-          0.01,
         );
+      else
+        for (let h of [-1, 1])
+          rod(
+            w,
+            rim,
+            vertex,
+            [0, 0.212 * Math.cos(a + h * 0.21), 0.212 * Math.sin(a + h * 0.21)],
+            0.014,
+            0.01,
+          );
     }
     rod(w, alloy, [-0.115, 0, 0], [0.115, 0, 0], 0.029);
+    if (detail) {
+      if (rear) {
+        ring(w, gold, -0.12, 0, 0, 0.094, 0.007).scale.z = 0.37;
+        for (let i = 0; i < 32; i++) {
+          const a = (i * PI) / 16;
+          box(
+            w,
+            steel,
+            -0.119,
+            0.101 * Math.cos(a),
+            0.101 * Math.sin(a),
+            0.009,
+            0.012,
+            0.008,
+          ).rotation.x = a;
+        }
+      }
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i * PI) / 3,
+            r = rear ? 0.066 : 0.089;
+          rod(
+            w,
+            gold,
+            [side * 0.065, r * Math.sin(a), r * Math.cos(a)],
+            [side * (rear ? 0.099 : 0.069), r * Math.sin(a), r * Math.cos(a)],
+            0.006,
+            0.006,
+            6,
+          );
+        }
+      }
+    }
     batch(w);
   }
   for (let s of [-1, 1]) {
@@ -454,16 +627,17 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       [s * 0.132, 0.747, 0.281],
       0.025,
     );
-    for (let i = 0; i < 7; i++)
-      ring(
-        body,
-        gold,
-        s * 0.125,
-        0.536 + i * 0.021,
-        0.195 + i * 0.012,
-        0.031,
-        0.006,
-      ).rotation.set(1.1, 0, 0);
+    if (lod < 2)
+      for (let i = 0; i < 7; i++)
+        ring(
+          body,
+          gold,
+          s * 0.125,
+          0.536 + i * 0.021,
+          0.195 + i * 0.012,
+          0.031,
+          0.006,
+        ).rotation.set(1.1, 0, 0);
   }
   const can = (y, z) => {
     rod(body, steel, [0.19, y, 0.12], [0.215, y + 0.108, z], 0.038, 0.064);
@@ -1173,23 +1347,225 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       );
     }
   }
+
+  if (detail) {
+    finish(seat, 2);
+    finish(alloy, 0);
+    finish(carbon, 1);
+    finish(steel, 0);
+    const thread = kit.part === 26 ? metal(0xb74a26) : steel;
+    // Recessed fuel filler, machined lock ring and hex bolts.
+    for (let j = 0; j < 8; j++) {
+      const a = (j * PI) / 4,
+        x = 0.051 * Math.cos(a),
+        z = -0.132 + 0.051 * Math.sin(a);
+      rod(body, black, [x, 1.027, z], [x, 1.03, z], 0.0055, 0.0055, 6);
+      rod(body, alloy, [x, 1.03, z], [x, 1.031, z], 0.0033, 0.0033, 6);
+    }
+    oval(body, black, 0, 1.029, -0.132, 0.039, 0.002, 0.039);
+    oval(body, alloy, 0, 1.031, -0.132, 0.036, 0.002, 0.036);
+    box(body, steel, 0, 1.034, -0.135, 0.013, 0.003, 0.033);
+    for (const s of [-1, 1]) {
+      for (let n = 0; n < 2; n++)
+        hose(
+          grips,
+          n ? steel : black,
+          0.004,
+          [s * (0.215 + n * 0.018), handle - 0.007, -0.364],
+          [s * 0.2, handle - 0.045, -0.48 - n * 0.026],
+          [s * 0.095, 0.772, -0.538],
+          [s * 0.116, 0.559, -0.59],
+        );
+      for (let j = 0; j < 16; j++) {
+        const z = 0.17 + j * 0.009;
+        rod(
+          body,
+          thread,
+          [s * (id === 9 ? 0.13 : 0.149), 0.804 + j * 0.0009, z],
+          [s * (id === 9 ? 0.13 : 0.149), 0.804 + j * 0.0009, z + 0.0058],
+          0.0028,
+        );
+      }
+      for (const [x, y, z] of [
+        [0.163, 0.846, 0.527],
+        [0.205, 0.848, -0.103],
+        [0.187, 0.819, -0.3],
+      ]) {
+        rod(body, black, [s * (x - 0.012), y, z], [s * x, y, z], 0.009);
+        rod(
+          body,
+          alloy,
+          [s * x, y, z],
+          [s * (x + 0.002), y, z],
+          0.006,
+          0.006,
+          6,
+        );
+      }
+    }
+  }
+  if (kit.part === 26)
+    hose(
+      body,
+      metal(0xce6336),
+      0.004,
+      [-0.13, 0.809, 0.228],
+      [0, 0.811, 0.24],
+      [0.13, 0.809, 0.228],
+    );
+  if (kit.part === 31)
+    shell(body, carbon, [
+      [0.384, 0.795, 0.839, 0.145],
+      [0.52, 0.867, 0.965, 0.166],
+      [tail - 0.09, 0.94, 0.993, 0.115],
+      [tail, 0.94, 0.969, 0.024],
+    ]);
+  if (kit.part === 25 || kit.part === 32 || kit.part === 29)
+    for (const s of [-1, 1]) {
+      const ribbon = kit.part === 29 ? metal(0x51d7e3) : trim;
+      hose(
+        body,
+        ribbon,
+        0.009,
+        [s * 0.101, 0.918, 0.074],
+        [s * 0.191, 0.936, -0.089],
+        [s * 0.178, 0.89, -0.258],
+        [s * 0.14, 0.855, -0.34],
+      );
+      if (kit.part !== 29)
+        hose(
+          body,
+          ribbon,
+          0.008,
+          [s * 0.145, 0.786, 0.369],
+          [s * 0.169, 0.862, 0.54],
+          [s * 0.132, 0.92, tail - 0.11],
+          [s * 0.021, 0.951, tail],
+        );
+    }
   batch(grips);
   batch(swing);
   batch(lowerFork);
+  if (detail) {
+    // An undertray, recessed LED lens and hinged rear-set plates.
+    shell(body, carbon, [
+      [tail - 0.245, 0.795, 0.832, 0.084],
+      [tail - 0.15, 0.82, 0.884, 0.116],
+      [tail - 0.044, 0.876, 0.896, 0.09],
+      [tail - 0.022, 0.891, 0.9, 0.045],
+    ]);
+    for (let s of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const x = 0.018 + j * 0.013;
+        oval(
+          body,
+          lamp,
+          s * x,
+          0.914 - x * 0.078,
+          tail + 0.006 - x * 0.27,
+          0.0055,
+          0.01,
+          0.007,
+        );
+      }
+      for (let j = 0; j < 3; j++) {
+        const z = 0.074 + j * 0.049;
+        rod(
+          body,
+          steel,
+          [s * 0.19, 0.417 + j * 0.023, z],
+          [s * 0.201, 0.417 + j * 0.023, z],
+          0.016,
+          0.016,
+          8,
+        );
+        rod(
+          body,
+          alloy,
+          [s * 0.201, 0.417 + j * 0.023, z],
+          [s * 0.204, 0.417 + j * 0.023, z],
+          0.008,
+          0.008,
+          6,
+        );
+      }
+      if (!exposed) {
+        // Two-tone chevrons above the sill with a narrow polished edge.
+        stripe(body, trim, s, [
+          [0.258, 0.33, -0.324],
+          [0.258, 0.313, -0.324],
+          [0.26, 0.308, -0.251],
+          [0.26, 0.276, -0.251],
+          [0.25, 0.295, -0.178],
+          [0.25, 0.267, -0.178],
+          [0.222, 0.318, -0.088],
+          [0.222, 0.309, -0.088],
+        ]);
+        stripe(body, alloy, s, [
+          [0.258, 0.306, -0.324],
+          [0.258, 0.3, -0.324],
+          [0.26, 0.268, -0.251],
+          [0.26, 0.26, -0.251],
+          [0.25, 0.26, -0.178],
+          [0.25, 0.254, -0.178],
+        ]);
+      }
+    }
+  }
   batch(body);
+  if (detail && !exposed && typeof document !== "undefined") {
+    // Racing number on the lower fairing. Use a single texture on both sides.
+    const art = document.createElement("canvas");
+    art.width = 384;
+    art.height = 256;
+    const ctx = art.getContext("2d");
+    ctx.transform(1, 0, -0.2, 1, 44, 0);
+    ctx.fillStyle = "#0b131d";
+    ctx.fillRect(28, 9, 318, 230);
+    ctx.fillStyle = "#" + trim.color.getHexString();
+    ctx.fillRect(28, 9, 17, 230);
+    ctx.fillStyle = "#f5f7fa";
+    ctx.textAlign = "center";
+    ctx.font = "900 202px sans-serif";
+    ctx.fillText(String(id + 1).padStart(2, "0"), 194, 174, 282);
+    ctx.font = "900 38px sans-serif";
+    ctx.fillText("MOTACORN", 195, 218, 276);
+    const map = new T.CanvasTexture(art);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    const graphic = new T.MeshStandardMaterial({
+      map,
+      roughness: 0.32,
+      alphaTest: 0.4,
+    });
+    for (const side of [-1, 1]) {
+      const tag = mesh(
+        body,
+        new T.PlaneGeometry(0.145, 0.095),
+        graphic,
+        side * 0.259,
+        0.386,
+        -0.229,
+      );
+      tag.rotation.set(0, (side * PI) / 2, -side * 0.014, "ZYX");
+    }
+  }
   let torso,
     helmet,
     arms = [];
   if (withRider) {
     const suit = metal(
-      kit.part === 14
-        ? 0x166047
-        : kit.part === 8
-          ? 0x265fc9
-          : kit.suit || 0x19242e,
+      kit.part === 28
+        ? 0xf7f6ee
+        : kit.part === 14
+          ? 0x166047
+          : kit.part === 8
+            ? 0x265fc9
+            : kit.suit || 0x19242e,
       0.08,
       0.54,
     );
+    if (detail) finish(suit, 2);
     torso = group(lean, 0, 0.895, 0.24);
     oval(torso, suit, 0, 0.02, 0.014, 0.171, 0.125, 0.194);
     oval(torso, suit, 0, 0.206, -0.209, 0.197, 0.148, 0.325).rotation.x = 0.66;
@@ -1250,6 +1626,11 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
           0.018,
           0.023,
         );
+      if (detail) {
+        oval(hand, carbon, 0, 0.043, 0.004, 0.048, 0.014, 0.032);
+        oval(hand, trim, s * 0.043, 0.025, 0.017, 0.012, 0.013, 0.032);
+        oval(hand, gloves, -s * 0.049, -0.021, -0.003, 0.025, 0.026, 0.042);
+      }
       batch(hand);
       const knee = group(joint),
         elbow = group(joint);
@@ -1294,14 +1675,105 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         0.131,
       );
       oval(shoe, trim, s * 0.268, 0.473 - pegDrop, 0.192, 0.018, 0.033, 0.055);
+      oval(shoe, steel, s * 0.243, 0.46 - pegDrop, 0.058, 0.052, 0.034, 0.055);
+      if (detail) {
+        for (let i = 0; i < 3; i++)
+          oval(
+            shoe,
+            carbon,
+            s * 0.227,
+            0.498 + i * 0.007 - pegDrop,
+            0.119 + i * 0.02,
+            0.057,
+            0.011,
+            0.012,
+          );
+        oval(
+          shoe,
+          carbon,
+          s * 0.282,
+          0.459 - pegDrop,
+          0.218,
+          0.018,
+          0.043,
+          0.047,
+        );
+        oval(
+          shoe,
+          alloy,
+          s * 0.299,
+          0.459 - pegDrop,
+          0.218,
+          0.006,
+          0.019,
+          0.02,
+        );
+      }
       batch(shoe);
       const limb = (mat, a, b) =>
         rod(joint, mat, [0, 0, 0], [0, 1, 0], a, b, 14);
-      const upper = limb(suit, 0.09, 0.069),
-        sleeve = limb(suit, 0.069, 0.048),
-        thigh = limb(suit, 0.114, 0.083),
-        shin = limb(boot, 0.057, 0.08),
-        cuff = limb(trim, 0.064, 0.063),
+      // Model the protection over biceps, forearm, thigh and calf along
+      // the same joint axes that track the bars, hips, pegs and sliders.
+      function section(mat, profile) {
+        // Accordion stretch panels protect the bent joint. Fold amplitude
+        // decreases towards each stitched edge of the panel.
+        if (detail) {
+          const expanded = [];
+          for (let j = 0; j < profile.length; j++) {
+            const [u, r] = profile[j];
+            expanded.push([u, r]);
+            if (j === 2) {
+              const [next, rad] = profile[j + 1];
+              for (let k = 1; k < 10; k++) {
+                const x = k / 10;
+                expanded.push([
+                  u + (next - u) * x,
+                  r +
+                    (rad - r) * x +
+                    (k % 2 ? 0.004 : -0.0007) * Math.sin(x * PI),
+                ]);
+              }
+            }
+          }
+          profile = expanded;
+        }
+        const points = profile.map(([u, r]) => new T.Vector2(r, u - 0.5));
+        return mesh(
+          joint,
+          new T.LatheGeometry(points, [22, 12, 6, 5][lod]),
+          mat,
+        );
+      }
+      const upper = section(suit, [
+          [0, 0.081],
+          [0.22, 0.092],
+          [0.48, 0.089],
+          [0.8, 0.073],
+          [1, 0.068],
+        ]),
+        sleeve = section(suit, [
+          [0, 0.066],
+          [0.24, 0.075],
+          [0.49, 0.064],
+          [0.78, 0.05],
+          [1, 0.044],
+        ]),
+        thigh = section(suit, [
+          [0, 0.108],
+          [0.21, 0.119],
+          [0.56, 0.109],
+          [0.83, 0.09],
+          [1, 0.082],
+        ]),
+        shin = section(boot, [
+          [0, 0.056],
+          [0.19, 0.061],
+          [0.38, 0.072],
+          [0.68, 0.089],
+          [0.83, 0.086],
+          [1, 0.074],
+        ]),
+        cuff = limb(trim, 0.069, 0.067),
         stripe = limb(trim, 0.012, 0.011);
       arms.push({
         s,
@@ -1317,7 +1789,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         cuff,
         stripe,
         armStripe: limb(trim, 0.01, 0.008),
-        band: limb(alloy, 0.077, 0.076),
+        band: limb(alloy, 0.078, 0.077),
       });
       hose(
         torso,
@@ -1333,24 +1805,44 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     helmet = group(torso, 0, 0.449, -0.46);
     const lid =
       kit.part === 24 ? gold : kit.part === 16 ? metal(0xc23033) : paint;
+    const shield = detail
+      ? new T.MeshPhysicalMaterial({
+          color: 0x132938,
+          metalness: 0.74,
+          roughness: 0.13,
+          clearcoat: 1,
+          clearcoatRoughness: 0.065,
+          iridescence: 0.57,
+          iridescenceIOR: 1.45,
+          side: T.DoubleSide,
+        })
+      : metal(0x112b3a, 0.73, 0.09);
     // Closed chin bar and swept visor follow the curve of the brow.
-    shell(
-      helmet,
-      lid,
-      [
-        [-0.192, -0.108, -0.055, 0.045],
-        [-0.156, -0.125, 0.082, 0.09],
-        [-0.089, -0.133, 0.137, 0.133],
-        [0.013, -0.118, 0.159, 0.145],
-        [0.096, -0.094, 0.13, 0.121],
-        [0.164, -0.052, 0.072, 0.06],
-        [0.175, -0.022, 0.038, 0.004],
-      ],
-      0.82,
+    const crown = [
+      [-0.192, -0.108, -0.055, 0.045],
+      [-0.156, -0.125, 0.082, 0.09],
+      [-0.089, -0.133, 0.137, 0.133],
+      [0.013, -0.118, 0.159, 0.145],
+      [0.096, -0.094, 0.13, 0.121],
+      [0.164, -0.052, 0.072, 0.06],
+      [0.175, -0.022, 0.038, 0.004],
+    ];
+    shell(helmet, lid, crown, 0.82);
+    const crownPath = new T.CatmullRomCurve3(
+      crown.map(([z, y, h]) => V(z, y, h)),
+      false,
+      "catmullrom",
+      0.34,
+    );
+    const crownWidth = new T.CatmullRomCurve3(
+      crown.map((r) => V(r[3], 0, 0)),
+      false,
+      "catmullrom",
+      0.34,
     );
     shell(
       helmet,
-      screen,
+      shield,
       [
         [-0.201, -0.045, 0.044, 0.007],
         [-0.19, -0.051, 0.062, 0.072],
@@ -1451,13 +1943,227 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         [side * 0.099, 0.434, -0.237],
       );
     }
+
+    if (detail) {
+      const reflector = metal(0xe3e5db, 0.32, 0.3);
+      for (const s of [-1, 1]) {
+        // Elongated shoulder sliders, perforated vents and piped suit seams.
+        oval(
+          torso,
+          carbon,
+          s * 0.207,
+          0.327,
+          -0.327,
+          0.045,
+          0.074,
+          0.094,
+        ).rotation.x = 0.47;
+        hose(
+          torso,
+          reflector,
+          0.005,
+          [s * 0.217, 0.358, -0.39],
+          [s * 0.247, 0.347, -0.334],
+          [s * 0.245, 0.303, -0.27],
+        );
+        hose(
+          torso,
+          trim,
+          0.005,
+          [s * 0.085, 0.184, 0.043],
+          [s * 0.121, 0.273, -0.055],
+          [s * 0.154, 0.363, -0.183],
+          [s * 0.134, 0.406, -0.276],
+        );
+        for (let j = 0; j < 4; j++)
+          oval(
+            helmet,
+            carbon,
+            s * (0.027 + 0.014 * j),
+            0.06,
+            0.143 - 0.004 * j,
+            0.004,
+            0.012,
+            0.012,
+          );
+        hose(
+          helmet,
+          kit.part === 30 ? metal(0xa3b0c4) : reflector,
+          0.003,
+          [s * 0.03, 0.141, -0.059],
+          [s * 0.09, 0.116, 0.01],
+          [s * 0.118, 0.049, 0.086],
+          [s * 0.088, -0.005, 0.145],
+        );
+        oval(helmet, black, s * 0.035, 0.148, -0.043, 0.015, 0.011, 0.04);
+        if (kit.part === 30)
+          hose(
+            helmet,
+            metal(0xa3b0c4),
+            0.005,
+            [0, -0.048, -0.197],
+            [s * 0.08, -0.052, -0.163],
+            [s * 0.137, -0.036, -0.058],
+          );
+      }
+      oval(helmet, trim, 0, 0.042, 0.154, 0.074, 0.007, 0.018);
+      for (let i = 0; i < 4; i++)
+        oval(
+          torso,
+          i === 0 ? trim : carbon,
+          0,
+          0.16 + i * 0.03,
+          0.077 - i * 0.029,
+          0.075,
+          0.013,
+          0.023,
+        );
+    }
+    for (const side of [-1, 1]) {
+      // Swept crown vents, temple paint and the trailing aero lip.
+      const paintLine = [],
+        edgeLine = [];
+      const slices = lod < 2 ? 25 : 6;
+      for (let i = 0; i <= slices; i++) {
+        const u = i / slices,
+          t = (1.55 + 3.57 * u) / 6;
+        const { x: z, y, z: top } = crownPath.getPoint(t);
+        const radius = crownWidth.getPoint(t).x;
+        const point = (a, h) => [
+          (radius + h) * Math.pow(Math.cos(a), 0.82),
+          (y + top) / 2 + ((top - y) / 2 + h) * Math.pow(Math.sin(a), 0.82),
+          z,
+        ];
+        const a = 1.02 - 0.57 * u;
+        paintLine.push(point(a, 0.003), point(a + 0.23 - 0.14 * u, 0.003));
+        edgeLine.push(point(a - 0.08, 0.003), point(a, 0.003));
+      }
+      stripe(helmet, trim, side, paintLine);
+      stripe(helmet, carbon, side, edgeLine);
+      if (detail) {
+        oval(
+          helmet,
+          carbon,
+          side * 0.065,
+          0.142,
+          0.016,
+          0.017,
+          0.011,
+          0.058,
+        ).rotation.z = -side * 0.43;
+        oval(
+          helmet,
+          steel,
+          side * 0.058,
+          0.151,
+          0.002,
+          0.005,
+          0.004,
+          0.037,
+        ).rotation.z = -side * 0.43;
+        // Leather stretch ribs across the outside of the hip.
+        for (let i = 0; i < 5; i++)
+          oval(
+            torso,
+            black,
+            side * 0.158,
+            0.032 + i * 0.012,
+            0.034 - i * 0.011,
+            0.019,
+            0.008,
+            0.067,
+          ).rotation.x = 0.25;
+        oval(
+          torso,
+          carbon,
+          side * 0.173,
+          0.372,
+          -0.315,
+          0.065,
+          0.036,
+          0.08,
+        ).rotation.z = -side * 0.48;
+        oval(
+          torso,
+          trim,
+          side * 0.192,
+          0.386,
+          -0.31,
+          0.033,
+          0.009,
+          0.048,
+        ).rotation.z = -side * 0.48;
+      }
+    }
+    shell(helmet, carbon, [
+      [0.09, 0.105, 0.112, 0.104],
+      [0.15, 0.071, 0.081, 0.096],
+      [0.191, 0.06, 0.069, 0.067],
+    ]);
+    oval(torso, suit, 0, 0.108, -0.043, 0.172, 0.135, 0.191).rotation.x = 0.57;
+    // A fitted aerodynamic hump and contrasting ribs follow the spine.
+    shell(torso, suit, [
+      [-0.34, 0.39, 0.412, 0.031],
+      [-0.26, 0.366, 0.451, 0.092],
+      [-0.185, 0.339, 0.428, 0.105],
+      [-0.083, 0.261, 0.326, 0.094],
+      [0.004, 0.218, 0.249, 0.056],
+    ]);
+    for (const s of [-1, 1]) {
+      stripe(torso, trim, s, [
+        [0.018, 0.416, -0.336],
+        [0.035, 0.416, -0.336],
+        [0.054, 0.452, -0.267],
+        [0.082, 0.438, -0.267],
+        [0.069, 0.421, -0.181],
+        [0.099, 0.404, -0.181],
+        [0.077, 0.325, -0.084],
+        [0.092, 0.318, -0.084],
+        [0.048, 0.246, 0.003],
+        [0.056, 0.24, 0.003],
+      ]);
+      if (detail) {
+        for (let j = 0; j < 5; j++) {
+          const v = j * 0.014;
+          rod(
+            torso,
+            carbon,
+            [s * 0.034, 0.43 - v, -0.198 + v],
+            [s * 0.058, 0.427 - v, -0.198 + v],
+            0.0035,
+          );
+        }
+        // Wrap each knee slider in an inset abrasion plate.
+        const slider = arms.find((a) => a.s === s).knee;
+        oval(slider, steel, s * 0.088, 0.006, -0.03, 0.014, 0.049, 0.05);
+        oval(slider, trim, s * 0.098, 0.006, -0.035, 0.009, 0.043, 0.039);
+        for (let j = -1; j <= 1; j++)
+          rod(
+            slider,
+            black,
+            [s * 0.107, j * 0.013, -0.055],
+            [s * 0.107, j * 0.013, -0.023],
+            0.0021,
+          );
+      }
+    }
     batch(torso);
     batch(helmet);
   }
   batch(lean);
-  const axis = V(0, 1, 0);
+  const axis = V(0, 1, 0),
+    link = V(),
+    gripTransform = new T.Matrix4();
+  const shoulder = V(),
+    palm = V(),
+    joint = V(),
+    hip = V(),
+    knee = V(),
+    u = V(),
+    v = V(),
+    delta = V();
   function connect(o, a, b) {
-    const dir = b.clone().sub(a);
+    const dir = link.copy(b).sub(a);
     o.position.copy(a).lerp(b, 0.5);
     o.scale.y = dir.length();
     o.quaternion.setFromUnitVectors(axis, dir.normalize());
@@ -1520,6 +2226,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       for (let w of wheels) w.rotation.x = -roll;
       lamp.color.set(p.brake ? 0xff7452 : 0xed1514);
       if (torso) {
+        const brakeDive = T.MathUtils.clamp((p.fork || 0) * 10, 0, 1);
         const tuck = p.posture || 0,
           bank = p.lean,
           load = p.compression || 0;
@@ -1535,72 +2242,90 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
                   : 0.022) +
           -tuck * (id === 9 ? 0.24 : 0.167) +
           p.fork * 1.3;
-        torso.rotation.z = -bank * 0.105;
+        torso.rotation.z = -bank * (0.115 + 0.083 * tuck);
         torso.position.set(
-          bank * 0.084,
-          0.898 + body.position.y,
-          0.246 - tuck * 0.044 - p.fork * 0.65 + load * 0.019,
+          bank * (0.108 + 0.035 * tuck),
+          0.898 + body.position.y - Math.abs(bank) * 0.018,
+          0.246 -
+            tuck * 0.044 -
+            p.fork * 0.65 +
+            load * 0.019 +
+            brakeDive * 0.014,
         );
         helmet.rotation.x =
           -torso.rotation.x * 0.88 +
           (p.calm ? 0 : Math.sin(roll * 0.32) * 0.012 + shock * 0.44);
-        helmet.rotation.z = bank * 0.53;
-        helmet.rotation.y = -bank * 0.36;
+        helmet.rotation.z = bank * 0.62;
+        const sight = p.calm
+          ? 0
+          : T.MathUtils.clamp(
+              (p.approach || 0) * (p.v || 0) * 0.32,
+              -0.19,
+              0.19,
+            );
+        helmet.rotation.y = -bank * 0.36 - (p.steering || 0) * 0.35 - sight;
+        helmet.rotation.x += load * 0.042;
+        torso.rotation.x += load * 0.065;
+        torso.rotation.y = -0.075 * bank;
         torso.updateMatrix();
         body.updateMatrix();
         bars.updateMatrix();
         grips.updateMatrix();
-        const gripTransform = body.matrix
-          .clone()
+        gripTransform
+          .copy(body.matrix)
           .multiply(bars.matrix)
           .multiply(grips.matrix);
         for (const a of arms) {
           const s = a.s,
             inside = Math.max(0, s * bank);
-          const shoulder = V(s * 0.185, 0.293, -0.324).applyMatrix4(
-            torso.matrix,
-          );
-          const palm = V(s * 0.281, handle + 0.016, -0.35).applyMatrix4(
-            gripTransform,
-          );
-          const joint = shoulder
-            .clone()
+          shoulder.set(s * 0.185, 0.293, -0.324).applyMatrix4(torso.matrix);
+          palm
+            .set(s * 0.281, handle + 0.016, -0.35)
+            .applyMatrix4(gripTransform);
+          joint
+            .copy(shoulder)
             .lerp(palm, 0.5)
-            .add(V(s * (0.082 + 0.052 * inside), -0.099 + 0.026 * tuck, 0.055));
+            .add(
+              delta.set(
+                s * (0.072 + 0.074 * inside + 0.021 * brakeDive),
+                -0.099 + 0.026 * tuck + 0.027 * brakeDive,
+                0.055,
+              ),
+            );
           a.hand.position.copy(palm);
           a.elbow.position.copy(joint);
           connect(a.upper, shoulder, joint);
           connect(a.sleeve, joint, palm);
           connect(
             a.armStripe,
-            shoulder.clone().add(V(s * 0.088, 0, 0)),
-            joint.clone().add(V(s * 0.066, 0, 0)),
+            u.copy(shoulder).add(delta.set(s * 0.095, 0, 0)),
+            v.copy(joint).add(delta.set(s * 0.077, 0, 0)),
           );
           connect(
             a.band,
-            shoulder.clone().lerp(joint, 0.76),
-            shoulder.clone().lerp(joint, 0.8),
+            u.copy(shoulder).lerp(joint, 0.76),
+            v.copy(shoulder).lerp(joint, 0.8),
           );
           connect(
             a.cuff,
-            joint.clone().lerp(palm, 0.41),
-            joint.clone().lerp(palm, 0.49),
+            u.copy(joint).lerp(palm, 0.41),
+            v.copy(joint).lerp(palm, 0.49),
           );
-          const hip = V(s * 0.095, 0.004, -0.008).applyMatrix4(torso.matrix);
-          const knee = V(
-            s * (0.266 + 0.107 * inside),
-            0.62 - 0.055 * inside - load * 0.009,
+          hip.set(s * 0.095, 0.004, -0.008).applyMatrix4(torso.matrix);
+          knee.set(
+            s * (0.266 + 0.133 * inside),
+            0.62 - 0.079 * inside - load * 0.009,
             -0.086 + inside * 0.048,
           );
           a.knee.position.copy(knee);
           connect(a.thigh, hip, knee);
           a.shoe.position.copy(body.position);
           a.shoe.rotation.x = body.rotation.x;
-          connect(a.shin, a.ankle.clone().applyMatrix4(body.matrix), knee);
+          connect(a.shin, u.copy(a.ankle).applyMatrix4(body.matrix), knee);
           connect(
             a.stripe,
-            hip.clone().add(V(s * 0.103, 0.012, 0.014)),
-            knee.clone().add(V(s * 0.078, 0.022, 0.034)),
+            u.copy(hip).add(delta.set(s * 0.103, 0.012, 0.014)),
+            v.copy(knee).add(delta.set(s * 0.078, 0.022, 0.034)),
           );
         }
       }

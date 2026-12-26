@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Motacorn 25 • Frame test</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #071417;
+        color: #ecfcfa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(
+          ellipse at top right,
+          #134144,
+          transparent 80%
+        );
+        min-height: 100dvh;
+        padding: clamp(16px, 6vw, 84px) 16px;
+      }
+      main {
+        width: min(100%, 690px);
+        margin: auto;
+      }
+      b,
+      em {
+        color: #69eed1;
+        letter-spacing: 0.14em;
+        font-size: 0.78rem;
+        font-style: normal;
+        font-weight: 800;
+      }
+      h1 {
+        font-size: clamp(2.1rem, 6vw, 3.3rem);
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        margin: 20px 0;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 0 0 10px;
+      }
+      p {
+        color: #c1d7d8;
+        margin: 0 0 20px;
+      }
+      section {
+        margin-top: 20px;
+        padding: 20px;
+        background: #091f24;
+        border: 1px solid #2f4e50;
+        border-radius: 16px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      select,
+      button {
+        font: inherit;
+        border-radius: 10px;
+        border: 1px solid #456566;
+        padding: 10px 12px;
+        background: #0c262c;
+      }
+      button {
+        background: #5be9ca;
+        color: #041f21;
+        font-weight: 800;
+        border: none;
+        cursor: pointer;
+        width: 100%;
+      }
+      input {
+        accent-color: #60edce;
+        width: 23px;
+        height: 23px;
+      }
+      small {
+        color: #b6cacc;
+        display: block;
+      }
+      iframe {
+        position: fixed;
+        inset: 0;
+        border: none;
+        width: 100vw;
+        height: 100dvh;
+        background: #071417;
+      }
+      #stop {
+        position: fixed;
+        top: 14%;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        width: auto;
+        background: #112a31eb;
+        color: white;
+        border: 1px solid #fbab70;
+        white-space: nowrap;
+      }
+      #results {
+        border-top: 3px solid #5be9ca;
+      }
+      #numbers {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      strong {
+        display: block;
+        font-size: 1.75rem;
+        font-variant-numeric: tabular-nums;
+      }
+      canvas {
+        width: 100%;
+        height: 106px;
+        display: block;
+        margin-bottom: 8px;
+      }
+      #message {
+        color: #ffbf81;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #gpu,
+      #verdict,
+      #info {
+        overflow-wrap: anywhere;
+        margin: 10px 0 14px;
+      }
+      #verdict {
+        font-weight: 700;
+      }
+      #export {
+        margin-top: 6px;
+      }
+      @media (max-width: 405px) {
+        strong {
+          font-size: 1.35rem;
+        }
+        section {
+          padding: 16px;
+        }
+        select {
+          max-width: 60%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <b>MOTACORN &nbsp; / &nbsp; 25</b>
+      <h1>Race frame test</h1>
+      <p>Stormglass Port · Four riders · Rain at night</p>
+      <p id="message" role="status"></p>
+      <section id="results" hidden>
+        <h2 id="outcome"></h2>
+        <div id="numbers"></div>
+        <canvas id="chart" width="620" height="112"></canvas>
+        <small>Average FPS for each second. The white line marks 60 FPS.</small>
+        <p id="info"></p>
+        <p id="verdict"></p>
+        <small id="gpu"></small>
+        <button id="export" type="button">Download report (JSON)</button>
+      </section>
+      <section>
+        <label
+          >Graphics<select id="quality">
+            <option>High</option>
+            <option>Balanced</option>
+            <option>Performance</option>
+            <option>Low</option>
+          </select></label
+        >
+        <label
+          >Lock resolution to viewport<input id="lock" type="checkbox" checked
+        /></label>
+        <label
+          >Duration<select id="duration">
+            <option value="60">60 seconds</option>
+            <option value="10">10 seconds</option>
+          </select></label
+        >
+        <p>
+          For a hardware check, keep High, resolution lock and 60 seconds
+          selected. The lock uses one pixel per CSS pixel. Keep the window
+          visible and at the same size. The bike accelerates automatically.
+          Timing begins once it moves.
+        </p>
+        <button id="run">Start test</button>
+      </section>
+      <p></p>
+      <small
+        >This offline test measures browser animation frames. It uses a
+        temporary rider profile. Your results stay on this device. A 60 Hz
+        display has about 16.7 milliseconds for each frame.</small
+      >
+    </main>
+    <button hidden id="stop">Stop test</button>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const html = __MOTACORN_PAGE__;
+      let frame,
+        session = 0;
+      function end(message) {
+        session++;
+        frame?.remove();
+        frame = null;
+        $("stop").hidden = true;
+        $("message").textContent = message;
+        $("run").disabled = false;
+      }
+      $("stop").onclick = () => end("Test stopped.");
+      addEventListener("resize", () => {
+        if (frame)
+          end("The viewport changed. Repeat the test at the new size.");
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && frame)
+          end("Test stopped because the page was hidden.");
+      });
+      function gpuType(renderer) {
+        if (
+          /swiftshader|llvmpipe|softpipe|software|microsoft basic render|lavapipe|\bwarp\b|virgl/i.test(
+            renderer,
+          )
+        )
+          return "software";
+        if (
+          /Adreno|Mali|PowerVR|NVIDIA|GeForce|Radeon|Apple (GPU|[AM]\d)|Intel.*(UHD|HD Graphics|Iris|Arc)|AMD .*Graphics|Xclipse|Immortalis/i.test(
+            renderer,
+          )
+        )
+          return "hardware-reported";
+        return "unknown";
+      }
+      let result;
+      $("export").onclick = () => {
+        if (!result) return;
+        const a = document.createElement("a");
+        a.download =
+          "Motacorn-25-" +
+          result.viewport.replace("×", "x") +
+          "-" +
+          result.quality +
+          ".json";
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(result, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      };
+      function report(
+        samples,
+        buffers,
+        seconds,
+        renderer,
+        dimensions,
+        startClock,
+        endClock,
+        phases = [],
+      ) {
+        const sorted = [...samples].sort((a, b) => a - b),
+          total = samples.reduce((a, b) => a + b, 0);
+        const fps = (1000 * samples.length) / total,
+          slow = sorted.slice(-Math.ceil(samples.length / 100));
+        const low = (1000 * slow.length) / slow.reduce((a, b) => a + b, 0),
+          stalls = samples.filter((ms) => ms > 50).length;
+        const p99 = sorted[Math.floor(samples.length * 0.99)];
+        $("results").hidden = false;
+        const gpu = gpuType(renderer),
+          quality = $("quality").value,
+          locked = $("lock").checked;
+        const timingPass = fps >= 59 && p99 <= 20 && stalls === 0;
+        const hardwareTargetMet =
+          timingPass &&
+          gpu === "hardware-reported" &&
+          seconds >= 60 &&
+          quality === "High" &&
+          locked &&
+          buffers.size === 1 &&
+          buffers.has(dimensions) &&
+          endClock !== startClock;
+        $("outcome").textContent =
+          (hardwareTargetMet
+            ? "60 Hz hardware check passed"
+            : timingPass
+              ? "Frame timing passed"
+              : "60 Hz timing missed") +
+          " · " +
+          quality;
+        $("verdict").textContent =
+          gpu === "software"
+            ? "Software rendering detected. Hardware speed remains unverified."
+            : gpu === "unknown"
+              ? "Renderer hidden or unknown. Hardware speed remains unverified."
+              : "Hardware GPU reported by the browser.";
+        $("verdict").style.color =
+          gpu === "hardware-reported" ? "#69eed1" : "#ffb686";
+        $("numbers").replaceChildren();
+        for (const [k, n] of [
+          ["Mean FPS", fps.toFixed(1)],
+          ["1% low FPS", low.toFixed(1)],
+          ["Frames over 50 ms", stalls],
+          ["Longest frame", sorted.at(-1).toFixed(1) + " ms"],
+        ]) {
+          const cell = document.createElement("div"),
+            v = document.createElement("strong");
+          v.textContent = n;
+          cell.append(k, v);
+          $("numbers").append(cell);
+        }
+        const ctx = $("chart").getContext("2d"),
+          counts = new Array(seconds).fill(0);
+        let t = 0;
+        for (const d of samples) {
+          t += d;
+          if (t <= seconds * 1000)
+            counts[Math.min(seconds - 1, Math.floor(t / 1000))]++;
+        }
+        result = {
+          build: 25,
+          created: new Date().toISOString(),
+          quality,
+          locked,
+          viewport: dimensions,
+          pixelRatio: devicePixelRatio,
+          buffers: [...buffers],
+          gpu,
+          renderer,
+          browser: navigator.userAgent,
+          seconds,
+          elapsedMs: total,
+          frames: samples.length,
+          startClock,
+          endClock,
+          meanFPS: fps,
+          onePercentLow: low,
+          p95ms: sorted[Math.floor(samples.length * 0.95)],
+          p99ms: p99,
+          slowestMs: sorted.at(-1),
+          over20: samples.filter((d) => d > 20).length,
+          over33: samples.filter((d) => d > 33.4).length,
+          over50: stalls,
+          timingPass,
+          hardwareTargetMet,
+          framesPerSecond: counts,
+          frameIntervalsMs: samples,
+          phaseColumns: [
+            "tick",
+            "metres",
+            "simulationMs",
+            "sceneMs",
+            "secondarySubmitMs",
+            "mainSubmitMs",
+            "hudMs",
+            "mainDraws",
+            "mainTriangles",
+          ],
+          phases,
+        };
+        const scale = 100 / Math.max(64, ...counts);
+        ctx.clearRect(0, 0, 620, 112);
+        counts.forEach((f, i) => {
+          ctx.fillStyle = f >= 59 ? "#57e2bf" : "#ffae76";
+          ctx.fillRect(
+            (i * 620) / seconds,
+            108 - f * scale,
+            620 / seconds - 2,
+            f * scale,
+          );
+        });
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 108 - 60 * scale, 620, 1.5);
+        $("info").textContent =
+          dimensions +
+          " viewport · " +
+          Array.from(buffers).join(", ") +
+          " rendering · " +
+          samples.length +
+          " frames in " +
+          (total / 1000).toFixed(2) +
+          " s. The slowest 1% began at " +
+          p99.toFixed(1) +
+          " ms.";
+        $("gpu").textContent = renderer;
+        end("");
+        scrollTo(0, 0);
+      }
+      $("run").onclick = async () => {
+        $("message").textContent = "";
+        $("results").hidden = true;
+        $("run").disabled = true;
+        const id = ++session,
+          seconds = Number($("duration").value);
+        frame = document.createElement("iframe");
+        frame.setAttribute("title", "Motacorn test ride");
+        const ready = new Promise((r) => (frame.onload = r));
+        const profile =
+          '<script>const temporary=new Map();Object.defineProperty(window,"localStorage",{value:{getItem:k=>temporary.get(k)??null,setItem:(k,v)=>temporary.set(k,v),removeItem:k=>temporary.delete(k)}});<\/script>';
+        frame.srcdoc = html.replace("<head>", "<head>" + profile);
+        document.body.insertBefore(frame, $("stop"));
+        $("stop").hidden = false;
+        $("stop").textContent = "Preparing race · Stop";
+        try {
+          await ready;
+          if (session !== id) return;
+          const w = frame.contentWindow,
+            doc = w.document,
+            ref = (s) => doc.querySelector(s);
+          const until = async (f) => {
+            const start = performance.now();
+            while (id === session && !f()) {
+              if (
+                /3D graphics (unavailable|interrupted)/.test(
+                  ref("#loading")?.textContent,
+                )
+              )
+                throw Error(ref("#loading").textContent);
+              if (performance.now() - start > 120000)
+                throw Error(
+                  "Race did not start. Check that WebGL 2 is enabled.",
+                );
+              await new Promise((r) => setTimeout(r, 80));
+            }
+            if (id !== session) throw Error("Stopped");
+          };
+          await until(() => !ref("#home").hidden);
+          for (const sel of [
+            "#open",
+            "[data-action=tracks]",
+            "[data-action=track11]",
+            "header [data-action=setup]",
+          ])
+            ref(sel).click();
+          for (const [key, label] of [
+            ["quality", $("quality").value],
+            ["weather", "Rain"],
+            ["time", "Night"],
+          ]) {
+            const field = ref("#set" + key);
+            field.selectedIndex = Array.from(field.options).findIndex(
+              (o) => o.text === label,
+            );
+          }
+          ref("#setnative").checked = $("lock").checked;
+          ref("#volume").value = 0;
+          ref("#apply").click();
+          ref("#launch").click();
+          await until(() => !ref("#play").hidden);
+          const canvas = ref("#world"),
+            gl = canvas.getContext("webgl2"),
+            ext = gl.getExtension("WEBGL_debug_renderer_info");
+          const renderer = gl.getParameter(
+            ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER,
+          );
+          w.dispatchEvent(new w.KeyboardEvent("keydown", { code: "ArrowUp" }));
+          await until(() => parseInt(ref("#speed").textContent) > 0);
+          const phase = (w.__motacornTiming = {}),
+            phases = [];
+          const startClock = ref("#clock").textContent,
+            samples = [],
+            buffers = new Set(),
+            dimensions = w.innerWidth + "×" + w.innerHeight;
+          let last,
+            start = last,
+            remaining = -1;
+          const inspect = () => {
+            if (session !== id) return;
+            if (gl.isContextLost() || ref("#panel").open) {
+              end("The race was interrupted. Repeat the test.");
+              return;
+            }
+            const now = performance.now();
+            if (last === undefined) {
+              last = start = now;
+              w.requestAnimationFrame(inspect);
+              return;
+            }
+            samples.push(now - last);
+            phases.push([
+              phase.tick,
+              phase.distance,
+              phase.simEnd - phase.begin,
+              phase.poseEnd - phase.simEnd,
+              phase.auxEnd - phase.poseEnd,
+              phase.renderEnd - phase.auxEnd,
+              phase.end - phase.renderEnd,
+              phase.draws,
+              phase.triangles,
+            ]);
+            last = now;
+            buffers.add(gl.drawingBufferWidth + "×" + gl.drawingBufferHeight);
+            const left = seconds - Math.floor((now - start) / 1000);
+            if (left !== remaining) {
+              remaining = left;
+              $("stop").textContent = Math.max(0, left) + " s left · Stop";
+            }
+            if (now - start >= seconds * 1000)
+              report(
+                samples,
+                buffers,
+                seconds,
+                renderer,
+                dimensions,
+                startClock,
+                ref("#clock").textContent,
+                phases,
+              );
+            else w.requestAnimationFrame(inspect);
+          };
+          w.requestAnimationFrame(inspect);
+        } catch (e) {
+          if (id === session) end(e.message);
+        }
+      };
+    </script>
+  </body>
+</html>

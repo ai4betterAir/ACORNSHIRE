@@ -1,6 +1,26 @@
+import { batchPhysical } from "./physical-batch.js";
+import {
+  rainMotion,
+  sprayMotion,
+  roadFrame,
+  readFrame,
+  blendPose,
+} from "./motion.js";
+import {
+  packRacer,
+  shadowFootprint,
+  corridor,
+  bakeCourse,
+  smoothFrame,
+} from "./render-budget.js";
+import { assetURL } from "./paths.js";
+import { instrument } from "./instruments.js";
+import { ghostPosition } from "./ride-film.js";
+import { shelter } from "./conditions.js";
 import { landscapeDetails } from "./surroundings.js";
 import { optics, distantBike } from "./optics.js";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   V,
   PI,
@@ -22,6 +42,7 @@ export function dispose(scene) {
     if (o.isLight) o.shadow?.dispose();
     if (o.material) {
       set.add(o.material.map);
+      set.add(o.customDepthMaterial);
       set.add(o.material);
       set.add(o.geometry);
     }
@@ -47,7 +68,7 @@ function light(s, power = 1) {
   s.add(rim);
   return key;
 }
-function shadow(parent) {
+function shadow(parent, speed = false) {
   let map = canvas(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 3, 64, 64, 64);
     g.addColorStop(0, "rgba(0,0,0,.96)");
@@ -62,15 +83,14 @@ function shadow(parent) {
     opacity: 0.8,
     depthWrite: false,
   });
-  for (let z of [0, -0.71, 0.71])
-    mesh(
-      parent,
-      new T.PlaneGeometry(z ? 0.29 : 1.14, z ? 0.44 : 2.52),
-      m,
-      0,
-      0.018,
-      z,
-    ).rotation.x = -PI / 2;
+  const patches = [];
+  for (let z of speed ? [0] : [0, -0.71, 0.71])
+    patches.push(
+      new T.PlaneGeometry(z ? 0.29 : 1.14, z ? 0.44 : 2.52)
+        .rotateX(-PI / 2)
+        .translate(0, 0.018, z),
+    );
+  mesh(parent, mergeGeometries(patches), m);
 }
 export function studio() {
   let s = new T.Scene();
@@ -156,6 +176,7 @@ export async function landscape(g, kit) {
     w = t.width / 2,
     night = g.config.time === "Night",
     dusk = g.config.time === "Dusk";
+  const speed = g.config.quality === "Performance";
   const keys = [
     t.sky,
     "track",
@@ -168,10 +189,10 @@ export async function landscape(g, kit) {
   let loader = new T.TextureLoader();
   const loaded = await Promise.allSettled(
     keys.map(async (name) => {
-      let tex = await loader.loadAsync("art/gp-" + name + ".webp");
+      let tex = await loader.loadAsync(assetURL("art/gp-" + name + ".webp"));
       tex.colorSpace = T.SRGBColorSpace;
       tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.anisotropy = 4;
+      tex.anisotropy = g.config.quality === "High" ? 4 : 1;
       return tex;
     }),
   );
@@ -182,7 +203,7 @@ export async function landscape(g, kit) {
   const [sky, road, stone, grass, tree, bush, building] = loaded.map(
     (a) => a.value,
   );
-  const factor = g.config.quality === "Low" ? 0.5 : 1;
+  const factor = g.config.quality === "Low" || speed ? 0.5 : 1;
   const panorama = canvas(3072 * factor, 1536 * factor, (c) => {
     c.scale(factor, factor);
     const grad = c.createLinearGradient(0, 300, 0, 1000);
@@ -234,7 +255,11 @@ export async function landscape(g, kit) {
   sky.dispose();
   let dome = mesh(
     scene,
-    new T.SphereGeometry(700, 64, 32),
+    new T.SphereGeometry(
+      700,
+      g.config.quality === "High" ? 42 : 21,
+      g.config.quality === "High" ? 22 : 10,
+    ),
     new T.MeshBasicMaterial({
       side: T.BackSide,
       map: panorama,
@@ -242,27 +267,44 @@ export async function landscape(g, kit) {
       depthWrite: false,
     }),
   );
-  dome.renderOrder = -2;
-  scene.environment = canvas(512, 256, (c) => {
-    c.drawImage(panorama.image, 0, 0, 512, 256);
-    c.fillStyle = "#494846";
-    c.fillRect(0, 132, 512, 124);
-    c.fillStyle = "white";
-    c.fillRect(0, 124, 512, 2);
-  });
-  scene.environment.mapping = T.EquirectangularReflectionMapping;
-  scene.environmentIntensity = night ? 1.38 : 1;
+  dome.renderOrder = 2;
+  const eco = g.config.quality !== "High" || g.config.twin;
+  if (eco) {
+    // Background and wet tarmac share a display-space panorama. Avoid two
+    // colour-space conversions per sample on devices without fast sRGB.
+    panorama.colorSpace = road.colorSpace = T.NoColorSpace;
+    panorama.minFilter = road.minFilter = T.LinearMipmapNearestFilter;
+    dome.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <colorspace_fragment>",
+        "",
+      );
+    };
+  }
+  if (!eco) {
+    scene.environment = canvas(512, 256, (c) => {
+      c.drawImage(panorama.image, 0, 0, 512, 256);
+      c.fillStyle = "#494846";
+      c.fillRect(0, 132, 512, 124);
+      c.fillStyle = "white";
+      c.fillRect(0, 124, 512, 2);
+    });
+    scene.environment.mapping = T.EquirectangularReflectionMapping;
+    scene.environmentIntensity = night ? 1.38 : 1;
+  }
   const keyLight = light(scene, night ? 0.62 : dusk ? 0.82 : 1);
   const quality = g.config.quality || "Balanced",
     realShadow = quality === "High" && !g.config.twin;
+  const lightOffset = V(-14, dusk ? 10 : 24, 11);
   if (realShadow) {
+    const { radius, size } = shadowFootprint;
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(size, size);
     Object.assign(keyLight.shadow.camera, {
-      left: -13,
-      right: 13,
-      top: 13,
-      bottom: -13,
+      left: -radius,
+      right: radius,
+      top: radius,
+      bottom: -radius,
       near: 0.5,
       far: 72,
     });
@@ -271,21 +313,28 @@ export async function landscape(g, kit) {
     keyLight.shadow.normalBias = 0.019;
     scene.add(keyLight.target);
   }
-  const scenery = group(scene);
-  const asphalt = metal(0xffffff, 0.03, 0.84);
+  const scenery = group(scene),
+    windowed = corridor(t),
+    fine = group(scene),
+    nearby = corridor(t);
+  const asphalt = eco ? solid(0xffffff) : metal(0xffffff, 0.03, 0.84);
   asphalt.map = road;
   const ground = new T.MeshBasicMaterial({
     color: [0x8d9976, 0x5d873d, 0xdf955d, 0x484850][id],
     side: T.DoubleSide,
     map: grass,
   });
-  const wall = metal(id === 3 ? 0x6d6371 : 0xc1c8cd, 0.12, 0.65);
+  const wall = eco
+    ? solid(id === 3 ? 0x777382 : 0xc1c8cd)
+    : metal(id === 3 ? 0x6d6371 : 0xc1c8cd, 0.12, 0.65);
   wall.map = stone;
+  const strips = new Map();
   function band(a, b, h, k, m, sx = 1, sz = 7, skip = 0) {
     let positions = [],
       uv = [],
       idx = [];
-    for (let d = 0; d <= L; d += 2) {
+    const stride = eco && L % 4 === 0 ? 4 : 2;
+    for (let d = 0; d <= L; d += stride) {
       let { p, x, y } = t.sample(d);
       for (let [dx, dy, u] of [
         [a, h, 0],
@@ -296,31 +345,52 @@ export async function landscape(g, kit) {
         );
         uv.push(u, d / sz);
       }
-      if (d && (!skip || Math.floor((d - 1) / 4) % 2 === skip - 1))
-        idx.push(d - 2, d - 1, d, d - 1, d + 1, d);
+      const portal =
+        g.config.endurance &&
+        a >= w - 0.31 &&
+        a < w + 1.4 &&
+        b <= w + 1.2 &&
+        Math.abs(t.service - d + 1) < 44;
+      if (d && !portal && (!skip || Math.floor((d - 1) / 4) % 2 === skip - 1)) {
+        const j = (2 * d) / stride;
+        idx.push(j - 2, j - 1, j, j - 1, j + 1, j);
+      }
     }
     let geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
     geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    return mesh(scene, geo, m);
+    if (m === asphalt) {
+      const strip = mesh(scene, geo, m);
+      windowed.include(strip);
+      return strip;
+    }
+    if (!strips.has(m)) strips.set(m, []);
+    strips.get(m).push(geo);
   }
-  const surface = band(-w, w, 0, 0, asphalt, 2, 6);
+  const surface = speed
+    ? band(-w - 1.2, w + 1.2, 0, 0, asphalt, 2, 6)
+    : band(-w, w, 0, 0, asphalt, 2, 6);
   surface.receiveShadow = realShadow;
-  let white = metal(0xfffbef, 0),
-    red = metal(0xe2482a, 0.1),
+  let white = eco ? solid(night ? 0xbac0ca : 0xfffbef) : metal(0xfffbef, 0),
+    red = eco ? solid(night ? 0xb73928 : 0xe2482a) : metal(0xe2482a, 0.1),
     iron = metal(0x4a5055),
     cyan = solid(0x47fae0),
     warm = solid(0xffdf98),
     amber = metal(0xe88432),
-    facade = metal(0xffffff, 0.09);
+    facade = eco ? solid(night ? 0xd6ddff : 0xffffff) : metal(0xffffff, 0.09);
   facade.map = building;
-  if (night) {
+  if (night && !eco) {
     facade.emissiveMap = building;
     facade.emissive.setHex(0xbfb3a8);
   }
   for (let s of [-1, 1]) {
+    if (speed) {
+      band(s * (w + 1), s * (w + 1), -0.1, 0.64, wall, 1, 3);
+      band(s * (w + 1), s * (w + 18), -0.16, -1.46, ground, 3, 7);
+      continue;
+    }
     band(s * (w - 0.31), s * (w - 0.18), 0.012, 0.012, white);
     band(s * w, s * (w + 0.52), 0, 0.055, red, 1, 2, 1);
     band(s * w, s * (w + 0.52), 0, 0.055, white, 1, 2, 2);
@@ -338,6 +408,14 @@ export async function landscape(g, kit) {
     band(s * (w + 1), s * (w + 1), -0.08, 0.62, wall, 1, 3);
     band(s * (w + 1), s * (w + 1.18), 0.625, 0.625, white);
   }
+  // The paired verges and the alternating kerbs use the original UVs,
+  // normals and vertices but submit a single visible range per material.
+  for (const [material, pieces] of strips) {
+    const strip = mesh(scene, mergeGeometries(pieces), material);
+    windowed.include(strip);
+    pieces.forEach((p) => p.dispose());
+  }
+  strips.clear();
   const panel = textMat("MOTACORN   //   RACING"),
     brand = textMat("M O T A C O R N", "#061b22", "#70f7e4"),
     trees = [tree, bush].map(
@@ -358,7 +436,17 @@ export async function landscape(g, kit) {
     return a.p.clone().addScaledVector(a.x, x).addScaledVector(a.y, y);
   }
   function block(d, x, h, a, b, c, m) {
-    let o = box(scenery, m, ...place(d, x, h).toArray(), a, b, c);
+    let o = box(
+      Math.max(a, b, c) < 1.4 ||
+        (speed && Math.min(a, b, c) < 0.16 && Math.max(a, b, c) < 5)
+        ? fine
+        : scenery,
+      m,
+      ...place(d, x, h).toArray(),
+      a,
+      b,
+      c,
+    );
     o.quaternion.copy(t.sample(d).q);
     return o;
   }
@@ -374,6 +462,7 @@ export async function landscape(g, kit) {
   }
   for (let d = 0; d < L; d += 8)
     for (let s of [-1, 1]) {
+      if (g.config.endurance && s > 0 && Math.abs(t.service - d) < 44) continue;
       let n = d + 100 * s;
       block(d, (w + 1.02) * s, 0.71, 0.13, 0.15, 0.24, d % 24 ? warm : cyan);
       if (d % 32 === 0) {
@@ -404,6 +493,15 @@ export async function landscape(g, kit) {
       if ((id === 3 || d % 112 === 0) && d % 24 === 0) {
         let h = (id === 3 ? 8 : 5) + rand(n) * 5;
         block(d, s * (w + 14), h / 2 - 1, 9, h, 16, facade);
+        if (!speed) {
+          block(d, s * (w + 14), h - 1, 9.52, 0.31, 16.55, iron);
+          block(d + 2, s * (w + 14), h - 0.24, 3, 1.23, 4.9, wall);
+          if (id === 3) {
+            block(d, s * (w + 9.27), h - 1.42, 0.28, 0.105, 16, warm);
+            for (let j = -6; j <= 6; j += 4)
+              block(d + j, s * (w + 9.4), h * 0.5 - 1, 0.3, h, 0.26, iron);
+          }
+        }
       } else if (d % 24 === 0) {
         const low = rand(n) > 0.58,
           h = low ? 1.45 + rand(n + 4) : 4 + rand(n + 4) * 6,
@@ -499,7 +597,15 @@ export async function landscape(g, kit) {
     navy = metal(0x174757),
     pearl = metal(0xe9dfc6);
   const span = (a, b, r, m) =>
-    rod(scenery, m, place(...a).toArray(), place(...b).toArray(), r, r, 8);
+    rod(
+      scenery,
+      m,
+      place(...a).toArray(),
+      place(...b).toArray(),
+      r,
+      r,
+      eco ? 4 : 8,
+    );
   if (t.trap) {
     for (let [i, d] of t.trap.entries())
       for (let s of [-1, 1]) {
@@ -686,8 +792,79 @@ export async function landscape(g, kit) {
     led,
     canvas,
     quality,
+    endurance: g.config.endurance,
   });
+  // Small reflectors and direction panels mark the outer edges of the bends.
+  const reflect = solid(night ? 0xa4e8ff : 0xfff9cd);
+  for (let n = 14; n < L; n += 18) {
+    if (Math.abs(n - t.service) < 46) continue;
+    const a = t.sample(n);
+    if (Math.abs(a.k) < 0.006) continue;
+    let s = -Math.sign(a.k);
+    block(n, s * (w + 0.95), 0.93, 0.105, 0.68, 0.12, iron);
+    block(n, s * (w + 0.95), 1.18, 0.12, 0.16, 0.15, reflect);
+  }
+  if (speed) {
+    // Flat road studs and thin trim need only the two opposing broad faces.
+    for (const obj of [...fine.children, ...scenery.children]) {
+      const geo = obj.geometry;
+      if (geo?.type !== "BoxGeometry" || obj.material.map) continue;
+      const { width: x, height: y, depth: z } = geo.parameters;
+      const faces = geo.index.array;
+      let keep = [];
+      if (x < 0.18 && y < 0.18 && z < 0.28) keep = [2, 4, 5];
+      else if (Math.min(x, y, z) * 12 < Math.max(x, y, z)) {
+        keep = x <= y && x <= z ? [0, 1] : y <= z ? [2, 3] : [4, 5];
+      } else if (y > 2 && x < 0.5 && z < 0.5) keep = [0, 1, 4, 5];
+      else continue;
+      geo.setIndex(
+        keep.flatMap((k) => Array.from(faces.slice(k * 6, k * 6 + 6))),
+      );
+    }
+  }
+  batch(fine);
+  if (eco) bakeCourse(fine, night, dusk);
+  else batchPhysical(fine, null, [red, white]);
+  for (const o of fine.children) nearby.include(o);
   batch(scenery);
+  if (eco) bakeCourse(scenery, night, dusk);
+  else batchPhysical(scenery, null, [red, white]);
+  for (const o of scenery.children) windowed.include(o);
+  for (const obj of scene.children) {
+    if (obj === scenery || obj === fine) continue;
+    if (obj.isGroup)
+      for (const o of obj.children)
+        if (
+          o.isMesh &&
+          o.geometry.attributes.position.count > 700 &&
+          o.position.lengthSq() === 0
+        )
+          windowed.include(o);
+  }
+
+  // These vertices already have world-space positions. Avoid traversing
+  // their transform chains as if each building were a moving object.
+  for (const root of [scenery, fine]) {
+    root.updateMatrixWorld(true);
+    root.traverse((obj) => {
+      obj.matrixAutoUpdate = false;
+      obj.matrixWorldAutoUpdate = false;
+    });
+  }
+  // The renderer supplies the final camera here, including reverse views,
+  // wet reflections, split screen and replay camera changes.
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4();
+  scene.onBeforeRender = (_renderer, _scene, camera) => {
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
+    windowed.clip(frustum);
+    nearby.clip(frustum);
+  };
   const cockpit = group(scene),
     chrome = metal(0x9ca6a9, 0.85, 0.24),
     dash = metal(0x11191e, 0.24, 0.45),
@@ -789,6 +966,7 @@ export async function landscape(g, kit) {
     box(scene, (j < 9 ? cyan : warm).clone(), 0, 0, 0, 0.017, 0.006, 0.005),
   );
   batch(cockpit);
+  const dial = instrument(cockpit);
   const racers = g.riders.map((p, i) => {
     let model = motorcycle(
       p.b,
@@ -798,9 +976,12 @@ export async function landscape(g, kit) {
           ? { paint: ["", "#d76218", "#205dde", "#c63140"][i] }
           : kit,
       true,
-      (i === 0 || g.config.twin) && quality !== "Low",
+      !eco && i === 0,
+      (i && !g.config.twin) || quality === "Low" || speed ? 3 : eco ? 2 : 1,
     );
-    if (realShadow)
+    if (eco || i) packRacer(model, night, speed);
+    else batchPhysical(model.lean, model);
+    if (realShadow && !i)
       model.root.traverse((o) => {
         if (o.isMesh) o.castShadow = true;
       });
@@ -809,15 +990,80 @@ export async function landscape(g, kit) {
         model.root,
         ["", 0xd76218, 0x205dde, 0xc63140][i],
       );
+      bakeCourse(model.simple, false, false);
       model.simple.visible = false;
     }
-    shadow(model.root);
+    if (model.skin) model.skin.renderOrder = -2;
+    shadow(model.root, speed);
     scene.add(model.root);
     return model;
   });
+  let ghost;
+  if (g.ghost) {
+    ghost = motorcycle(g.p.b, { paint: 0x4bffe2 }, true, false, 3);
+    const tint = new T.MeshBasicMaterial({
+      color: 0x6cffee,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: true,
+    });
+    ghost.root.traverse((o) => {
+      if (o.isMesh) {
+        o.material.dispose();
+        o.material = tint;
+      }
+    });
+    scene.add(ghost.root);
+  }
+  const drop =
+    quality === "Low" || speed
+      ? null
+      : canvas(32, 32, (c) => {
+          const gradient = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+          gradient.addColorStop(0, "#ffffffff");
+          gradient.addColorStop(0.46, "#fafaff94");
+          gradient.addColorStop(1, "#ffffff00");
+          c.fillStyle = gradient;
+          c.fillRect(0, 0, 32, 32);
+        });
+  const spray =
+    quality === "Low" || speed
+      ? []
+      : racers.map((_, i) => {
+          const geo = new T.BufferGeometry();
+          geo.setAttribute(
+            "position",
+            new T.BufferAttribute(new Float32Array(84 * 3), 3),
+          );
+          const mist = new T.Points(
+            geo,
+            new T.PointsMaterial({
+              map: drop,
+              color: 0xddedff,
+              size: 0.091,
+              transparent: true,
+              opacity: 0.28,
+              depthWrite: false,
+            }),
+          );
+          mist.frustumCulled = false;
+          scene.add(mist);
+          return mist;
+        });
+  const mistSeed = Array.from({ length: 84 }, (_, n) => [
+    rand(n + 51),
+    rand(n * 3 + 6) - 0.5,
+    rand(n + 7) * 0.59,
+  ]);
+  const sprayUniforms = spray.map((puff) =>
+    sprayMotion(puff.material, puff.geometry, mistSeed),
+  );
+  const poses = racers.map(() => ({})),
+    localFrames = racers.map(roadFrame),
+    ahead = V();
   const rainGeo = new T.BufferGeometry(),
     rainPts = [];
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < (speed ? 112 : eco ? 210 : 500); i++) {
     let x = rand(i + 5) * 16 - 8,
       y = rand(i + 12) * 12 - 6,
       z = rand(i + 56) * -13;
@@ -832,6 +1078,7 @@ export async function landscape(g, kit) {
       opacity: 0.47,
     }),
   );
+  const setRain = rainMotion(rain);
   scene.add(rain);
   const opticsPass = optics(scene, g, surface, asphalt, panorama, {
     cockpit,
@@ -842,6 +1089,7 @@ export async function landscape(g, kit) {
   });
   scene.userData.release = opticsPass.dispose;
   const wetness = opticsPass.coatWet;
+  let focusD = 0;
   function weather(mode) {
     let wet = mode === "Rain",
       fog = mode === "Fog",
@@ -865,41 +1113,113 @@ export async function landscape(g, kit) {
   return {
     scene,
     weather,
-    prepass: opticsPass.prepass,
+    prepass(renderer, cam) {
+      opticsPass.prepass(renderer, cam, focusD);
+    },
     plants: environment.plants,
     draw(cam, view, alpha, stable, player = 0) {
-      environment.update(g.ticks / 60, stable);
+      environment.update((g.ticks + alpha) / 60, stable, g.riders[player].d);
+      nearby.follow(
+        g.riders[player].d,
+        eco ? 12 : 26,
+        speed ? 40 : eco ? 60 : 158,
+      );
       const focus = g.riders[player];
-      if (realShadow) {
-        const p = t.sample(focus.d + 4).p;
-        keyLight.target.position.copy(p);
-        keyLight.position.copy(p).add(V(-14, dusk ? 10 : 24, 11));
+      windowed.follow(
+        focus.d,
+        eco ? 16 : 178,
+        eco ? (speed ? 115 : quality === "Low" ? 137 : 166) : 400,
+      );
+      const sky = g.sky;
+      const water = sky.water,
+        amount = sky.rain * shelter(t, focus.d);
+      wetness.value = water;
+      opticsPass.dryLine.value = sky.drying;
+      rain.visible = amount > 0.01;
+      rain.material.opacity = 0.49 * amount;
+      if (g.config.weather === "Rain" || g.config.weather === "Showers") {
+        asphalt.roughness = 0.85 - 0.63 * water;
+        asphalt.metalness = 0.02 + 0.34 * water;
+        red.roughness = white.roughness = 0.57 - 0.42 * water;
+        const fade = amount * (eco ? 0.57 : 1);
+        dome.material.color.setRGB(
+          1 - 0.64 * fade,
+          1 - 0.55 * fade,
+          1 - 0.41 * fade,
+        );
+        scene.fog.density = 0.0026 + 0.0034 * amount;
+      }
+      if (ghost) {
+        const pos = ghostPosition(g.ghost, g.ticks);
+        ghost.root.visible = !!pos && Math.abs(pos.d - focus.d) > 0.46;
+        if (ghost.root.visible) {
+          const h = smoothFrame(t, pos.d);
+          ghost.root.position.copy(h.p).addScaledVector(h.x, pos.x);
+          ghost.root.quaternion.copy(h.q);
+          ghost.update({ ...pos, fork: 0, calm: true }, pos.d / 0.306);
+        }
       }
       for (let [i, o] of racers.entries()) {
         const a = g.riders[i],
+          pose = blendPose(poses[i], a, alpha),
           d = T.MathUtils.lerp(a.prevD, a.d, alpha),
-          loc = t.at(d),
+          loc = readFrame(localFrames[i], t, d),
           x = T.MathUtils.lerp(a.prevX, a.x, alpha);
+        const lean = pose.lean;
+        const roll = pose.roll;
         o.root.position.copy(loc.p).addScaledVector(loc.x, x);
-        o.root.quaternion.copy(loc.q);
-        o.root.rotateY(-a.lat * 0.019 - Math.sign(a.lean) * a.slip * 0.32);
-        if (o.simple) {
-          o.simple.visible =
-            Math.abs(a.d - focus.d) > (quality === "Low" ? 24 : 52);
-          o.lean.visible = !o.simple.visible;
-          o.simple.rotation.z = -a.lean;
+        if (realShadow && i === 0) {
+          keyLight.target.position.copy(o.root.position);
+          keyLight.position.copy(o.root.position).add(lightOffset);
         }
-        if (o.lean.visible)
-          o.update(
-            {
-              ...a,
-              calm: stable,
-              lean: T.MathUtils.lerp(a.prevLean, a.lean, alpha),
-            },
-            a.roll,
-          );
+        o.root.quaternion.copy(loc.q);
+        o.root.rotateY(-pose.lat * 0.019 - Math.sign(lean) * pose.slip * 0.32);
+        // A hidden rival needs no pose evaluation or draw submission. Keep
+        // both sides of the circuit for the rear display and replay cameras.
+        const separation = a.d - focus.d;
+        const gap = separation - Math.round(separation / L) * L;
+        if (eco && i !== player && (gap < -10 || gap > 159)) {
+          o.root.visible = false;
+          if (spray[i]) spray[i].visible = false;
+          continue;
+        }
+        if (o.simple) {
+          o.simple.visible = Math.abs(gap) > (speed ? 4 : eco ? 7 : 23);
+          o.lean.visible = !o.simple.visible;
+          if (o.skin) o.skin.visible = o.lean.visible;
+          o.simple.rotation.z = -lean;
+        }
+        if (o.lean.visible) {
+          const eye = d + Math.min(32, pose.v * 0.55);
+          const blend = eye - Math.floor(eye);
+          pose.approach =
+            0.5 *
+            T.MathUtils.lerp(
+              t.sample(eye - 3).k + t.sample(eye + 3).k,
+              t.sample(eye - 2).k + t.sample(eye + 4).k,
+              blend,
+            );
+          pose.calm = stable;
+          o.update(pose, roll);
+        }
         o.root.visible = i !== player ? !a.done && !a.fade : view < 2;
+        if (spray[i]) {
+          const puff = spray[i];
+          puff.visible =
+            !stable &&
+            a.water > 0.05 &&
+            a.v > 7 &&
+            o.root.visible &&
+            Math.abs(focus.d - a.d) < 50;
+          if (puff.visible) {
+            puff.position.copy(o.root.position);
+            puff.quaternion.copy(loc.q);
+            puff.material.opacity = Math.min(0.245, a.v * 0.0075) * a.water;
+            sprayUniforms[i](g.ticks + alpha, a.v);
+          }
+        }
         if (i !== player) continue;
+        focusD = d;
         const portrait = cam.aspect < 0.86,
           near = view > 1;
         let back = near
@@ -920,11 +1240,11 @@ export async function landscape(g, kit) {
               : 2.15;
         if (view === 3)
           height +=
-            a.shock * 0.49 -
-            a.fork * 0.34 -
-            a.posture * 0.117 +
-            (stable ? 0 : Math.sin(a.roll * 0.5) * 0.006);
-        cam.fov = (portrait ? 74 : 60) + (stable ? 0 : a.v * 0.1);
+            pose.shock * 0.49 -
+            pose.fork * 0.34 -
+            pose.posture * 0.117 +
+            (stable ? 0 : Math.sin(roll * 0.5) * 0.006);
+        cam.fov = (portrait ? 74 : 60) + (stable ? 0 : pose.v * 0.1);
         cam.updateProjectionMatrix();
         cam.position
           .copy(o.root.position)
@@ -932,26 +1252,33 @@ export async function landscape(g, kit) {
           .addScaledVector(loc.y, height)
           .addScaledVector(
             loc.x,
-            view === 1 ? (x > w - 2 ? -1.65 : 1.65) : near ? a.lean * 0.52 : 0,
+            view === 1
+              ? 1.65 * (1 - 2 * T.MathUtils.smoothstep(x, w - 3.5, w - 0.6))
+              : near
+                ? lean * 0.52
+                : 0,
           );
-        let look = t
-          .at(d + (near ? 10 : 8))
-          .p.addScaledVector(loc.x, x * 0.85)
+        const lookD = d + (near ? 10 : 8);
+        let look = ahead
+          .copy(t.sample(lookD).p)
+          .lerp(t.sample(lookD + 1).p, lookD - Math.floor(lookD))
+          .addScaledVector(loc.x, x * 0.85)
           .addScaledVector(loc.y, near ? 1.12 : 0.41);
         cam.up.copy(loc.y);
         cam.lookAt(look);
-        if (!stable) cam.rotateZ(-a.lean * (view === 3 ? 0.53 : 0.073));
+        if (!stable) cam.rotateZ(-lean * (view === 3 ? 0.53 : 0.073));
         cockpit.visible = view === 3;
         for (let lamp of lamps) lamp.visible = cockpit.visible;
         if (cockpit.visible) {
+          dial(a);
           cockpit.position.copy(cam.position);
           cockpit.quaternion.copy(cam.quaternion);
           const half = Math.tan((cam.fov * PI) / 360);
           cockpit.translateZ(-0.78);
           cockpit.translateY(-0.78 * half + 0.039);
           cockpit.scale.setScalar(Math.min(1.16, cam.aspect * half * 1.23));
-          cockpit.rotateZ(stable ? 0 : -a.lean * 0.08);
-          cockpit.rotateY(-a.steering * 0.51);
+          cockpit.rotateZ(stable ? 0 : -lean * 0.08);
+          cockpit.rotateY(-pose.steering * 0.51);
           cockpit.updateMatrixWorld();
           lamps.forEach((o, j) => {
             o.position
@@ -971,7 +1298,7 @@ export async function landscape(g, kit) {
         dome.position.copy(cam.position);
         rain.position.copy(cam.position);
         rain.quaternion.copy(cam.quaternion);
-        rain.translateY(stable ? 0 : 1 - (g.ticks % 10) * 0.21);
+        setRain(g.ticks + alpha, stable);
       }
     },
   };

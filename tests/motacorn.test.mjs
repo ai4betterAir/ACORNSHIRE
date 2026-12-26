@@ -17,9 +17,9 @@ import {
 } from "../src/motacorn/model.js";
 import { motorcycle } from "../src/motacorn/bike.js";
 const tracks = routes.map((r, i) => circuit(i));
-function ride(e, bike = 2, weather = e.weather) {
+function ride(e, bike = e.loan ?? 2, weather = e.weather) {
   const g = race(tracks[e.track], { ...e, assist: true, bike, weather });
-  while (!g.p.done && g.ticks < 60 * 250) {
+  while (!g.p.done && g.ticks < 60 * 370) {
     const p = g.p;
     step(g, { go: true, tuck: true, left: p.x > -0.65, right: p.x < -1.2 });
   }
@@ -93,8 +93,8 @@ test("Crown progress survives reload, failed replay and repeated award", () => {
     assert.equal(record(profile, i, "L" + i, { ...p, done: false }), false);
     assert.equal(profile.won, i + 1);
   }
-  assert.equal(new Set(events.map((e) => e.prize)).size, 24);
-  assert.equal(Object.keys(profile.best).length, 24);
+  assert.equal(new Set(events.map((e) => e.prize)).size, 32);
+  assert.equal(Object.keys(profile.best).length, 32);
   assert.equal(record(profile, -1, "changed", ride(events[0]), false), false);
   assert.equal(profile.best.changed, undefined);
 });

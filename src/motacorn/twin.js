@@ -41,6 +41,12 @@ export function twinGrid(saved, views, save, pause) {
     $("lens" + i).onclick = () => cycle(i);
     el.querySelector(".halt").onclick = pause;
   });
+  const lastHUD = [-Infinity, -Infinity],
+    lastView = [];
+  function set(id, text) {
+    const el = $(id);
+    if (el.textContent !== text) el.textContent = text;
+  }
   function render(renderer, cam, game, stage, alpha, stable, countdown) {
     const side = innerWidth >= innerHeight;
     const w = side ? Math.ceil(innerWidth / 2) : innerWidth,
@@ -55,46 +61,67 @@ export function twinGrid(saved, views, save, pause) {
       stage.draw(cam, views.indexOf(r.view), alpha, stable, i);
       renderer.render(stage.scene, cam);
       const p = game.riders[i];
+      if (
+        !p.done &&
+        !p.fade &&
+        countdown === 0 &&
+        game.ticks >= lastHUD[i] &&
+        game.ticks - lastHUD[i] < 3 &&
+        lastView[i] === r.view
+      )
+        return;
+      lastHUD[i] = game.ticks;
+      lastView[i] = r.view;
       root.children[i]
         .querySelector(".controls")
         .classList.toggle("flip", r.left);
-      $("race" + i).textContent =
+      set(
+        "race" + i,
         "R" +
-        (i + 1) +
-        "  •  P" +
-        p.place +
-        "  •  Lap " +
-        Math.min(p.lap + 1, game.config.laps) +
-        "/" +
-        game.config.laps;
-      $("lens" + i).textContent = r.view;
-      $("velocity" + i).textContent =
-        Math.round(p.v * 3.6) + " km/h   G" + p.gear;
+          (i + 1) +
+          "  •  P" +
+          p.place +
+          "  •  Lap " +
+          Math.min(p.lap + 1, game.config.laps) +
+          "/" +
+          game.config.laps,
+      );
+      set("lens" + i, r.view);
+      set(
+        "velocity" + i,
+        Math.round(p.v * 3.6) +
+          " km/h   G" +
+          p.gear +
+          "  •  " +
+          Math.round(p.damage * 100) +
+          "% wear",
+      );
       $("bar" + i).style.width =
         Math.min(100, (p.rpm / bikes[p.b].rpm) * 100) + "%";
       root.children[i].style.background =
         "rgba(0,0,0," + (p.fade ? Math.min(0.96, (34 - p.fade) / 14) : 0) + ")";
-      $("velocity" + i).textContent +=
-        "  •  " + Math.round(p.damage * 100) + "% wear";
-      $("cue" + i).textContent = p.fade
-        ? "Recovering"
-        : p.recoveryTime > game.ticks
-          ? "Checkpoint +3 s"
-          : p.warning > game.ticks
-            ? "Grip"
-            : p.done
-              ? "Finished  •  P" + p.place
-              : countdown > 0
-                ? "🔴 ".repeat(Math.ceil(countdown))
-                : game.ticks < 45
-                  ? "GO"
-                  : p.contact
-                    ? "Contact"
-                    : p.warn && game.config.guide
-                      ? "BRAKE"
-                      : p.draft > 0.8
-                        ? "Slipstream"
-                        : "";
+      set(
+        "cue" + i,
+        p.fade
+          ? "Recovering"
+          : p.recoveryTime > game.ticks
+            ? "Checkpoint +3 s"
+            : p.warning > game.ticks
+              ? "Grip"
+              : p.done
+                ? "Finished  •  P" + p.place
+                : countdown > 0
+                  ? "🔴 ".repeat(Math.ceil(countdown))
+                  : game.ticks < 45
+                    ? "GO"
+                    : p.contact
+                      ? "Contact"
+                      : p.warn && game.config.guide
+                        ? "BRAKE"
+                        : p.draft > 0.8
+                          ? "Slipstream"
+                          : "",
+      );
     });
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);

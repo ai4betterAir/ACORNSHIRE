@@ -1,3 +1,14 @@
+import { pacing, prepareTrack } from "./pacing.js";
+import { assetURL } from "./paths.js";
+import { choice, compounds, onset, legal, book } from "./conditions.js";
+import {
+  sample,
+  seek,
+  trialKey,
+  makeGhost,
+  validGhost,
+  ghostPosition,
+} from "./ride-film.js";
 import * as T from "three";
 import {
   bikes,
@@ -18,7 +29,7 @@ import { twinGrid } from "./twin.js";
 const $ = (id) => document.getElementById(id),
   on = (id, f) => ($(id).onclick = f);
 const views = ["Follow", "Trackside", "Fairing", "Visor"],
-  weather = ["Dry", "Rain", "Fog", "Dust"],
+  weather = ["Dry", "Rain", "Fog", "Dust", "Showers"],
   times = ["Day", "Dusk", "Night"],
   skills = ["Novice", "Sport", "Ace"];
 const fmt = (n) =>
@@ -38,13 +49,25 @@ const raw = read("profile"),
 const profile = {
   won: Number.isInteger(raw.won) ? clamp(raw.won, 0, events.length) : 0,
   best: { ...raw.best },
+  timesV2: { ...raw.timesV2 },
+  winner:
+    Number.isInteger(raw.winner) && bikes[raw.winner] ? raw.winner : undefined,
   looks: { ...raw.looks },
 };
-const qualities = ["Low", "Balanced", "High"];
+for (const [k, v] of Object.entries(profile.timesV2))
+  if (!/^[ A-Za-z0-9•.]+$/.test(k) || !Number.isFinite(v) || v <= 0)
+    delete profile.timesV2[k];
+const qualities = ["Low", "Balanced", "High", "Performance"];
 const defaults = {
-  quality: innerWidth >= 1200 ? "High" : "Balanced",
+  quality:
+    Math.min(innerWidth, innerHeight) < 600
+      ? "Low"
+      : innerWidth >= 1200 && !matchMedia("(pointer: coarse)").matches
+        ? "Performance"
+        : "Balanced",
   traction: true,
   telemetry: false,
+  native: false,
   view: "Follow",
   weather: "Dry",
   time: "Circuit",
@@ -72,7 +95,8 @@ opts.volume = clamp(opts.volume, 0, 100);
 for (const k of Object.keys(profile.best))
   if (
     !/^(L\d{1,2}|Open[ A-Za-z0-9•]+)$/.test(k) ||
-    !Number.isFinite(profile.best[k])
+    !Number.isFinite(profile.best[k]) ||
+    profile.best[k] <= 0
   )
     delete profile.best[k];
 let bike = Number.isInteger(raw.bike) && bikes[raw.bike] ? raw.bike : 2,
@@ -85,6 +109,226 @@ let bike = Number.isInteger(raw.bike) && bikes[raw.bike] ? raw.bike : 2,
   dragY = 0,
   walk = false,
   inspecting = false;
+let extra = "",
+  tyre = "Auto",
+  stopLap = 3,
+  repair = false,
+  nextTyre = "Auto",
+  seed = 1;
+let frames = [],
+  filmTime = 0,
+  playing = false,
+  rate = 1,
+  filmView = 0,
+  savedFinish;
+const options = ["Auto", ...compounds];
+function modes() {
+  modal(
+    "More ways to ride",
+    '<button class="pick" data-action="endurance">Endurance Run<span>Six laps • One service visit • Four circuits</span></button><button class="pick" data-action="trial">Time Trial<span>Standing start • One lap • Chase your clean best</span></button>' +
+      btn("close", "Back"),
+  );
+}
+function selectMode(name) {
+  extra = name;
+  twin = false;
+  level = -1;
+  if (extra === "endurance" && track < 8) track = 8;
+  panel.close();
+  home(false);
+}
+function forecast(w) {
+  return w === "Showers"
+    ? "Shower at " +
+        onset(seed) +
+        " s • Drying from " +
+        (onset(seed) + 45) +
+        " s"
+    : w + " • " + choice(w) + " tyres advised";
+}
+const stops = ["After lap 2", "After lap 3", "After lap 4", "No booking"];
+function strategy(mid = false) {
+  const e = events[level],
+    w = e?.weather ?? opts.weather,
+    end = extra === "endurance",
+    s = mid ? game.p.service : null;
+  const old = s ? s.lap : stopLap;
+  modal(
+    mid ? "Service call" : "Tyres & forecast",
+    "<p>" +
+      forecast(w) +
+      (w === "Showers" ? " • Mixed tyres advised" : "") +
+      "</p>" +
+      (!mid ? pick("compound", "Starting tyres", options, tyre) : "") +
+      (!mid && !e && w === "Showers"
+        ? pick("pattern", "Weather seed", ["1", "2", "3", "4"], String(seed))
+        : "") +
+      (end
+        ? "<p>Book one stop after lap 2, 3 or 4. The limiter holds 60 km/h and the crew stops you in the box. Tyres take 4 s. Optional repairs add 3 s.</p>" +
+          pick(
+            "stops",
+            "Service window",
+            stops,
+            stops[old === null ? 3 : old - 2],
+          ) +
+          pick("fresh", "New tyres", options, s ? s.tyre : nextTyre) +
+          '<label>Repair fairings<input type="checkbox" id="fix" ' +
+          ((s ? s.repair : repair) ? "checked" : "") +
+          "></label>"
+        : "") +
+      '<button class="primary" id="confirmPlan">Confirm</button>',
+  );
+  if ($("pattern"))
+    $("pattern").onchange = () => {
+      let t = onset(+$("pattern").value + 1);
+      panel.querySelector("p").textContent =
+        "Shower at " +
+        t +
+        " s • Drying from " +
+        (t + 45) +
+        " s • Mixed tyres advised";
+    };
+  on("confirmPlan", () => {
+    const lap = end && +$("stops").value !== 3 ? +$("stops").value + 2 : null;
+    if (mid) {
+      if (
+        lap !== null &&
+        (lap < game.p.lap ||
+          (lap === game.p.lap &&
+            game.p.d % game.track.length > game.track.service - 42))
+      ) {
+        panel.querySelector("p").textContent =
+          "Entry already passed. Choose a later stop.";
+        return;
+      }
+      book(
+        game.p,
+        lap,
+        compounds[+$("fresh").value - 1] || choice(w),
+        $("fix").checked,
+      );
+      return action("resume");
+    }
+    tyre = options[$("compound").value];
+    if ($("pattern")) seed = +$("pattern").value + 1;
+    if (end) {
+      stopLap = lap;
+      nextTyre = options[$("fresh").value];
+      repair = $("fix").checked;
+    }
+    panel.close();
+    home(false);
+  });
+}
+function honours() {
+  modal(
+    "Motacorn honours",
+    '<p class="champion">CROWN SERIES   /   32 OF 32<br>' +
+      bikes[profile.winner ?? bike].name +
+      " • Crownline champion</p>" +
+      btn("finale", "Race the finale again") +
+      btn("log", "All results & kit") +
+      events
+        .map(
+          (e, i) =>
+            '<button class="pick" data-action="revisit' +
+            i +
+            '">' +
+            number(i) +
+            "  " +
+            e.name +
+            "<span>" +
+            fmt(profile.timesV2["L" + i] || profile.best["L" + i] || 0) +
+            " • " +
+            e.prize +
+            "</span></button>",
+        )
+        .join("") +
+      btn("paddock", "Paddock"),
+    mode === "home",
+  );
+}
+function showFilm() {
+  if (frames.length < 2) return;
+  savedFinish = panel.innerHTML;
+  panel.close();
+  mode = "film";
+  playing = true;
+  rate = 1;
+  filmView = 0;
+  $("play").classList.add("watch");
+  $("film").hidden = false;
+  filmTime = frames[0].tick;
+  const line = $("timeline");
+  line.min = filmTime;
+  line.max = frames.at(-1).tick;
+  $("rate").textContent = "1×";
+  $("lens").textContent = views[0];
+  $("run").textContent = "Pause";
+  last = performance.now();
+}
+function filmControls() {
+  on("run", () => {
+    if (filmTime >= frames.at(-1).tick) filmTime = frames[0].tick;
+    playing = !playing;
+    $("run").textContent = playing ? "Pause" : "Play";
+  });
+  on("lens", () => {
+    filmView = (filmView + 1) % 5;
+    $("lens").textContent = views[filmView] || "Fly-by";
+  });
+  on("rate", () => {
+    rate = rate === 2 ? 0.25 : rate * 2;
+    $("rate").textContent = rate + "×";
+  });
+  $("timeline").oninput = () => {
+    playing = false;
+    $("run").textContent = "Play";
+    filmTime = +$("timeline").value;
+  };
+  on("exitFilm", () => {
+    seek(game, frames, frames.at(-1).tick);
+    mode = "finish";
+    $("play").classList.remove("watch");
+    $("film").hidden = true;
+    panel.innerHTML = savedFinish;
+    panel.showModal();
+    panel.scrollTop = 0;
+  });
+}
+function filmFrame(time) {
+  const lastTick = frames.at(-1).tick;
+  if (playing)
+    filmTime = Math.min(
+      lastTick,
+      filmTime + Math.min(250, time - last) * 0.06 * rate,
+    );
+  last = time;
+  if (filmTime >= lastTick) {
+    playing = false;
+    $("run").textContent = "Play";
+  }
+  $("timeline").value = filmTime;
+  $("stamp").textContent = fmt(Math.round((filmTime * 1000) / 60));
+  seek(game, frames, filmTime);
+  stage.draw(cam, filmView === 4 ? 0 : filmView, 1, opts.stable);
+  if (filmView === 4) {
+    const p = game.p,
+      loc = game.track.at(p.d),
+      near = game.track.at(p.d + 3.5);
+    cam.position
+      .copy(near.p)
+      .addScaledVector(near.x, p.x + 2.4)
+      .addScaledVector(near.y, 1.05);
+    cam.lookAt(
+      loc.p.clone().addScaledVector(loc.x, p.x).addScaledVector(loc.y, 0.78),
+    );
+    cam.fov = cam.aspect < 1 ? 83 : 39;
+    cam.updateProjectionMatrix();
+  }
+  stage.prepass(renderer, cam);
+  renderer.render(stage.scene, cam);
+}
 let twin = false,
   showRider = false,
   keys2 = {},
@@ -132,8 +376,14 @@ let renderer,
   audio,
   changed = false;
 let panel = $("panel");
-let pixelBudget = 1250000,
-  slow = 0;
+let countFrames = 0,
+  measureFrom = 0,
+  frameRate = 0;
+let pace = pacing(opts.quality, opts.native);
+let areaPixels = 0;
+let bufferW = 0,
+  bufferH = 0,
+  bufferScale = 0;
 function size() {
   let el =
     mode === "home"
@@ -141,16 +391,25 @@ function size() {
       : { width: innerWidth, height: innerHeight, left: 0, top: 0 };
   let w = Math.max(1, el.width),
     h = Math.max(1, el.height);
+  areaPixels = w * h * Math.min(1.65, devicePixelRatio) ** 2;
   $("world").style.left = el.left + scrollX + "px";
   $("world").style.top = el.top + scrollY + "px";
-  renderer.setPixelRatio(
-    Math.min(
-      mode === "home" ? Math.max(devicePixelRatio, 1.6) : devicePixelRatio,
-      1.65,
-      Math.sqrt((mode === "home" ? 1800000 : pixelBudget) / (w * h)),
-    ),
-  );
-  renderer.setSize(w, h);
+  const resolution =
+    mode === "home"
+      ? Math.min(
+          Math.max(devicePixelRatio, 1.6),
+          1.65,
+          Math.sqrt(1800000 / (w * h)),
+        )
+      : pace.scale(w, h, devicePixelRatio);
+  if (w !== bufferW || h !== bufferH || resolution !== bufferScale) {
+    renderer.setDrawingBufferSize(w, h, resolution);
+    bufferW = w;
+    bufferH = h;
+    bufferScale = resolution;
+  }
+  $("world").style.width = w + "px";
+  $("world").style.height = h + "px";
   cam.aspect = w / h;
   dirty = true;
 }
@@ -257,7 +516,9 @@ function setup() {
     ].filter(
       ([k]) =>
         (!twin || !["view", "skill"].includes(k)) &&
-        (!paused || k === "view" || (k === "weather" && level < 0)),
+        (!paused ||
+          k === "view" ||
+          (k === "weather" && level < 0 && !extra && !twin)),
     );
   modal(
     "Ride Setup",
@@ -273,10 +534,15 @@ function setup() {
         cruise: "Automatic cruise",
         stable: "Calm motion",
         traction: "Traction control",
-        telemetry: "Show suspension and grip",
+        telemetry: "Show FPS, suspension and grip",
+        native: "Lock resolution to viewport",
         left: "Left-handed controls",
       })
-        .filter(([k]) => !twin || ["guide", "stable", "traction"].includes(k))
+        .filter(
+          ([k]) =>
+            (!paused || k !== "native") &&
+            (!twin || ["guide", "stable", "traction", "native"].includes(k)),
+        )
         .map(
           ([k, v]) =>
             "<label>" +
@@ -290,7 +556,7 @@ function setup() {
         .join("") +
       (paused
         ? ""
-        : "<p>High adds local wet reflections and a rear display in Visor on equipped bikes for solo rides. Calm motion locks camera roll and scenery.</p>") +
+        : "<p>Performance targets 60 FPS. Lock resolution for one 3D pixel per viewport pixel. This disables adaptive scaling and can slow the game. High adds local wet reflections and a rear display on equipped bikes in solo Visor view.</p>") +
       (level >= 0
         ? "<p>Crown Series sets its own weather, light and rival skill.</p>"
         : paused
@@ -309,11 +575,26 @@ function setup() {
       "left",
       "traction",
       "telemetry",
+      "native",
     ])
       if ($("set" + k)) opts[k] = $("set" + k).checked;
     opts.volume = Number($("volume").value);
+    if (paused && opts.volume && !audio) sound();
+    if (!opts.volume) silence();
     if (paused) {
-      if (level < 0 && opts.weather !== game.config.weather) {
+      if (
+        game.config.trial &&
+        (game.config.assist !== opts.assist ||
+          game.config.traction !== opts.traction ||
+          game.config.cruise !== opts.cruise)
+      )
+        changed = true;
+      if (
+        level < 0 &&
+        !extra &&
+        !twin &&
+        opts.weather !== game.config.weather
+      ) {
         changed = true;
         stage.weather(opts.weather);
         game.config.weather = opts.weather;
@@ -338,9 +619,9 @@ function routeCard(id, tag, title, sub, action) {
   return (
     '<button class="route" data-action="' +
     action +
-    '" style="--photo:url(art/motacorn-t' +
-    (id + 1) +
-    '.webp)"><span><small>' +
+    '" style="--photo:url(' +
+    assetURL("art/motacorn-t" + (id + 1) + ".webp") +
+    ')"><span><small>' +
     tag +
     "</small><b>" +
     title +
@@ -358,7 +639,7 @@ function home(rebuild = true) {
   $("spec").textContent = specs(b);
   $("bikeTag").textContent =
     b.id + "   /   " + b.engine + "   /   " + b.kw + " kW";
-  $("open").classList.toggle("active", !e && !twin);
+  $("open").classList.toggle("active", !e && !twin && !extra);
   $("twin").classList.toggle("active", twin);
   $("practice").hidden = twin;
   $("riderToggle").classList.toggle("active", showRider);
@@ -413,6 +694,26 @@ function home(rebuild = true) {
       ) + btn("setup", "<small>Weather</small>" + opts.weather);
     $("launch").textContent = "Start Twin Grid   →";
   }
+  const w = e?.weather ?? opts.weather;
+  $("forecast").hidden = twin;
+  $("forecast").textContent =
+    (w === "Showers" ? forecast(w) : "Tyres  /  " + w + " conditions") +
+    "  •  " +
+    (tyre === "Auto" ? "Auto " + choice(w) : tyre) +
+    "  ›";
+  $("more").classList.toggle("active", !!extra);
+  $("more").textContent =
+    extra === "endurance" ? "Enduro ▾" : extra ? "Trial ▾" : "More +";
+  $("practice").textContent = extra === "endurance" ? "Pit drill" : "Practise";
+  if (extra === "endurance") {
+    $("launch").textContent = "Endurance Run  •  6 laps   →";
+    $("forecast").textContent =
+      (stopLap ? "Stop after lap " + stopLap : "Book service") +
+      " • " +
+      (tyre === "Auto" ? choice(w) : tyre) +
+      " tyres  ›";
+  } else if (extra === "trial")
+    $("launch").textContent = "Time Trial  •  1 lap   →";
   if (rebuild) showroom.set(bike, kit(), showRider);
   size();
   save();
@@ -505,9 +806,10 @@ function list(levels = false) {
 function showLog() {
   modal(
     "Ride Log",
-    "<p>" +
+    (profile.won === 32 ? btn("honours", "Champion honours") : "") +
+      "<p>" +
       profile.won +
-      " of 24 complete • Saved in this browser</p>" +
+      " of 32 complete • Saved in this browser</p>" +
       events
         .map(
           (e, i) =>
@@ -524,16 +826,22 @@ function showLog() {
             "</p>",
         )
         .join("") +
+      Object.entries(profile.timesV2)
+        .filter(([k]) => !k.startsWith("L"))
+        .map(([k, v]) => "<p>" + k + " • " + fmt(v) + "</p>")
+        .join("") +
       Object.keys(profile.best)
         .filter((k) => k.startsWith("Open"))
         .map((k) => "<p>" + k + " • " + fmt(profile.best[k]) + "</p>")
-        .join(""),
+        .join("") +
+      (mode === "finish" ? btn("paddock", "Paddock") : ""),
+    mode !== "finish",
   );
 }
 function instructions() {
   modal(
     "How to ride",
-    "<p>Hold GO or ↑ to accelerate. Steer with ‹ › or the left and right arrows. Brake with ↓. Hold Space to tuck on a straight. Corner assist helps follow the road. Steer around rivals and ease off before a turn.</p><p>For a clean exit, stay on track from the orange chevrons to the turquoise gate. Avoid contact and straighten from the apex at 35 km/h or more. Each gate counts once per lap.</p><p>P pauses, C changes camera and M mutes sound. Open Ride lasts two laps. Practise repeats the first sector without changing records. Use a slipstream on the straight and brake before wet kerbs. Twin Grid uses arrows and Space for Rider 1, WASD and F for Rider 2. C and V switch cameras. Crown Series awards a new accessory for each win.</p>" +
+    "<p>Hold GO or ↑ to accelerate. Steer with ‹ › or the left and right arrows. Brake with ↓. Hold Space to tuck on a straight. Corner assist helps follow the road. Steer around rivals and ease off before a turn.</p><p>For a clean exit, stay on track from the orange chevrons to the turquoise gate. Avoid contact and straighten from the apex at 35 km/h or more. Each gate counts once per lap.</p><p>P pauses, C changes camera and M mutes sound. Open Ride lasts two laps. Practise repeats the first sector without changing records. Use a slipstream on the straight and brake before wet kerbs. Twin Grid uses arrows and Space for Rider 1, WASD and F for Rider 2. C and V switch cameras. Crown Series has 32 rounds. Each first win unlocks a cosmetic award. Tap the tyre strip to choose a compound. Under More, choose Endurance Run for service stops or Time Trial for a clean ghost. After a solo race, watch the replay and switch between five cameras.</p>" +
       btn("close", "Got it"),
   );
 }
@@ -594,6 +902,23 @@ function gallery(check = false) {
   size();
 }
 function action(a) {
+  if (a === "modes") return modes();
+  if (["endurance", "trial"].includes(a)) return selectMode(a);
+  if (a === "strategy") return strategy();
+  if (a === "call") {
+    pause();
+    return strategy(true);
+  }
+  if (a === "film") return showFilm();
+  if (a === "honours" && profile.won === 32) return honours();
+  if (a === "finale" || a.startsWith("revisit")) {
+    if (profile.won !== 32) return;
+    level = a === "finale" ? 31 : +a.slice(7);
+    twin = false;
+    extra = "";
+    paddock();
+    return;
+  }
   if (a === "inspect") return gallery(true);
   if (a === "walk") return gallery();
   if (a.startsWith("side")) {
@@ -632,13 +957,15 @@ function action(a) {
       "Route Atlas",
       routes
         .map((t, i) =>
-          routeCard(
-            i,
-            t.tag,
-            t.name,
-            (t.length / 1000).toFixed(2) + " km • " + t.time,
-            "track" + i,
-          ),
+          extra === "endurance" && i < 8
+            ? ""
+            : routeCard(
+                i,
+                t.tag,
+                t.name,
+                (t.length / 1000).toFixed(2) + " km • " + t.time,
+                "track" + i,
+              ),
         )
         .join(""),
     );
@@ -656,16 +983,19 @@ function action(a) {
     mode = "race";
     panel.close();
     last = performance.now();
+    measureFrom = 0;
+    pace.reset(0.3);
     return;
   }
   if (a === "paddock") return paddock();
   if (a === "grid") return twinSetup();
   if (a === "again") return start(retry);
   if (a === "loan") return start({ loan: true });
+  if (a === "practice" && extra === "endurance") return start({ drill: true });
   if (a === "practice")
     return start({ practice: true, loan: mode !== "home" && retry.loan });
   if (a === "retryRace") return start({ loan: retry.loan });
-  if (a === "nextRound") {
+  if (a === "nextRound" && level + 1 < events.length) {
     level++;
     paddock();
     return;
@@ -707,7 +1037,7 @@ function pause() {
             "Inspect bike • " + Math.round(game.p.damage * 100) + "% wear",
           )
         : "") +
-      (!twin && !game.config.practice && game.ticks
+      (!twin && !game.config.practice && !game.config.drill && game.ticks
         ? btn("recover", "Recover bike • +3 s • Lap invalid")
         : "") +
       btn("again", "Restart") +
@@ -716,6 +1046,7 @@ function pause() {
   );
 }
 function sound() {
+  if (!opts.volume) return;
   try {
     if (audio) {
       audio.ctx.resume();
@@ -755,8 +1086,12 @@ function sound() {
 function silence() {
   if (audio) audio.mix.gain.value = 0;
 }
+let lastEngineTick = -1;
+const engineHarmonics = [
+  2, 1.48, 2, 2.5, 1.52, 1.44, 2.05, 1.62, 1.32, 1.16, 2.22, 1.53,
+];
 function rev(p) {
-  if (!audio) return;
+  if (!audio || !opts.volume) return;
   let { ctx, mix, voices, wind, filter } = audio,
     n = ctx.currentTime,
     hz =
@@ -765,21 +1100,14 @@ function rev(p) {
       (p.b === 7 ? 0.84 : p.b === 8 ? 0.89 : 1);
   voices.forEach((o, i) =>
     o.frequency.setTargetAtTime(
-      hz *
-        [
-          1,
-          [2, 1.48, 2, 2.5, 1.52, 1.44, 2.05, 1.62, 1.32, 1.16, 2.22, 1.53][
-            p.b
-          ],
-          3.02,
-        ][i],
+      hz * (i === 0 ? 1 : i === 1 ? engineHarmonics[p.b] : 3.02),
       n,
       0.034,
     ),
   );
   filter.frequency.value =
     220 + p.b * 49 + hz * 2 + (p.b === 10 ? p.posture * 470 : 0);
-  wind.gain.value = 0.0016 * p.v + (game.config.weather === "Rain" ? 0.045 : 0);
+  wind.gain.value = 0.0016 * p.v + game.sky.rain * 0.045;
   mix.gain.value =
     (p.b === 11 ? 0.86 + 0.14 * Math.sin(n * hz * 1.57) : 1) *
     opts.volume *
@@ -823,8 +1151,27 @@ async function start(args = {}) {
           }
         : {}),
     };
+  config.seed = config.weather === "Showers" ? seed : 1;
+  config.tyre = tyre === "Auto" ? choice(config.weather) : tyre;
+  if (extra === "endurance")
+    Object.assign(config, {
+      endurance: true,
+      drill: !!args.drill,
+      laps: 6,
+      stopLap: args.drill ? 2 : stopLap,
+      repair,
+      nextTyre: nextTyre === "Auto" ? choice(config.weather) : nextTyre,
+    });
+  if (extra === "trial" && !args.practice)
+    Object.assign(config, { trial: true, laps: 1 });
   config.rearCamera = bikes[config.bike].rearCamera;
   game = race(t, config);
+  frames = [];
+  if (!twin) sample(game, frames);
+  if (config.trial) {
+    const ghost = read("ghost." + trialKey(game));
+    if (validGhost(ghost, t.length)) game.ghost = ghost;
+  }
   try {
     stage = await landscape(game, kit(twin ? 1 : who, config.bike));
   } catch (error) {
@@ -844,13 +1191,19 @@ async function start(args = {}) {
   $("play").classList.toggle("dual", twin);
   $("play").hidden = false;
   mode = "race";
+  pace = pacing(opts.quality, opts.native);
+  countFrames = measureFrom = frameRate = 0;
+  lastEngineTick = -1;
+  lastMapTick = lastText = -Infinity;
   $("pad").classList.toggle("flip", opts.left);
   size();
   countdown = 3;
   last = performance.now();
   acc = 0;
   initMap(t);
+  prepareTrack(renderer, stage.scene, cam);
   paint(0);
+  last = performance.now();
 }
 function finish() {
   clear();
@@ -858,15 +1211,32 @@ function finish() {
   mode = "finish";
   const p = game.p,
     e = events[level],
-    miss = e ? score(e, p) : "",
+    miss = e
+      ? score(e, p)
+      : game.config.endurance && !legal(p)
+        ? "No completed stop in the service window"
+        : "",
     k = e
       ? "L" + level
       : [
-          "Open",
+          extra === "endurance"
+            ? "Endurance"
+            : extra === "trial"
+              ? "Trial"
+              : "Open",
+          game.config.tyre,
+          ...(game.config.weather === "Showers" ? ["Seed " + seed] : []),
           game.track.name,
           game.config.weather,
           game.config.time,
-          game.config.skill,
+          game.config.trial ? "Solo" : game.config.skill,
+          ...(game.config.trial
+            ? [
+                game.config.assist ? "Assist" : "Manual",
+                game.config.traction ? "TC" : "TC off",
+                game.config.cruise ? "Cruise" : "Throttle",
+              ]
+            : []),
           bikes[bike].name,
         ].join(" • ");
   if (twin) {
@@ -901,6 +1271,55 @@ function finish() {
       false,
     );
   }
+  if (game.config.drill)
+    return modal(
+      "Service practice",
+      "<p>" +
+        p.compound +
+        " tyres • " +
+        (p.service.visits
+          ? p.service.repair
+            ? "7 s with repairs"
+            : "4 s stop"
+          : "Stop missed") +
+        " • No records</p>" +
+        btn("again", "Repeat drill") +
+        btn("paddock", "Paddock"),
+      false,
+    );
+  if (game.config.trial) {
+    const ghost = changed ? null : makeGhost(game, frames);
+    let summary = changed
+      ? "Assists changed • Unranked trial"
+      : ghost
+        ? "Best " + fmt(game.ghost?.ms ?? p.ms)
+        : "Contact with a barrier or recovery • Try a clean lap";
+    if (ghost && (!game.ghost || ghost.ms < game.ghost.ms)) {
+      try {
+        localStorage.setItem(
+          "motacorn.ghost." + trialKey(game) + ".v1",
+          JSON.stringify(ghost),
+        );
+        summary = "Personal best • Ghost saved";
+      } catch {
+        summary = "Personal best • Storage unavailable";
+      }
+      profile.timesV2[k] = Math.min(profile.timesV2[k] || Infinity, p.ms);
+      save();
+    }
+    return modal(
+      "Time Trial",
+      "<p>" +
+        fmt(p.ms) +
+        " • " +
+        summary +
+        "</p>" +
+        btn("film", "Replay") +
+        btn("again", "Chase ghost") +
+        btn("paddock", "Paddock"),
+      false,
+    );
+  }
   if (game.config.practice)
     return modal(
       "Line School • Practice",
@@ -916,14 +1335,18 @@ function finish() {
         btn("paddock", "Paddock"),
       false,
     );
-  const first = record(profile, level, k, p, !changed);
+  const first = e ? record(profile, level, k, p, !changed && !miss) : false;
+  if (!changed && !miss && !p.unranked) {
+    profile.timesV2[k] = Math.min(profile.timesV2[k] || Infinity, p.ms);
+    if (level === 31) profile.winner = p.b;
+  }
   save();
   modal(
     miss
       ? "Try again"
       : e
         ? level === events.length - 1
-          ? "River champion"
+          ? "Motacorn champion"
           : "Level complete"
         : "Parc Fermé",
     "<small>" +
@@ -955,6 +1378,9 @@ function finish() {
             " • " +
             p.byLap[i] +
             " exits" +
+            (e?.fast && n === p.fastest && n < e.fast
+              ? " • Qualifying lap"
+              : "") +
             (p.invalidLaps[i] ? " • Recovery +3 s" : "") +
             (p.byLap[i] < e?.each ? " • Missed" : "") +
             (level === 22
@@ -968,7 +1394,21 @@ function finish() {
         ? "<p>" + miss + "</p>"
         : changed
           ? "<p>Weather changed • Unranked practice</p>"
-          : "<p>Best " + fmt(profile.best[k]) + "</p>") +
+          : "<p>Best " + fmt(profile.timesV2[k]) + "</p>") +
+      (level === 31 && !miss
+        ? "<p>" +
+          bikes[p.b].name +
+          " • 32 of 32</p>" +
+          btn("honours", "Champion honours")
+        : "") +
+      (game.config.endurance && legal(p)
+        ? "<p>Serviced after lap " +
+          p.service.completedLap +
+          " • " +
+          p.compound +
+          " tyres</p>"
+        : "") +
+      btn("film", "Watch replay") +
       (first ? "<p>Unlocked " + e.prize + "</p>" : "") +
       (!miss && e && level < events.length - 1
         ? btn("nextRound", "Next round")
@@ -979,7 +1419,16 @@ function finish() {
     false,
   );
 }
-let map, xy;
+let lastText = -Infinity,
+  currentView = -1;
+let map,
+  courseLayer,
+  xy,
+  lastMapTick = -Infinity;
+function label(id, value) {
+  const node = $(id);
+  if (node.textContent !== String(value)) node.textContent = value;
+}
 function initMap(t) {
   let xs = t.samples.map((o) => o.p.x),
     zs = t.samples.map((o) => o.p.z),
@@ -992,14 +1441,25 @@ function initMap(t) {
     120 + (p.x - x - dx / 2) * scale,
     80 + (p.z - z - dz / 2) * scale,
   ];
+  lastText = lastMapTick = -Infinity;
   map = new Path2D();
-  for (let a of t.samples) map.lineTo(...xy(a.p));
+  for (let i = 0; i < t.samples.length; i += 4)
+    map.lineTo(...xy(t.samples[i].p));
   map.closePath();
+  courseLayer = document.createElement("canvas");
+  courseLayer.width = 240;
+  courseLayer.height = 160;
+  const stroke = courseLayer.getContext("2d", { willReadFrequently: true });
+  stroke.strokeStyle = "#cbdfe3";
+  stroke.lineWidth = 6;
+  stroke.stroke(map);
 }
-function paint(alpha) {
+// Populated only by the companion test. No gl.finish or readback in racing.
+function paint(alpha, trace = null) {
   const { track: t, p, riders, config: c, ticks } = game,
     e = events[level],
     v = Math.max(0, views.indexOf(opts.view));
+  if (!$("service").hidden && !c.endurance) $("service").hidden = true;
   if (twin)
     return pair.render(
       renderer,
@@ -1011,43 +1471,127 @@ function paint(alpha) {
       countdown,
     );
   stage.draw(cam, v, alpha, opts.stable);
+  if (trace) trace.poseEnd = performance.now();
   stage.prepass(renderer, cam);
+  if (trace) trace.auxEnd = performance.now();
   renderer.render(stage.scene, cam);
-  $("rank").textContent = "P" + p.place + " / 4";
-  $("lap").textContent = "LAP " + Math.min(c.laps, p.lap + 1) + "/" + c.laps;
-  $("clock").textContent = fmt(
-    p.done ? p.ms : Math.round((ticks * 1000) / 60) + p.penalty,
-  ).slice(0, -1);
-  $("goal").textContent = c.practice
-    ? "Line School • Clean exit"
-    : e
-      ? e.goal +
-        (e.exits
-          ? " • " + p.exits + "/" + e.exits
-          : e.each
-            ? " • " + p.lapExits + "/" + e.each
-            : "")
-      : t.name;
-  $("view").textContent = views[v];
+  if (trace) {
+    trace.renderEnd = performance.now();
+    trace.draws = renderer.info.render.calls;
+    trace.triangles = renderer.info.render.triangles;
+  }
+  // Keep input and moving geometry at display cadence. Refresh text at
+  // 20 Hz, with immediate updates for transitions, finishes and cameras.
+  if (
+    !p.done &&
+    mode === "race" &&
+    countdown === 0 &&
+    ticks > 45 &&
+    ticks >= lastText &&
+    ticks - lastText < 3 &&
+    currentView === v
+  )
+    return;
+  lastText = ticks;
+  currentView = v;
+  label("rank", "P" + p.place + " / 4");
+  label("lap", "LAP " + Math.min(c.laps, p.lap + 1) + "/" + c.laps);
+  label(
+    "clock",
+    fmt(p.done ? p.ms : Math.round((ticks * 1000) / 60) + p.penalty).slice(
+      0,
+      -1,
+    ),
+  );
+  label(
+    "goal",
+    c.practice
+      ? "Line School • Clean exit"
+      : e
+        ? e.goal +
+          (e.exits
+            ? " • " + p.exits + "/" + e.exits
+            : e.each
+              ? " • " + p.lapExits + "/" + e.each
+              : "")
+        : t.name,
+  );
+  if (c.trial) {
+    label("rank", "Trial");
+    const line = ghostPosition(game.ghost, ticks);
+    label(
+      "goal",
+      game.ghost
+        ? "Best " +
+            fmt(game.ghost.ms) +
+            (line
+              ? " • " +
+                (Math.round(p.d - line.d) >= 0 ? "+" : "") +
+                Math.round(p.d - line.d) +
+                " m"
+              : "")
+        : "Set a clean lap to save a ghost",
+    );
+  }
+  if (c.endurance) {
+    const s = p.service;
+    if (c.drill) {
+      label("rank", "Solo");
+      label("lap", "Drill");
+    }
+    $("service").hidden = !!(
+      c.drill ||
+      s.visits ||
+      s.phase !== "track" ||
+      p.lap > 4 ||
+      (p.lap === 4 && p.d % t.length >= t.service - 42)
+    );
+    label(
+      "goal",
+      c.drill
+        ? "Service practice"
+        : s.visits
+          ? "Stop complete • " + p.compound
+          : p.lap > 4 || (p.lap === 4 && p.d % t.length >= t.service - 42)
+            ? "Stop missed • Unranked"
+            : s.lap &&
+                s.lap >= p.lap &&
+                (s.lap > p.lap || p.d % t.length < t.service - 42)
+              ? s.lap === p.lap
+                ? "Entry in " +
+                  Math.max(0, Math.round(t.service - 42 - (p.d % t.length))) +
+                  " m"
+                : "Pit after lap " + s.lap
+              : "Book after lap " +
+                Math.max(
+                  2,
+                  p.lap + (p.d % t.length >= t.service - 42 ? 1 : 0),
+                ) +
+                "–4",
+    );
+  }
+  label("view", views[v]);
   if (c.practice) {
-    $("rank").textContent = "Solo";
-    $("lap").textContent = "Sector 1";
+    label("rank", "Solo");
+    label("lap", "Sector 1");
   }
   const detail = e?.peak
     ? "Trap " + (Math.floor(p.peak * 10) / 10).toFixed(1)
     : e?.fast
       ? "Best " + (isFinite(p.fastest) ? fmt(p.fastest) : "—")
-      : c.weather;
-  $("context").textContent =
+      : game.sky.phase;
+  label(
+    "context",
     (p.invalid ? "Recovered +3 s" : detail) +
-    "  /  Lap exits " +
-    p.lapExits +
-    "  /  " +
-    p.hits +
-    " hits";
+      "  /  Lap exits " +
+      p.lapExits +
+      "  /  " +
+      p.hits +
+      " hits",
+  );
   const dist = p.d - p.lap * t.length;
   const note =
-    p.kerb && c.weather === "Rain"
+    p.kerb && p.water > 0.35
       ? "Wet paint"
       : level === 8 && dist > 48 && dist < 112
         ? "Brake early"
@@ -1058,7 +1602,7 @@ function paint(alpha) {
             : p.draft > 0.78
               ? "Slipstream"
               : "";
-  $("signal").textContent =
+  let signal =
     countdown > 0
       ? "🔴  ".repeat(Math.ceil(countdown)).trim()
       : ticks < 45
@@ -1077,32 +1621,62 @@ function paint(alpha) {
   $("fade").style.opacity = p.fade
     ? String(Math.min(0.98, (34 - p.fade) / 14))
     : 0;
-  if (p.fade) $("signal").textContent = "Recovering";
-  else if (p.recoveryTime > ticks)
-    $("signal").textContent = "Checkpoint  •  +3 s";
+  if (p.fade) signal = "Recovering";
+  else if (p.recoveryTime > ticks) signal = "Checkpoint  •  +3 s";
   else if (p.warning > ticks && !p.rail)
-    $("signal").textContent = c.traction ? "Grip • TC" : "Rear slip";
-  $("damage").textContent = "Wear " + Math.round(p.damage * 100) + "%";
+    signal = c.traction ? "Grip • TC" : "Rear slip";
+  if (c.endurance && p.service.phase !== "track") {
+    const s = p.service;
+    signal =
+      s.phase === "box"
+        ? "Service • " + (s.remaining / 60).toFixed(1) + " s"
+        : s.waiting
+          ? "Hold • Traffic"
+          : s.phase === "entry"
+            ? "Limiter • 60 km/h"
+            : "Merge";
+  }
+  label("signal", signal);
+  label(
+    "damage",
+    "Wear " +
+      Math.round(p.damage * 100) +
+      "%  •  " +
+      p.compound +
+      " " +
+      Math.round(p.tyreTemp) +
+      "°  •  Brake " +
+      Math.round(p.brakeTemp) +
+      "°",
+  );
   $("damage").style.setProperty("--wear", Math.round(p.damage * 100) + "%");
-  $("data").hidden = !opts.telemetry;
+  if ($("data").hidden === opts.telemetry) $("data").hidden = !opts.telemetry;
   if (opts.telemetry)
-    $("data").textContent =
-      "Lean " +
-      Math.round((p.lean * 180) / Math.PI) +
-      "°  •  Slip " +
-      Math.round(p.slip * 100) +
-      "%\nFork " +
-      Math.round(p.fork * 1000) +
-      " mm  •  Rear " +
-      Math.round(p.shock * 1000) +
-      " mm";
-  $("speed").textContent = Math.round(p.v * 3.6);
-  $("gear").textContent = "G" + p.gear;
-  $("rev").style.width = Math.min(100, (p.rpm / bikes[p.b].rpm) * 100) + "%";
-  $("visor").hidden = v !== 3;
+    label(
+      "data",
+      (frameRate ? frameRate + " FPS  •  " : "") +
+        "Lean " +
+        Math.round((p.lean * 180) / Math.PI) +
+        "°  •  Slip " +
+        Math.round(p.slip * 100) +
+        "%\nFork " +
+        Math.round(p.fork * 1000) +
+        " mm  •  Rear " +
+        Math.round(p.shock * 1000) +
+        " mm",
+    );
+  label("speed", Math.round(p.v * 3.6));
+  label("gear", "G" + p.gear);
+  $("rev").style.transform =
+    "scaleX(" + Math.min(1, p.rpm / bikes[p.b].rpm) + ")";
+  if ($("visor").hidden === (v === 3)) $("visor").hidden = v !== 3;
   if (v === 3) {
     const b = bikes[p.b];
-    $("cluster").className = "cluster" + p.b;
+    const cluster = $("cluster");
+    if (cluster.className !== "cluster" + p.b) {
+      cluster.className = "cluster" + p.b;
+      cluster.style.setProperty("--trim", b.accent);
+    }
     $("cluster").textContent =
       b.id +
       "   /   " +
@@ -1110,10 +1684,11 @@ function paint(alpha) {
       "   •   " +
       Math.round(p.rpm / 100) * 100 +
       " RPM";
-    $("cluster").style.setProperty("--trim", b.accent);
-    $("beads").hidden = c.weather !== "Rain";
+
+    $("beads").hidden = game.sky.rain < 0.06 || p.water < 0.025;
     if (!$("beads").hidden)
-      for (const [i, o] of [...$("beads").children].entries()) {
+      for (let i = 0, beads = $("beads").children; i < beads.length; i++) {
+        const o = beads[i];
         const phase = opts.stable
           ? 0
           : (p.roll * (0.0004 + 0.00009 * (i % 7))) % 1;
@@ -1128,11 +1703,11 @@ function paint(alpha) {
         );
       }
   }
-  const m = $("map").getContext("2d");
+  if (ticks >= lastMapTick && ticks - lastMapTick < 5) return;
+  lastMapTick = ticks;
+  const m = $("map").getContext("2d", { willReadFrequently: true });
   m.clearRect(0, 0, 240, 160);
-  m.strokeStyle = "#cbdfe3";
-  m.lineWidth = 6;
-  m.stroke(map);
+  m.drawImage(courseLayer, 0, 0);
   for (let r of [...riders].reverse()) {
     m.fillStyle = r.i ? "#fa894d" : "#40ffce";
     m.beginPath();
@@ -1142,31 +1717,46 @@ function paint(alpha) {
 }
 function loop(time) {
   requestAnimationFrame(loop);
+  if (mode === "film") return filmFrame(time);
   if (mode === "home" && dirty) {
     showroom.view(cam, angle, zoom, tilt);
     renderer.render(showroom.s, cam);
     dirty = false;
   }
   if (mode !== "race") return;
+  const trace = window.__motacornTiming;
+  if (trace) trace.begin = performance.now();
+  if (!measureFrom) {
+    measureFrom = time;
+    countFrames = 0;
+  } else if (++countFrames && time - measureFrom >= 1000) {
+    frameRate = Math.round((countFrames * 1000) / (time - measureFrom));
+    countFrames = 0;
+    measureFrom = time;
+  }
   const elapsed = clamp((time - last) * 0.001, 0, 0.25);
   last = time;
-  if (elapsed > 0.047) slow++;
-  else slow = Math.max(0, slow - 1);
-  if (slow > 30 && pixelBudget > 460000) {
-    pixelBudget = Math.max(460000, pixelBudget * 0.65);
-    slow = 0;
-    size();
-  }
+  if (pace.sample(elapsed, areaPixels, countdown > 0)) size();
   if (countdown > 0) countdown = Math.max(0, countdown - elapsed);
   else {
     acc += elapsed;
     while (acc >= dt && !complete(game)) {
       step(game, keys, keys2);
+      if (!twin && !game.config.practice) sample(game, frames);
       acc -= dt;
     }
-    rev(game.p);
+    if (game.ticks !== lastEngineTick) {
+      lastEngineTick = game.ticks;
+      rev(game.p);
+    }
   }
-  paint(Math.min(1, acc / dt));
+  if (trace) trace.simEnd = performance.now();
+  paint(Math.min(1, acc / dt), trace);
+  if (trace) {
+    trace.end = performance.now();
+    trace.tick = game.ticks;
+    trace.distance = game.p.d;
+  }
   if (complete(game)) finish();
 }
 function clear() {
@@ -1176,7 +1766,12 @@ function clear() {
   drag = null;
 }
 function init() {
-  let gl = $("world").getContext("webgl2", { alpha: true, antialias: false });
+  let gl = $("world").getContext("webgl2", {
+    alpha: true,
+    antialias: false,
+    powerPreference: "high-performance",
+    stencil: false,
+  });
   $("world").addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     clear();
@@ -1242,21 +1837,26 @@ function init() {
     showRider = !showRider;
     home();
   });
+  filmControls();
   on("twin", () => {
+    extra = "";
     level = -1;
     twin = true;
     home(false);
     twinSetup();
   });
   on("open", () => {
+    extra = "";
     twin = false;
     level = -1;
     home(false);
   });
   on("series", () => {
+    extra = "";
     twin = false;
     level = Math.min(profile.won, events.length - 1);
     home(false);
+    if (profile.won === events.length) honours();
   });
   on("launch", () => start());
   on("pause", pause);
@@ -1316,6 +1916,7 @@ function init() {
     KeyF: "tuck",
   };
   window.onkeydown = (e) => {
+    if (mode === "film" && e.code === "Escape") return $("exitFilm").click();
     if (walk && e.code === "Escape" && !panel.open) return gallery();
     if (e.code === "KeyP" && !e.repeat && ["pause", "race"].includes(mode)) {
       if (mode === "pause") action("resume");
@@ -1335,6 +1936,8 @@ function init() {
     if (twin && e.code === "KeyV" && !e.repeat) pair.cycle(1);
     if (e.code === "KeyM" && !e.repeat) {
       opts.volume = opts.volume ? 0 : 35;
+      if (!opts.volume) silence();
+      else if (mode === "race") sound();
       save();
     }
   };
@@ -1348,8 +1951,10 @@ function init() {
   };
   document.onvisibilitychange = () => {
     if (document.hidden && mode === "race") pause();
+    if (document.hidden && mode === "film" && playing) $("run").click();
   };
   window.onresize = () => {
+    pace.reset(0.5);
     size();
     if (mode === "pause") paint(1);
   };

@@ -8,8 +8,8 @@
     />
     <meta name="theme-color" content="#081419" />
     <title>Motacorn • Acorn Shire</title>
-    <link rel="stylesheet" href="motacorn.css?v=13" />
-    <script defer src="motacorn.js?v=13"></script>
+    <link rel="stylesheet" href="motacorn.css?v=25" />
+    <script defer src="motacorn.js?v=25"></script>
   </head>
   <body>
     <canvas id="world" aria-label="3D motorcycle preview and race"></canvas>
@@ -62,11 +62,13 @@
         <nav>
           <button id="open">Open Ride</button
           ><button id="series">Crown Series</button
-          ><button id="twin">Twin Grid</button>
+          ><button id="twin">Twin Grid</button
+          ><button id="more" data-action="modes">More +</button>
         </nav>
         <div id="course"></div>
         <div id="meta"></div>
-        <button class="primary" id="launch"></button>
+        <button id="forecast" data-action="strategy"></button
+        ><button class="primary" id="launch"></button>
         <div id="minor">
           <button id="practice" data-action="practice">Practise</button>
           <button data-action="log">Ride Log</button
@@ -87,6 +89,23 @@
       <canvas id="map" width="240" height="160"></canvas>
       <div id="signal"></div>
       <div id="visor" hidden><span id="beads"></span><b id="cluster"></b></div>
+      <div id="service" hidden><button data-action="call">Service</button></div>
+      <div id="film" hidden>
+        <div>
+          <button id="run">Pause</button><button id="lens">Follow</button
+          ><button id="rate">1×</button><button id="exitFilm">Results</button>
+        </div>
+        <label
+          ><b id="stamp"></b
+          ><input
+            id="timeline"
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+            aria-label="Replay position"
+        /></label>
+      </div>
       <div id="damage"></div>
       <div id="data" hidden></div>
       <div id="fade"></div>

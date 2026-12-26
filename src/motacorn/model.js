@@ -1,3 +1,11 @@
+import { savePose } from "./motion.js";
+import {
+  conditions,
+  thermal,
+  initService,
+  serviceStep,
+  legal,
+} from "./conditions.js";
 import { CatmullRomCurve3, Vector3, Quaternion, Matrix4 } from "three";
 export const bikes = [
   [
@@ -739,6 +747,87 @@ const series = [
     "Festival gold helmet",
     { place: 1, exits: 8, hits: 3 },
   ],
+
+  [
+    "Through the Cut",
+    "Dry",
+    "Day",
+    2,
+    "Top 3 • 4 exits",
+    "Look beyond the blind right",
+    "Pearl edge fairing",
+    { place: 3, exits: 4 },
+  ],
+  [
+    "Clay and Leaves",
+    "Dry",
+    "Day",
+    2,
+    "Lap under 72 s • ≤2 strikes",
+    "Crest at the pottery sheds",
+    "Russet seat stitching",
+    { fast: 72000, hits: 2, loan: 10 },
+  ],
+  [
+    "Chasing the Sun",
+    "Dry",
+    "Dusk",
+    2,
+    "205 km/h in trap • Top 2",
+    "Brake after the speed trap",
+    "Sunfoil wheel finish",
+    { place: 2, peak: 205, loan: 10 },
+  ],
+  [
+    "Ferry Sprint",
+    "Dry",
+    "Night",
+    2,
+    "Top 2 • 3 exits every lap",
+    "Stand up after the final S",
+    "Ferry white race suit",
+    { place: 2, each: 3 },
+  ],
+  [
+    "Rain on Limestone",
+    "Rain",
+    "Day",
+    3,
+    "Top 3 • No strikes",
+    "Grip changes outside the tunnel",
+    "Seaspray tank graphic",
+    { place: 3, hits: 0 },
+  ],
+  [
+    "Village Pursuit",
+    "Fog",
+    "Day",
+    3,
+    "Top 2 • Lap under 70 s",
+    "Watch the ridge before the late apex",
+    "Kiln smoke visor trim",
+    { place: 2, fast: 70000, loan: 10 },
+  ],
+  [
+    "Three Lines in Red",
+    "Dust",
+    "Day",
+    3,
+    "≤220 s • 3 exits every lap",
+    "Keep three clean exits on each lap",
+    "Basalt carbon cowl",
+    { limit: 220000, each: 3, loan: 2 },
+  ],
+  [
+    "The Motacorn Crown",
+    "Rain",
+    "Night",
+    3,
+    "Win • 10 exits • ≤2 strikes",
+    "Straighten between the last two gates",
+    "Crownline champion livery",
+    { place: 1, exits: 10, hits: 2, loan: 11 },
+  ],
 ];
 for (let [
   n,
@@ -754,7 +843,7 @@ for (let [
     prize,
     ...objectives,
     skill: n % 8 < 4 ? "Sport" : "Ace",
-    track: (n % 4) + (n >= 8 ? 4 : 0),
+    track: (n % 4) + 4 * Math.floor(n / 8),
   });
 }
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -815,6 +904,8 @@ export function circuit(id) {
       Math.abs(sample(out).k) > Math.abs(sample(apex).k) * 0.65
     )
       out++;
+    // On the long Solar Basin horseshoe, wait for the rider to unwind the lean.
+    if (id === 10 && i === 0) out = 704;
     return { entry: apex - 22, apex, out };
   });
   const trap =
@@ -848,7 +939,14 @@ export function score(e, p) {
   return misses.join(" / ");
 }
 export function record(profile, index, key, p, eligible = true) {
-  if (!eligible || !p.done || p.unranked) return false;
+  if (
+    !eligible ||
+    !p.done ||
+    p.unranked ||
+    (p.endurance && !legal(p)) ||
+    index >= events.length
+  )
+    return false;
   if (index >= 0 && (index > profile.won || score(events[index], p)))
     return false;
   const first = index === profile.won;
@@ -917,6 +1015,13 @@ export function race(track, config) {
     frontUse: 0,
     rearUse: 0,
   }));
+  for (const p of riders) {
+    initService(p, config);
+    p.endurance = !!config.endurance;
+    p.unranked ||= !!config.drill || !!config.trial;
+  }
+  if (config.trial || config.drill) riders.length = 1;
+  if (config.drill) riders[0].d = riders[0].prevD = track.service - 99;
   const practice = config.practice,
     zone = track.zones[config.zone || 0];
   if (practice) {
@@ -929,6 +1034,7 @@ export function race(track, config) {
     riders,
     p: riders[0],
     ticks: 0,
+    sky: conditions(config.weather, 0, config.seed),
     practiceEnd: practice ? zone.out + 12 : null,
   };
 }
@@ -993,6 +1099,7 @@ export function progress(g, p, old) {
       p.invalid = false;
       p.last = time;
       if (p.lap === c.laps) {
+        if (c.endurance && !legal(p)) p.unranked = true;
         p.done = true;
         p.ms = time;
         p.d = mark;
@@ -1035,7 +1142,12 @@ export function passingLine(p, front, riders, edge, bend) {
 }
 // Only an ordered timing checkpoint may become a restart location.
 export function recover(g, p = g.p) {
-  if (p.done || g.config.practice) return false;
+  if (p.done || g.config.practice || g.config.drill) return false;
+  if (p.service.phase !== "track") {
+    p.service.phase = "track";
+    p.service.remaining = 0;
+    p.service.waiting = false;
+  }
   const at = Math.min(p.checkpoint, p.d);
 
   const line = [0, -1.4, 1.4, -2.8, 2.8].find(
@@ -1052,6 +1164,7 @@ export function recover(g, p = g.p) {
   p.penalty += 3000;
   p.recoveryTime = g.ticks + 140;
   Object.assign(p, {
+    previousPose: undefined,
     d: at,
     prevD: at,
     slip: 0,
@@ -1117,9 +1230,12 @@ export function step(g, first = {}, second = {}) {
   if (complete(g)) return;
   g.ticks++;
   const { riders, track: t, config: c } = g,
-    baseGrip = { Rain: 0.74, Dust: 0.82, Fog: 0.93, Dry: 1 }[c.weather] || 1;
+    sky = (g.sky = conditions(c.weather, g.ticks, c.seed));
   for (let p of riders) {
     if (p.done) continue;
+    savePose(p);
+    const baseGrip = thermal(p, t, sky, c.weather);
+    if (serviceStep(g, p)) continue;
     if (p.fade > 0) {
       if (--p.fade === 0) recover(g, p);
       continue;
@@ -1136,7 +1252,7 @@ export function step(g, first = {}, second = {}) {
     ];
     p.kerb = contact.some((x) => Math.abs(x) > half - 0.31);
     p.off = Math.abs(x) > half + 0.22;
-    const grip = baseGrip * (p.kerb ? (c.weather === "Rain" ? 0.66 : 0.88) : 1);
+    const grip = baseGrip * (p.kerb ? 0.88 - 0.22 * p.water : 1);
     p.grip = grip;
     p.draft = approach(p.draft, inWake(p, riders) ? 1 : 0, dt * 3);
 
@@ -1189,6 +1305,21 @@ export function step(g, first = {}, second = {}) {
     } else if ((c.assists?.[i] ?? c.assist) && v > limit) {
       brake = Math.max(brake, clamp((v - limit) * 0.34, 0, 1));
     }
+    // Anticipate the limiter so the bike settles before it leaves the circuit.
+    if (
+      c.endurance &&
+      !p.service.visits &&
+      (c.drill || (p.service.lap === p.lap && p.lap >= 2 && p.lap <= 4))
+    ) {
+      const approach = t.service - 42 - (d % t.length);
+      if (approach > 0 && approach < 170) {
+        const safe = Math.sqrt((60 / 3.6) ** 2 + approach * 13 * grip);
+        if (v > safe) {
+          gas = 0;
+          brake = Math.max(brake, clamp((v - safe) * 0.75, 0, 1));
+        }
+      }
+    }
     p.brake = brake > 0;
     p.tuck =
       (p.human ? !!keys.tuck : v > 27) &&
@@ -1225,6 +1356,7 @@ export function step(g, first = {}, second = {}) {
 
     const acc = brake
       ? -13 *
+        (1 - clamp((p.brakeTemp - 515) / 940, 0, 0.2)) *
         grip *
         brake *
         brakeFactor *
@@ -1356,6 +1488,9 @@ export function step(g, first = {}, second = {}) {
     for (let b of riders)
       if (
         a.i < b.i &&
+        a.service.phase === "track" &&
+        b.service.phase === "track" &&
+        !(a.protectedUntil > g.ticks || b.protectedUntil > g.ticks) &&
         !a.fade &&
         !b.fade &&
         !a.done &&

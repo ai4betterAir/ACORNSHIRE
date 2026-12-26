@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
+    />
+    <title>Motacorn · Frame review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #071416;
+        color: #effffb;
+        font:
+          16px/1.48 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 1050px;
+        margin: auto;
+        padding: clamp(15px, 4vw, 48px);
+      }
+      h1 {
+        font-size: clamp(32px, 6vw, 54px);
+        letter-spacing: -0.04em;
+        line-height: 1.1;
+        margin: 12px 0;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+      b {
+        color: #61efcf;
+        letter-spacing: 0.14em;
+        font-size: 12px;
+      }
+      p,
+      small,
+      summary {
+        color: #bed3d5;
+        overflow-wrap: anywhere;
+      }
+      section {
+        margin: 20px 0;
+        padding: clamp(14px, 3vw, 26px);
+        background: #0b2125;
+        border: 1px solid #26474a;
+        border-radius: 14px;
+      }
+      button,
+      input::file-selector-button,
+      select {
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        padding: 11px 15px;
+        border: 0;
+        background: #61efcf;
+        color: #06241f;
+        border-radius: 7px;
+      }
+      select,
+      input {
+        max-width: 100%;
+      }
+      select {
+        background: #183b3f;
+        color: #fff;
+      }
+      input {
+        font: inherit;
+      }
+      button {
+        margin: 8px 7px 0 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+        gap: 9px;
+      }
+      .grid div {
+        background: #07181b;
+        border-radius: 8px;
+        padding: 14px;
+        font-size: 13px;
+        color: #c8dddd;
+      }
+      .grid strong {
+        display: block;
+        font-size: 23px;
+        color: #eafffb;
+        letter-spacing: -0.025em;
+      }
+      .warn,
+      #error {
+        color: #ffc083;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 185px;
+        margin: 12px 0;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 14px;
+        min-width: 100%;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 9px;
+        border-bottom: 1px solid #305052;
+      }
+      th {
+        background: #163339;
+        position: sticky;
+        top: 0;
+      }
+      tr:hover {
+        background: #163339;
+      }
+      .scroll {
+        max-height: 380px;
+        overflow: auto;
+        margin-top: 14px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      .note {
+        color: #61efcf;
+      }
+      label {
+        display: block;
+        margin: 9px 0;
+      }
+      #error:empty {
+        display: none;
+      }
+      article {
+        min-width: 0;
+      }
+      #summary {
+        width: 100%;
+        height: 190px;
+        margin-top: 10px;
+        border: 1px solid #477272;
+        background: #071416;
+        color: #ecffff;
+        padding: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <b>MOTACORN &nbsp; / &nbsp; DIAGNOSTICS</b>
+      <h1>Frame review</h1>
+      <p>
+        Open one or more Build 24 or 25 JSON reports. Every interval is checked
+        locally. Nothing is sent over the network.
+      </p>
+      <section>
+        <label for="files">Choose reports from your device</label
+        ><input
+          id="files"
+          type="file"
+          accept=".json,application/json"
+          multiple
+        />
+        <p id="error" role="alert"></p>
+        <div class="bar">
+          <button id="examples">Load software test examples</button
+          ><button id="clear">Clear list</button>
+        </div>
+      </section>
+      <div id="content" hidden>
+        <div class="bar">
+          <label for="runs">Selected run</label
+          ><select id="runs"></select>
+        </div>
+        <section>
+          <h2 id="title"></h2>
+          <p id="renderer"></p>
+          <div id="metrics" class="grid"></div>
+          <p id="target"></p>
+          <small id="conditions"></small>
+        </section>
+        <section>
+          <div class="bar">
+            <h2>Time between frames</h2>
+            <span id="range"></span>
+          </div>
+          <canvas
+            id="graph"
+            aria-label="Interval in milliseconds against elapsed race test time"
+          ></canvas>
+          <small id="legend"></small>
+          <p id="spikes"></p>
+          <details>
+            <summary>How to read these results</summary>
+            <p>
+              The white line marks 16.67 ms per frame. Green bars are at most 20
+              ms. Orange marks intervals over 20 ms and red marks stalls over 50
+              ms. Each bar shows the slowest interval ending in that time bin.
+              The 1% low is the reciprocal of the average duration of the
+              slowest 1% of intervals. P99 uses the same sorted index as the
+              game.
+            </p>
+            <p>
+              The hardware check requires a reported GPU, High graphics, a
+              locked viewport buffer, a moving race clock, at least 60 seconds,
+              an average of 59 FPS or better, P99 up to 20 ms and no intervals
+              over 50 ms. Browser animation callbacks do not measure physical
+              screen presentation.
+            </p>
+            <p>
+              Build 25 also records time on the browser thread. Submission can
+              include time spent waiting for the graphics driver. These values
+              are not a GPU timer. A slow interval alone cannot identify the
+              cause.
+            </p>
+          </details>
+        </section>
+        <section>
+          <div class="bar">
+            <h2>Individual frames</h2>
+            <select id="filter" aria-label="Filter frames">
+              <option value="-1">Every frame</option>
+              <option value="20">Over 20 ms</option>
+              <option value="33.4">Over 33.4 ms</option>
+              <option value="50">Over 50 ms</option>
+            </select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead id="head"></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="bar">
+            <span id="total"></span>
+            <div>
+              <button id="prev">Previous</button><button id="next">Next</button>
+            </div>
+          </div>
+          <button id="csv">Export all frames as CSV</button>
+        </section>
+        <section>
+          <h2>Share a summary</h2>
+          <p>
+            If you cannot attach the JSON files, paste this text into chat. The
+            full reports retain more detail.
+          </p>
+          <textarea
+            id="summary"
+            readonly
+            aria-label="All reports summary"
+          ></textarea
+          ><button id="choose">Select text</button>
+        </section>
+      </div>
+    </main>
+    <script>
+      const examples = __EXAMPLES__,
+        el = (id) => document.getElementById(id),
+        runs = [];
+      let active,
+        offset = 0;
+      function analyse(name, d) {
+        const a = d.frameIntervalsMs,
+          ph = d.phases;
+        if (
+          ![24, 25].includes(d.build) ||
+          !Array.isArray(a) ||
+          !a.length ||
+          a.length > 500000 ||
+          a.some((n) => !Number.isFinite(n) || n < 0) ||
+          a.length !== d.frames
+        )
+          throw Error("Invalid frame count or interval data");
+        const ms = a.reduce((n, m) => n + m, 0);
+        if (
+          !(ms > 0) ||
+          !Number.isFinite(d.elapsedMs) ||
+          Math.abs(ms - d.elapsedMs) > 1
+        )
+          throw Error("Elapsed time does not match the intervals");
+        if (!Array.isArray(d.buffers) || typeof d.viewport !== "string")
+          throw Error("Missing buffer or viewport data");
+        if (
+          ph &&
+          (!Array.isArray(ph) ||
+            ph.length !== a.length ||
+            ph.some(
+              (row) =>
+                !Array.isArray(row) ||
+                row.length !== 9 ||
+                !row.every(Number.isFinite),
+            ))
+        )
+          throw Error("Invalid phase data");
+        const sorted = [...a].sort((x, y) => x - y),
+          pct = (p) => sorted[Math.floor(a.length * p)],
+          slow = sorted.slice(-Math.ceil(a.length / 100)),
+          low = (slow.length * 1000) / slow.reduce((n, x) => n + x, 0),
+          fps = (1000 * a.length) / ms,
+          p99 = pct(0.99);
+        const over = (v) => a.filter((x) => x > v).length;
+        let t = 0,
+          streak = 0,
+          maxStreak = 0,
+          bursts = 0;
+        const rows = a.map((v, i) => {
+          const start = t;
+          t += v;
+          if (v > 20) {
+            if (!streak) bursts++;
+            maxStreak = Math.max(maxStreak, ++streak);
+          } else streak = 0;
+          return [i + 1, start / 1000, t / 1000, v, ...(ph ? ph[i] : [])];
+        });
+        const worst = rows[a.indexOf(sorted.at(-1))];
+        const software =
+          /swiftshader|llvmpipe|software|microsoft basic render|warp\b|lavapipe|softpipe/i.test(
+            d.renderer,
+          ) || d.gpu === "software";
+        const hardware = !software && d.gpu === "hardware-reported";
+        const eligible =
+          hardware &&
+          d.quality === "High" &&
+          d.locked &&
+          d.buffers.length === 1 &&
+          d.buffers[0] === d.viewport &&
+          d.seconds >= 60 &&
+          ms >= 60000 &&
+          !!d.startClock &&
+          !!d.endClock &&
+          d.startClock !== d.endClock;
+        const timing = fps >= 59 && p99 <= 20 && over(50) === 0;
+        const outcome = eligible
+          ? timing
+            ? "Hardware timing target met"
+            : "Hardware timing target missed"
+          : software
+            ? "Software rendering · hardware performance unverified"
+            : !hardware
+              ? "GPU unknown · hardware performance unverified"
+              : "Incomplete hardware check · verify settings and duration";
+        const stats = [
+          ["Average FPS", fps.toFixed(2)],
+          ["1% low FPS", low.toFixed(2)],
+          ["Median", pct(0.5).toFixed(2) + " ms"],
+          ["P95", pct(0.95).toFixed(2) + " ms"],
+          ["P99", p99.toFixed(2) + " ms"],
+          ["Worst", worst[3].toFixed(2) + " ms"],
+          ["Over 20 ms", over(20)],
+          ["Over 33.4 ms", over(33.4)],
+          ["Over 50 ms", over(50)],
+        ];
+        const info =
+          "Build " +
+          d.build +
+          " · " +
+          d.quality +
+          " · " +
+          d.viewport +
+          " · " +
+          (d.locked ? "Locked" : "Adaptive") +
+          " · " +
+          d.buffers.join(", ") +
+          " rendering · " +
+          a.length +
+          " frames in " +
+          (ms / 1000).toFixed(2) +
+          " s";
+        const spikes =
+          "Frame " +
+          worst[0] +
+          " was slowest at " +
+          worst[1].toFixed(3) +
+          " s. " +
+          bursts +
+          " groups of intervals exceeded 20 ms. The longest group lasted " +
+          maxStreak +
+          " frames.";
+        return {
+          name,
+          d,
+          rows,
+          ms,
+          stats,
+          info,
+          spikes,
+          outcome,
+          eligible,
+          timing,
+          summary: [
+            name,
+            info,
+            String(d.renderer),
+            outcome,
+            stats.map(([k, v]) => k + " " + v).join(" | "),
+            spikes,
+          ].join("\n"),
+        };
+      }
+      function draw() {
+        if (!active) return;
+        const canvas = el("graph"),
+          c = canvas.getContext("2d"),
+          w = Math.max(1, canvas.clientWidth),
+          h = 185,
+          s = window.devicePixelRatio || 1;
+        canvas.width = w * s;
+        canvas.height = h * s;
+        c.scale(s, s);
+        const bins = new Float64Array(Math.max(1, Math.floor(w / 3)));
+        for (const row of active.rows) {
+          const idx = Math.min(
+            bins.length - 1,
+            Math.floor((bins.length * row[2] * 1000) / active.ms),
+          );
+          bins[idx] = Math.max(bins[idx], row[3]);
+        }
+        const y = Math.max(30, ...bins) * 1.04,
+          scale = (h - 20) / y;
+        for (let i = 0; i < bins.length; i++) {
+          const v = bins[i];
+          c.fillStyle = v > 50 ? "#ff7068" : v > 20 ? "#ffc083" : "#61efcf";
+          c.fillRect(
+            (i * w) / bins.length,
+            h - 20 - v * scale,
+            Math.max(1, w / bins.length - 0.5),
+            v * scale,
+          );
+        }
+        c.fillStyle = "#fff";
+        c.fillRect(0, h - 20 - (scale * 1000) / 60, w, 1);
+        c.fillText("0 s", 0, h - 4);
+        c.textAlign = "right";
+        c.fillText((active.ms / 1000).toFixed(2) + " s", w, h - 4);
+        el("range").textContent = "0 – " + Math.ceil(y) + " ms";
+        el("legend").textContent =
+          "Slowest frame per " +
+          (active.ms / bins.length).toFixed(1) +
+          " ms window. White line at 16.67 ms.";
+      }
+      function fill() {
+        let rows = active.rows.filter((r) => r[3] > Number(el("filter").value));
+        offset = Math.max(
+          0,
+          Math.min(
+            offset,
+            Math.floor(Math.max(0, rows.length - 1) / 100) * 100,
+          ),
+        );
+        el("head").replaceChildren();
+        el("rows").replaceChildren();
+        const tr = el("head").insertRow();
+        for (const name of [
+          "Frame",
+          "Start s",
+          "End s",
+          "Interval ms",
+          ...(active.d.phases
+            ? [
+                "Tick",
+                "Metres",
+                "Physics ms",
+                "Scene ms",
+                "Secondary ms",
+                "Main ms",
+                "HUD ms",
+                "Draws",
+                "Triangles",
+              ]
+            : []),
+        ]) {
+          const th = document.createElement("th");
+          th.textContent = name;
+          tr.append(th);
+        }
+        for (const r of rows.slice(offset, offset + 100)) {
+          const line = el("rows").insertRow();
+          if (r[3] > 20) line.className = "warn";
+          for (const [j, v] of r.entries())
+            line.insertCell().textContent =
+              j === 0 || j === 4 || j > 10 ? v : v.toFixed(3);
+        }
+        el("total").textContent = rows.length
+          ? offset +
+            1 +
+            "–" +
+            Math.min(offset + 100, rows.length) +
+            " of " +
+            rows.length
+          : "No matching frames";
+        el("prev").disabled = !offset;
+        el("next").disabled = offset + 100 >= rows.length;
+        el("rows").closest(".scroll").scrollTop = 0;
+      }
+      function show() {
+        el("content").hidden = !runs.length;
+        active = runs[Number(el("runs").value)];
+        if (!active) return;
+        for (const [id, v] of [
+          ["title", active.info],
+          ["renderer", active.d.renderer],
+          ["target", active.outcome],
+          ["spikes", active.spikes],
+          [
+            "conditions",
+            active.timing
+              ? "Frame timing passed the 60 Hz thresholds."
+              : "Frame timing missed the 60 Hz thresholds.",
+          ],
+        ])
+          el(id).textContent = v;
+        el("target").className =
+          active.eligible && active.timing ? "note" : "warn";
+        el("metrics").replaceChildren();
+        for (const [k, v] of active.stats) {
+          const box = document.createElement("div"),
+            num = document.createElement("strong");
+          num.textContent = v;
+          box.append(k, num);
+          el("metrics").append(box);
+        }
+        el("summary").value = runs.map((r) => r.summary).join("\n\n");
+        offset = 0;
+        fill();
+        draw();
+      }
+      function add(name, data) {
+        let r = analyse(name, data);
+        el("runs").add(new Option(name, String(runs.length)));
+        runs.push(r);
+        el("runs").selectedIndex = runs.length - 1;
+      }
+      function clearRuns() {
+        runs.length = 0;
+        el("runs").replaceChildren();
+        el("error").textContent = "";
+        el("summary").value = "";
+        el("filter").value = "-1";
+        show();
+      }
+      el("clear").onclick = clearRuns;
+      el("examples").onclick = () => {
+        clearRuns();
+        for (const [name, data] of examples) add(name, data);
+        show();
+      };
+      el("files").onchange = async (e) => {
+        const files = Array.from(e.target.files);
+        if (runs[0]?.name.startsWith("Example ·")) clearRuns();
+        el("error").textContent = "";
+        for (const f of files)
+          try {
+            if (f.size > 24000000) throw Error("Report is too large");
+            add(f.name, JSON.parse(await f.text()));
+          } catch (err) {
+            el("error").textContent += f.name + " — " + err.message + " ";
+          }
+        e.target.value = "";
+        show();
+      };
+      el("runs").onchange = show;
+      el("prev").onclick = () => {
+        offset -= 100;
+        fill();
+      };
+      el("next").onclick = () => {
+        offset += 100;
+        fill();
+      };
+      el("filter").onchange = () => {
+        offset = 0;
+        fill();
+      };
+      el("choose").onclick = () => {
+        el("summary").focus();
+        el("summary").select();
+      };
+      el("csv").onclick = () => {
+        const headers = Array.from(
+          el("head").querySelectorAll("th"),
+          (n) => n.textContent,
+        );
+        const url = URL.createObjectURL(
+          new Blob(
+            [
+              [headers, ...active.rows]
+                .map((row) => row.join(","))
+                .join("\r\n"),
+            ],
+            { type: "text/csv" },
+          ),
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download =
+          "Motacorn-" +
+          active.d.build +
+          "-frames-" +
+          (Number(el("runs").value) + 1) +
+          ".csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      window.addEventListener("resize", draw);
+    </script>
+  </body>
+</html>
