@@ -5,7 +5,7 @@ export function skyShader(shader, sky) {
   Object.assign(shader.uniforms, sky.userData.atmosphere);
   shader.fragmentShader =
     `
- uniform vec3 skyTint, haze;
+ uniform vec3 skyTint, haze, solarDir, solarRGB;
  uniform float wet, veil, amber, daylight;
  vec3 skyGrade(vec3 c){
    float l=dot(c,vec3(.22,.7,.08));
@@ -26,6 +26,8 @@ export function climate(scene, sun, dome, id, road) {
   };
   const uniforms = (sky.userData.atmosphere = {
     skyTint: { value: new T.Color() },
+    solarDir: { value: new T.Vector3() },
+    solarRGB: { value: new T.Color() },
     haze: { value: new T.Color() },
     wet: { value: 0 },
     veil: { value: 0 },
@@ -33,8 +35,16 @@ export function climate(scene, sun, dome, id, road) {
     daylight: { value: 0 },
     skyTime: { value: 0 },
   });
+  scene.userData.skyLight = uniforms;
   dome.material.onBeforeCompile = (s) => {
     skyShader(s, sky);
+    s.vertexShader =
+      "varying vec3 skyRay;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nskyRay=position;",
+      );
+    s.fragmentShader = "varying vec3 skyRay;\n" + s.fragmentShader;
     s.fragmentShader =
       `
       uniform float skyTime;
@@ -53,11 +63,13 @@ export function climate(scene, sun, dome, id, road) {
         float vapor=skyMist(cloudUV)*.57+skyMist(cloudUV*2.4)*.29+skyMist(cloudUV*5.1)*.14;
         float band=smoothstep(.572,.68,vMapUv.y)*smoothstep(.14,.54,outgoingLight.b+.28*amber);
         outgoingLight=skyGrade(mix(outgoingLight,vec3(.94,.94,.95),band*.43*smoothstep(.46,.82,vapor)));
-        vec2 solar=vec2(min(abs(vMapUv.x-.73),1.-abs(vMapUv.x-.73))*2.,vMapUv.y-.603+.068*amber);
-        float disk=length(solar);
-        float openSky=smoothstep(.514,.546,vMapUv.y);
-        vec3 sunRadiance=mix(vec3(.8,.88,.99),vec3(1.,.42,.09),amber);
-        outgoingLight+=sunRadiance*openSky*(.24*exp(-disk*12.)+1.8*exp(-disk*105.)+.8*(1.-smoothstep(.006,.007,disk)))*(1.-wet*.94)*(1.-veil)*smoothstep(.32,.89,skyTint.r);
+        vec3 toward=normalize(skyRay);
+        float disk=distance(toward,solarDir);
+        float bloom=1.-.8*smoothstep(.46,.79,vapor)*band;
+        float horizon=exp(-abs(toward.y)*7.);
+        outgoingLight=mix(outgoingLight,haze,.13*horizon*(1.-veil));
+        outgoingLight+=solarRGB*bloom*(.39*exp(-disk*3.7)+1.83*exp(-disk*21.)+3.1*(1.-smoothstep(.016,.021,disk)));
+        outgoingLight+=vec3(1.,.39,.092)*horizon*amber*.27*exp(-disk*1.8);
         #include <opaque_fragment>`,
     );
   };
@@ -195,7 +207,7 @@ export function climate(scene, sun, dome, id, road) {
         .multiplyScalar(night ? 0.115 : 1);
     uniforms.haze.value.copy(fog.color);
     fog.density = mist ? 0.019 : dust ? 0.0105 : rain ? 0.008 : base.density;
-    road.roughness = rain ? 0.22 : quay ? 0.27 : 0.83;
+    road.roughness = rain ? 0.28 : quay && night ? 0.42 : 0.81;
     return strength;
   };
 }

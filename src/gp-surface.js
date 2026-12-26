@@ -1,3 +1,4 @@
+import { roadNormalsGLSL } from "./gp-paving.js";
 import * as T from "three";
 import { lap } from "./gp-model.js";
 
@@ -82,13 +83,14 @@ export function driverShadows(players, fleet, shadow, light, point, menu) {
 }
 
 export function roadFinish(shader, material, id) {
+  shader.uniforms.aggregateMap = { value: material.userData.aggregate };
   shader.uniforms.footprints = { value: material.userData.shadows };
   shader.uniforms.canopy = { value: material.userData.canopy };
   shader.uniforms.breeze = material.userData.clock;
   shader.fragmentShader =
     `
     uniform vec4 footprints[4];
-    uniform sampler2D canopy;
+    uniform sampler2D canopy, aggregateMap;
     uniform float breeze;
     float softBody(vec2 p,vec2 size,float feather){
       vec2 q=abs(p)-size+.29;
@@ -99,22 +101,29 @@ export function roadFinish(shader, material, id) {
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-      float polish=clamp(rubber+.27+striping*1.5,0.,1.);
-      roughnessFactor=clamp(roughnessFactor+.09-.19*polish+(grain.r-.075)*.9,.12,.95);
+      float polish=clamp(rubber+.09+striping+joint*.74+.29*paint,0.,1.);
+      float roughStone=roughnessFactor+.08-.26*polish+(grain.r-.075)*.72+(mineral.b-.66)*.34;
+      roughnessFactor=clamp(mix(roughStone,.1,filmDepth),.098,.96);
     `,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
-      vec2 slope=vec2(dFdx(grain.r),dFdy(grain.r));
-      normal=normalize(normal+vec3(slope,0.)*(.62-.35*polish));
+      ${roadNormalsGLSL}
     `,
       )
       .replace(
         "#include <opaque_fragment>",
         `
       float shade=1.-.29*smoothstep(5.15,7.,abs(x));
-      float wash=1.-wet*.46-veil*.18;
+      float wash=.2+.8*clamp(solarRGB.r,0.,1.);
+      // Keep the soft contact patch when the direct sun is obscured.
+      float skyFacing=clamp(dot(normalize(vViewPosition),normal),.0,1.);
+      float grazing=pow(1.-skyFacing,4.);
+      vec3 roadRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      float solarTrace=pow(max(.0,dot(roadRay,solarDir)),mix(22.,110.,filmDepth));
+      outgoingLight+=solarRGB*solarTrace*(.012+.21*filmDepth)*grazing;
+      outgoingLight+=skyGrade(vec3(.5,.59,.74))*.057*grazing*(1.-.66*wet);
       for(int i=0;i<4;i++){
         vec4 car=footprints[i];
         vec2 p=vec2(x-car.x,mod(d-car.y+12.,${lap.toFixed(1)})-12.);
@@ -126,7 +135,8 @@ export function roadFinish(shader, material, id) {
         shade=min(shade,1.-max(max(.8*contact,.92*contactPatch),wash*max(.36*soft,${id === 3 ? ".34" : ".70"}*max(base,cabin))));
       }
       float leaf=texture2D(canopy,vec2((x+.056*sin(breeze*1.2+d))/14.+.5,(d+.09*cos(breeze+x)) / ${lap.toFixed(1)})).r;
-      vec3 foliage=mix(vec3(.27,.33,.42),vec3(1.),leaf);
+      float noon=smoothstep(.22,.52,solarDir.y);
+      vec3 foliage=mix(vec3(.27,.33,.42),vec3(1.),mix(1.,leaf,noon));
       outgoingLight*=mix(vec3(1.),foliage,wash*${id === 3 ? ".23" : ".92"})*shade;
       #include <opaque_fragment>`,
       );

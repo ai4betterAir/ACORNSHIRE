@@ -141,8 +141,8 @@ def cup_test(b,name,w,h):
     localStorage.setItem('shire.gp.cup.1',JSON.stringify({completed:24,times:{'0-2':82},drivers:[{car:3,color:5,kit:[3,0,0,0,0,0,0]}]}));
     localStorage.setItem('shire.gp.options.1',JSON.stringify({camera:'Cinematic',weather:'Dust',quality:'High',skill:'Expert'}));
   }''')
- p.goto(base+'gp.html?v=20');wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
+ p.goto(base+'gp.html?v=22');wait()
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=22'
  if late:
   assert text('#cup')=='Cup 24/32'
   click('#fit')
@@ -248,7 +248,7 @@ def studio_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:280]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=20')
+ p.goto(base+'gp.html?v=22')
  def wait():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -362,8 +362,8 @@ def track_test(b,name,w,h):
    return connect.call(this,target,...rest);
  };
  """)
- p.goto(base+'gp.html?v=20',timeout=120000)
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
+ p.goto(base+'gp.html?v=22',timeout=120000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=22'
  def ready():
   p.wait_for_function('!document.querySelector("#garage").hidden && document.querySelector("#paint button")!==null',polling=100)
  def press(s):
@@ -481,7 +481,7 @@ def drift_test(b,name,w,h):
  p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
  p.on('console',lambda e:errors.append(e.text[:600]) if e.type=='error' else None)
  p.add_init_script(clock)
- p.goto(base+'gp.html?v=20')
+ p.goto(base+'gp.html?v=22')
  p.wait_for_function('!!document.querySelector("#paint button")',polling=100)
  def click(s):p.locator(s).evaluate('el=>el.click()')
  def read(s):return p.locator(s).text_content()
@@ -603,9 +603,9 @@ def endurance_test(b,name,w,h):
  def snap(tag):
   if os.getenv("GP_SHOTS"):p.screenshot(path=Path(os.environ["GP_SHOTS"])/(tag+"-"+name+".png"))
   assert not errors,errors[:2]
- p.goto(base+'gp.html?v=20')
+ p.goto(base+'gp.html?v=22')
  wait()
- assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=20'
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=22'
  press('#insideCar')
  for j,label in enumerate(['Cutaway','Seats','Pedals','Controls']):
   if j:press('#presets button:nth-child('+str(j+1)+')')
@@ -753,7 +753,7 @@ def archive_test(b,name,w,h):
   check()
  def tick(n):p.evaluate('n=>tick(n)',n);check()
  def label(sel):return p.locator(sel).text_content()
- p.goto(base+'gp.html?v=20')
+ p.goto(base+'gp.html?v=22')
  wait('#paint button');snap("Garage")
  press("#settings")
  p.locator('#time').select_option('Day to night')
@@ -807,12 +807,106 @@ def archive_test(b,name,w,h):
  print(name,'day to night, replay reload, video export, delete and unchanged statistics PASS',flush=True)
  check();p.close()
 
+def visual_test(b,name,w,h):
+ """Use the public menus and the game's own photo exporter on every course."""
+ from pathlib import Path
+ touch=name!='desk'
+ p=b.new_page(viewport=dict(width=w,height=h),device_scale_factor=1,has_touch=touch,is_mobile=touch)
+ p.set_default_timeout(180000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.on('console',lambda e:errors.append(e.text[:3000]) if e.type=='error' else None)
+ p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
+ p.add_init_script(clock)
+ p.goto(base+'gp.html?v=22',timeout=180000)
+ assert p.locator('script[defer]').get_attribute('src')=='gp.js?v=22'
+ dest=Path(os.environ['GP_SHOTS']) if os.getenv('GP_SHOTS') else None
+ def ready():
+  p.wait_for_function('!document.querySelector("#garage").hidden && !!document.querySelector("#paint button")',polling=130)
+  assert not errors,errors[:2]
+ def press(sel):
+  xy=p.locator(sel).evaluate("""el=>{
+   el.scrollIntoView({block:'nearest'});
+   const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+   return el.contains(document.elementFromPoint(x,y))?[x,y]:null}""")
+  assert xy,(name,sel,errors)
+  if touch:p.touchscreen.tap(*xy)
+  else:p.mouse.click(*xy)
+ def capture(tag):
+  if dest:p.screenshot(path=dest/(label+'-'+tag+'-'+name+'.png'))
+  assert not errors,errors[:2]
+ def tick(n):p.evaluate('n=>tick(n)',n)
+ def read(sel):return p.locator(sel).text_content()
+ ready()
+ cars=['Marlin GT','Kestrel R','Skyrill S','Solara RS','Ridgeline X','Vortex P1','Sable V8','Tern XR','Lucent LM','Brisa GT','Torren RX','Velune X']
+ # Include each car once. Vary the surface, view and graphics preset.
+ pairs=[(0,'Day','Clear'),(1,'Day','Clear'),(2,'Sunset','Clear'),(5,'Night','Rain'),
+        (3,'Day','Clear'),(4,'Day','Mist'),(6,'Day','Dust'),(8,'Night','Clear'),
+        (9,'Sunset','Rain'),(10,'Day','Clear'),(7,'Sunset','Clear'),(11,'Night','Rain')]
+ for track in map(int,os.getenv('GP_ROUTES',','.join(map(str,range(12)))).split(',')):
+  car,time,weather=pairs[track]
+  if track:
+   press('#routes');press('#route'+str(track));ready()
+  if car:
+   press('#designs');press('.design-tabs button:nth-child('+str(car+1)+')')
+   press('#actions button:first-child');ready()
+  assert read('#name')==cars[car],(car,read('#name'))
+  label=('%02d-'%(track+1))+p.locator('#road').get_attribute('aria-label').split(' on ')[1].replace(' ','-')+'-'+cars[car].replace(' ','-')
+  quality={5:'Economy',6:'Auto',7:'Balanced'}.get(track,'High')
+  press('#settings')
+  for key,value in [('quality',quality),('weather',weather),('time',time),('lens','Cinematic' if track%2==0 else 'Chase')]:
+   p.locator('#'+key).select_option(value,timeout=30000)
+  press('#apply')
+  capture('Garage')
+  press('#go')
+  tick(16)
+  if touch:
+   xy=p.locator('.gas').evaluate("el=>{let b=el.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2,id:1}}")
+   c=p.context.new_cdp_session(p)
+   c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[xy]})
+   assert p.locator('.gas.held').count()==1
+  else:p.keyboard.down('ArrowUp')
+  tick(23)
+  assert int(read('.speed b'))>90 and read('.telemetry b')==weather.upper()
+  capture('Race')
+  if touch:
+   c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+   c.detach()
+  else:p.keyboard.up('ArrowUp')
+  tick(24)
+  capture('Bend')
+  p.keyboard.down('ArrowUp');tick(1180);p.keyboard.up('ArrowUp')
+  assert read('#box h2') in ('Race complete','You won!'),(name,track,errors)
+  if track in (0,2,3,4,8,9,11):
+   press('#actions button:nth-last-child(2)')
+   press('#whole')
+   p.locator('#scrub').evaluate("(el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))}",[4.1,5,6,3.3,3.85,4,4,4,4.4,3.5,4,5.7][track])
+   press('#photo')
+   for shot,angle in [('Front',2.42),('Rear',-.7)]:
+    if not dest:break
+    p.evaluate("""([yaw,distance])=>{
+     const field=id=>document.getElementById(id);
+     field('orbit').value=yaw;
+     field('elevation').value=yaw>0?1.13:1.52;
+     field('distance').value=distance;
+     field('orbit').dispatchEvent(new Event('input'))
+    }""",[angle,5.4 if name=='phone' else 4.93 if name=='tablet' else 4.51])
+    with p.expect_download() as dl:press('#saveShot')
+    dl.value.save_as(dest/(label+'-'+shot+'-'+name+'.png'))
+   press('#backFilm');press('#results')
+  press('#actions button:last-child');ready()
+  print(name,label,quality,time,weather,'PASS',flush=True)
+ p.close()
+
 with sync_playwright() as pw:
  options=dict(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage'])
  if base.startswith('https:') and os.getenv('HTTPS_PROXY'):options['proxy']={'server':os.environ['HTTPS_PROXY']}
  b=pw.chromium.launch(**options)
  for size in [('phone',390,844),('tablet',1024,768),('desk',1366,768)]:
   if len(sys.argv)==1 or size[0] in sys.argv:
+   if os.getenv('VISUAL_ONLY'):
+    visual_test(b,*size)
+    continue
    if os.getenv('ARCHIVE_ONLY'):
     archive_test(b,*size)
     continue

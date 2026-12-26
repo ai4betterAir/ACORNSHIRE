@@ -1,3 +1,4 @@
+import { reflectionGLSL } from "./gp-radiance.js";
 import { tub } from "./gp-cabin.js";
 import { bodyFinish } from "./gp-finish.js";
 import { skyShader } from "./gp-weather.js";
@@ -6,7 +7,7 @@ import { paint } from "./gp-model.js";
 import { part, batch, box } from "./gp-parts.js";
 export { V, part, box, batch, rod } from "./gp-parts.js";
 import { coachwork } from "./gp-signature.js";
-function lacquer(material, panorama, glass, model, livery = 0) {
+function lacquer(material, panorama, road, glass, model, livery = 0) {
   const whiteSlash = model === 1 && !livery;
   const clean =
     livery === 1 || (!livery && [2, 3, 4, 7, 8, 9, 11].includes(model));
@@ -29,6 +30,8 @@ function lacquer(material, panorama, glass, model, livery = 0) {
         ][livery];
   material.onBeforeCompile = (shader) => {
     skyShader(shader, panorama);
+    Object.assign(shader.uniforms, road);
+    shader.uniforms.treesByTrack = { value: panorama.userData.along };
     shader.uniforms.scenery = { value: panorama };
     shader.vertexShader =
       "varying vec3 chassis;\n" +
@@ -37,7 +40,7 @@ function lacquer(material, panorama, glass, model, livery = 0) {
         "#include <begin_vertex>\nchassis=position;",
       );
     shader.fragmentShader =
-      "uniform sampler2D scenery; varying vec3 chassis;\n" +
+      "uniform sampler2D scenery,treesByTrack; uniform vec3 trackSide,trackForward;uniform vec4 trackPose; varying vec3 chassis;\n" +
       shader.fragmentShader
         .replace(
           "#include <color_fragment>",
@@ -65,17 +68,18 @@ function lacquer(material, panorama, glass, model, livery = 0) {
           `
   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
   float angle=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
-  vec2 coord=vec2(atan(r.z,r.x)*.15915494+.5,asin(clamp(r.y,-1.,1.))*.31831+.5);
+  vec2 coord=vec2(atan(r.z,-r.x)* .15915494+step(r.z,0.),asin(clamp(r.y,-1.,1.))*.31831+.5);
   vec3 sceneryColor=skyGrade(texture2D(scenery,coord,1.).rgb);
   // The broad sky reflection breaks into narrower bands towards the horizon.
   vec3 horizon=skyGrade(texture2D(scenery,vec2(coord.x,.505+.05*r.y),.46).rgb);
   sceneryColor=mix(sceneryColor,horizon,.47*(1.-smoothstep(.07,.54,abs(r.y))));
   float shine=smoothstep(-.12,.055,r.y);
   vec3 reflected=mix(vec3(.018,.021,.025),sceneryColor,shine);
+ ${reflectionGLSL}
   ${
     glass
       ? `
-    outgoingLight=vec3(.004,.009,.017)+reflected*(.53+angle*.62); diffuseColor.a=.31+.43*angle;
+    outgoingLight=vec3(.004,.009,.017)+reflected*(.44+angle*.78); diffuseColor.a=.43+.45*angle;
     outgoingLight*=.6+.4*smoothstep(0.,.83,r.y);
     outgoingLight+=vec3(.049,.063,.078)*smoothstep(.85,.99,r.y);
     outgoingLight*=.58+.42*smoothstep(.78,1.35,chassis.y);
@@ -86,15 +90,15 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     // Body-space microflakes use a derivative fade to avoid distant sparkle.
     float detail=1.-smoothstep(.0015,.016,length(fwidth(chassis)));
     float flake2=fract(sin(dot(floor(chassis*1100.),vec3(73.2,17.28,19.68)))*27143.);
-    float glint=pow(max(0.,dot(r,normalize(vec3(-.33,.75,.48)))),42.);
+    float glint=pow(shineDot,76.)*(1.-treeMix);
     outgoingLight*=.982+.032*fleck+detail*(flake2-.5)*.056;
-    outgoingLight+=vec3(1.,.91,.8)*glint*(.24+detail*.34*fleck);
+    outgoingLight+=solarRGB*glint*(.24+detail*.34*fleck);
     float ribbon=exp(-abs(r.y-.19-.042*sin(7.*r.x))*47.);
     outgoingLight+=ribbon*(.032+.12*angle)*skyGrade(vec3(.76,.87,.97));
     outgoingLight+=detail*pow(flake2,19.)*sceneryColor*.142;
     outgoingLight+=vec3(.078,.087,.091)*smoothstep(.976,1.,fleck)*max(r.y,0.);
     // The clear coat picks up narrow horizon highlights as the car turns.
-    outgoingLight*=.51+.38*smoothstep(.19,.8,chassis.y);
+    outgoingLight*=.56+.45*smoothstep(.19,.8,chassis.y);
     outgoingLight*=.71+.29*smoothstep(.13,.79,abs(normal.y)+.3);
     float sideStep=step(.894,abs(chassis.x));
     float doorLine=abs(abs(chassis.z+.083+(.49-chassis.y)*.13)-.766);
@@ -102,11 +106,12 @@ function lacquer(material, panorama, glass, model, livery = 0) {
     float seal=sideStep*(1.-smoothstep(.002,.009,doorLine))*step(${model === 4 ? ".47" : ".26"},chassis.y)*step(chassis.y,${model === 4 ? "1.18" : ".894"});
     outgoingLight*=1.-.89*seal;
 
-    outgoingLight+=reflected*(.049+angle*.49)+horizon*.039;
+    outgoingLight+=reflected*(.068+angle*.48)+horizon*.022;
     outgoingLight+=vec3(.13,.145,.17)*exp(-abs(r.y-.065)*65.);
     outgoingLight+=vec3(.032,.032,.034)*exp(-abs(r.y+.28)*35.);
 
-    outgoingLight+=vec3(.17,.17,.155)*smoothstep(.97,1.,r.y);
+    outgoingLight+=solarRGB*.068*smoothstep(.97,1.,r.y);
+    outgoingLight*=1.-.36*trackPose.w;
   `
   }
   #include <opaque_fragment>`,
@@ -162,7 +167,7 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
   const enamel = new T.MeshPhysicalMaterial({
       color: paint[shade],
       roughness: 0.185,
-      metalness: 0.55,
+      metalness: 0.43,
       clearcoat: 0.96,
       clearcoatRoughness: 0.088,
       side: T.DoubleSide,
@@ -179,8 +184,13 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
       0.67,
     ),
     disc = mat(0x57646b, 0.5, 0.6);
-  lacquer(enamel, panorama, false, index, stripe);
-  lacquer(glass, panorama, true, index);
+  const road = {
+    trackPose: { value: new T.Vector4() },
+    trackSide: { value: new T.Vector3() },
+    trackForward: { value: new T.Vector3() },
+  };
+  lacquer(enamel, panorama, road, false, index, stripe);
+  lacquer(glass, panorama, road, true, index);
   glass.transparent = true;
   glass.depthWrite = false;
   glass.opacity = 0.39;
@@ -303,6 +313,11 @@ export function vehicle(index, shade, panorama, kit = [0, 0, 0, 0, 0, 0]) {
     body,
     wheels,
     cabin: cell.root,
+    locate(p, sample, length, shade) {
+      road.trackPose.value.set(p.x, p.d, 1 / length, shade);
+      road.trackSide.value.copy(sample.right);
+      road.trackForward.value.copy(sample.t);
+    },
     red,
     finish(p, weather) {
       cell.move(p);

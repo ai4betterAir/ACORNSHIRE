@@ -1,3 +1,4 @@
+import { shapeShell, panels } from "./gp-form.js";
 import { surface, loft, path, mirror } from "./gp-parts.js";
 import { designs, buildDetails } from "./gp-series.js";
 import * as T from "three";
@@ -407,7 +408,8 @@ export function coachwork(ctx) {
     }
     return mirror(half.map(([x, y]) => [x, y, zAt(x, z)]));
   });
-  surface(body, enamel, rows);
+  surface(body, enamel, shapeShell(rows, index, axles, radius));
+  panels({ ...ctx, black }, rows, sections, axles, radius, base, zAt);
   // Rolled front and rear bumpers follow the edge of the upper skin.
   for (const row of [rows[0], rows.at(-1)]) {
     const top = row.slice(6, -6);

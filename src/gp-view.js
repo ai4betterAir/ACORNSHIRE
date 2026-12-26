@@ -1,3 +1,5 @@
+import { treeAtlas, solarPhase, sunlight } from "./gp-radiance.js";
+import { aggregate } from "./gp-paving.js";
 import { cabinStudio } from "./gp-cabin.js";
 import { paddock, tunnelLight } from "./gp-circuits.js";
 import { pitBox, service } from "./gp-service.js";
@@ -121,6 +123,7 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
       side: T.DoubleSide,
     });
   const road = asphalt(assets.track, renderer, id, sky);
+  assets.aggregate = road.userData.aggregate = aggregate(id);
   const roadUV = [],
     pathOffset = [];
   // All ribbons share distance samples with physics and the minimap.
@@ -156,7 +159,18 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
       }
       // Dark seal and intermittent drainage grates between track and shoulder.
       strip(mat(0x454443), d, e, s * 7, s * 7.36, 0, -0.02);
-      if (d % 24 === 0) strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
+      if (d % 24 === 0) {
+        strip(dark, d, d + 1, s * 7.04, s * 7.32, 0.006);
+        for (let j = 0; j < 10; j++)
+          strip(
+            metal,
+            d + j * 0.1,
+            d + j * 0.1 + 0.029,
+            s * 7.045,
+            s * 7.31,
+            0.012,
+          );
+      }
       if (!land || shore(d, id, route) < 0.93) {
         // Underside of the viaduct, supported on tapered concrete piers.
         strip(mat(0xa49d89), d, e, s * 8.12, s * 8.12, -0.06, -0.85);
@@ -223,6 +237,11 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
     g.setAttribute("position", new T.Float32BufferAttribute(arr, 3));
     g.computeVertexNormals();
     if (m === road) {
+      const normals = g.attributes.normal;
+      for (let i = 0; i < normals.count; i++) {
+        const n = sample(roadUV[2 * i + 1]).up;
+        normals.setXYZ(i, n.x, n.y, n.z);
+      }
       g.setAttribute("apex", new T.Float32BufferAttribute(pathOffset, 1));
       g.setAttribute("uv", new T.Float32BufferAttribute(roadUV, 2));
       part(scene, g, m).receiveShadow = true;
@@ -232,6 +251,7 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
   road.userData.clock = water;
   banks(scene, assets, point, id, route);
   const trees = landscaping(scene, assets, point, id, route);
+  sky.userData.along = assets.roadside = treeAtlas(id, assets, trees, lap);
   assets.canopy = road.userData.canopy = canopyMap(id, trees, point, light);
   landmarks(scene, root, id, point, mat, assets, route);
   if (route.scene === "bay") raceDetails(root, point, mat);
@@ -348,6 +368,24 @@ function terrain(scene, assets, renderer, id, sky, light, route) {
     beams: road.userData.beams,
     tints: road.userData.tints,
   };
+}
+// A photo orbit can cross a competing car. Clip that car only while its
+// body intersects the sight line, including across a lap boundary.
+export function blocksView(eye, subject, other, index) {
+  const inverse = other.quaternion.clone().invert();
+  const local = (p) => p.clone().sub(other.position).applyQuaternion(inverse);
+  const a = local(eye),
+    b = local(subject.clone().add(V(0, 0.71, 0)));
+  const bounds = new T.Box3(
+    V(-1.19, -0.08, -2.57),
+    V(1.19, [4, 7, 10].includes(index) ? 1.96 : 1.53, 2.57),
+  );
+  if (bounds.containsPoint(a)) return true;
+  const hit = new T.Ray(a, b.clone().sub(a).normalize()).intersectBox(
+    bounds,
+    V(),
+  );
+  return !!hit && hit.distanceToSquared(a) < b.distanceToSquared(a);
 }
 export async function circuit(
   canvas,
@@ -474,11 +512,13 @@ export async function circuit(
   let blinkSeconds = 0;
   let factor = 1,
     slowFrames = 0;
+  const ground = scene.getObjectByName("Understorey");
   const grass = scene.getObjectByName("Grass");
   const wildflowers = scene.getObjectByName("Wildflowers");
   let quality;
   function resize() {
     quality = options.quality;
+    if (ground) ground.visible = quality !== "Economy" && factor > 0.81;
     if (grass) grass.visible = quality !== "Economy" && factor > 0.81;
     if (wildflowers) wildflowers.visible = quality !== "Economy";
     const target =
@@ -548,14 +588,22 @@ export async function circuit(
     showBay(players[0], menu);
     // Bound shadow-map work independently of the video frame rate.
 
-    const bucket = Math.round(progress * (quality === "Economy" ? 8 : 36));
+    const steps = quality === "Economy" ? 12 : 48;
+    const cyclePosition = solarPhase(options, progress, id);
+    const bucket = Math.round(cyclePosition * steps) / steps;
     if (bucket !== sunStep) {
       sunStep = bucket;
-      light.copy(solar).applyAxisAngle(V(0, 1, 0), progress * 0.83);
-      light.y *= 1 - progress * 0.59;
+      sunlight(light, solar, bucket);
       sun.position.copy(sun.target.position).add(light);
       renderer.shadowMap.needsUpdate = true;
     }
+    const skyLight = dome.material.map.userData.atmosphere;
+    skyLight.solarDir.value.copy(light).normalize();
+    const direct =
+      (1 - 0.92 * skyLight.wet.value) *
+      (1 - skyLight.veil.value) *
+      (1 - T.MathUtils.smoothstep(cyclePosition, 0.51, 0.92));
+    skyLight.solarRGB.value.copy(sun.color).multiplyScalar(direct);
     blinkSeconds = (blinkSeconds + dt) % 0.9;
     // Keep the garage crisp. Lower the race buffer only after sustained slow frames.
     if (menu) {
@@ -591,6 +639,7 @@ export async function circuit(
               p.dx * 0.019 +
               p.slip * bend(p.d) * 1.1,
       );
+      car.locate(p, sample(p.d), lap, tunnelLight(route, p.d));
       car.finish(p, options.weather);
       car.glow(p.brake, p.boost, p.turn, blinkSeconds, strength);
       const state = p.suspension;
@@ -641,7 +690,7 @@ export async function circuit(
         v = fleet[i].root.position;
       if (film) {
         camera.fov = a < 1 ? 68 : 47;
-        const range = film.range * Math.max(1, Math.min(1.76, 0.76 / a));
+        const range = film.range * Math.max(1, Math.min(2.25, 0.935 / a));
         const lateral = Math.max(
           -6.71 - p.x,
           Math.min(6.71 - p.x, range * Math.sin(film.yaw)),
@@ -716,7 +765,9 @@ export async function circuit(
         fleet[index].root.visible =
           i === index
             ? !inside
-            : gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
+            : film
+              ? !blocksView(camera.position, v, fleet[index].root, other.car)
+              : gap < -3 || gap > 11 || Math.abs(other.x - p.x) > 2.05;
       });
       driverShadows(players, fleet, shadows, light, point, menu);
       dome.position.copy(camera.position);

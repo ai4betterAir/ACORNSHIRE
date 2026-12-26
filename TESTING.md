@@ -104,3 +104,9 @@ Run `node --test tests/gp-replay.test.mjs` for replay interpolation, bounded mem
 Run `ARCHIVE_ONLY=1 python tests/gp-browser.py phone tablet desk` on a browser supporting WebP canvas encoding. Use a fresh context. The test plays a two-lap race in Day to night, saves a replay, reloads the garage, reopens the recording and seeks through changing light. It records a short clip and deletes the test replay after checking the download. Career totals must be unchanged. Set `GP_SHOTS` to a directory to save captures and clips. Use `ffprobe -count_frames` to check that each video has multiple decodable frames. The Endurance test also saves a full six-lap race and checks the trophy cabinet after reload.
 
 The six tests in `tests/gp-career.test.mjs` cover scoring, saved poses, impact bounds, suspension settling, wheel gun timing and lighting preferences.
+
+### Road and vehicle rendering
+
+Run `VISUAL_ONLY=1 GP_SHOTS=/tmp/pictures python tests/gp-browser.py phone tablet desk` with an existing output directory. Each run covers the 12 tracks and the 12 stock cars once, including day, sunset, night, rain, mist and dust. Set `GP_ROUTES` to comma-separated zero-based track numbers to run a subset in a fresh context. The test uses the actual race controls, checks speed, weather, results and browser errors, and exports front and rear views on selected circuits via the photo controls. As in the other browser tests, the clock skips intermediate draws. Check the PNGs visually for clipping and gaps. Use a normal browser session for frame-rate measurements.
+
+The rendering tests in `tests/gp-render.test.mjs` cover shell symmetry, vegetation geometry, material repeatability, light endpoints and replay sight lines.

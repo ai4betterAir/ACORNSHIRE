@@ -1,3 +1,4 @@
+import { leafLight, plantGroups } from "./gp-botany.js";
 import { verge, wind, wildflowers } from "./gp-wind.js";
 import * as T from "three";
 import { V } from "./gp-parts.js";
@@ -240,7 +241,17 @@ export function grove(scene, assets, point, id, trees, route) {
       );
   };
   build(trunks, new T.CylinderGeometry(0.56, 1, 1, 9), bark);
-  const canopy = new T.PlaneGeometry(1, 1, 2, 3);
+  const canopy = new T.PlaneGeometry(1, 1, 4, 4);
+  const p = canopy.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i);
+    p.setZ(
+      i,
+      0.11 - 0.48 * (x * x + 0.67 * y * y) + 0.036 * Math.sin(31 * x + 8 * y),
+    );
+  }
+  canopy.computeVertexNormals();
   const uv = canopy.attributes.uv;
   const start = [0.315, 0, 0.36, 0.315][id];
   for (let j = 0; j < uv.count; j++)
@@ -252,6 +263,7 @@ export function grove(scene, assets, point, id, trees, route) {
     alphaToCoverage: true,
   });
   leaf.onBeforeCompile = (s) => {
+    leafLight(s, scene);
     s.uniforms.evening = scene.userData.lamps ??= { value: 0 };
     s.fragmentShader =
       "uniform float evening;\n" +
@@ -264,12 +276,26 @@ export function grove(scene, assets, point, id, trees, route) {
       diffuseColor.a*=feather*${id === 1 ? "1." : "(1.-smoothstep(.4,.55,edge))"};
       float crown=smoothstep(.2,.92,vMapUv.y);
       diffuseColor.rgb*=.45+.67*crown;
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.38,.49,.73),evening);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.91,.99),evening);
       diffuseColor.rgb+=vec3(.092,.075,.018)*crown*(1.-evening)*smoothstep(.29,.62,diffuseColor.g);
       #include <alphatest_fragment>`,
       );
   };
-  const clock = (scene.userData.gust = { value: 0 });
+  const clock = (scene.userData.gust ??= { value: 0 });
+  const ground = [];
+  for (let d = 3; d < lap; d += 5) {
+    if (reserved(route, d, 3) || bankHeight(d, id, route) < 0.38) continue;
+    if (Math.cos(d * 0.29) < -0.56) continue;
+    for (let k = 0; k < 3; k++) {
+      const t = d + k * 0.91;
+      const h = vary(0.62, 1.37);
+      const tint = new T.Color(
+        route?.scene === "ember" ? 0xf0af5f : 0xd9ebbf,
+      ).multiplyScalar(vary(0.64, 1.23));
+      ground.push([point(t, s * vary(8.45, 9.08), -0.035), h, t * 0.37, tint]);
+    }
+  }
+  plantGroups(scene, ground, id, clock);
   wind(leaf, clock, 0.022);
   build(crowns, canopy, leaf);
   verge(scene, point, id, route, clock);

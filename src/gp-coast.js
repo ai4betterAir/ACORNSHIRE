@@ -1,3 +1,5 @@
+import { leafLight, plantGroups } from "./gp-botany.js";
+import { pavingGLSL } from "./gp-paving.js";
 import { mirrorShader } from "./gp-mirror.js";
 import { skyShader } from "./gp-weather.js";
 import { reserved } from "./gp-venues.js";
@@ -156,6 +158,7 @@ export function atmosphere(scene, assets, id) {
     layer(assets.bay.image, 2000, 0.627, 647, true);
   }
   const backdrop = new T.CanvasTexture(canvas);
+  backdrop.wrapS = T.RepeatWrapping;
   backdrop.colorSpace = T.SRGBColorSpace;
   const dome = part(
     scene,
@@ -227,7 +230,7 @@ export function asphalt(map, renderer, id, sky) {
        // Broken highlights from the quay lamps and the lit warehouse frontage.
        float shimmer=clamp(.38+4.5*(grain.r-.065)+1.6*(cloudy-.08),.05,1.);
        if(wet>0. || ${id === 3 ? "true" : "false"}){
-       float pool=wet*smoothstep(.23,.89,.51*sin(.168*d+sin(x*.83))+.32*cos(x*2.18-d*.24)+.17*sin(x*4.7+d*.42)+.21*smoothstep(3.5,5.4,abs(x)));
+       float pool=puddle;
        diffuseColor.rgb*=1.-.32*pool;
        float fringe=pool*(1.-pool);
        totalEmissiveRadiance+=vec3(.06,.08,.095)*fringe;
@@ -264,7 +267,11 @@ export function asphalt(map, renderer, id, sky) {
         float cone=1.-smoothstep(.25,.92+max(0.,ahead)*.22,abs(sideway-.65));
         float light=cone*smoothstep(2.,4.,ahead)*(1.-smoothstep(5.,28.,ahead));
         float tail=(1.-smoothstep(0.,.84,abs(sideway-.68)))*smoothstep(-8.,-2.1,ahead)*(1.-smoothstep(-2.1,-1.,ahead));
-        totalEmissiveRadiance+=car.z*(tints[i]*.185*light+vec3(.63,.008,.001)*tail*car.w*shimmer);
+        float reach=1.-smoothstep(6.,42.,ahead);
+        float hot=exp(-2.2*abs(sideway-.69)/(1.+.09*max(ahead,0.)));
+        float beamCore=hot*reach*smoothstep(2.1,5.7,ahead);
+        float reflex=tail*(.6+.84*filmDepth)*car.w*shimmer;
+        totalEmissiveRadiance+=car.z*(tints[i]*(.103*light+.19*beamCore)*(.81+.31*shimmer)+vec3(.66,.009,.002)*reflex);
        }
      `,
         );
@@ -292,6 +299,8 @@ export function asphalt(map, renderer, id, sky) {
   diffuseColor.rgb*=mix(vec3(1.),vec3(1.29,1.13,.93),smoothstep(5.95,6.85,abs(x)));
   diffuseColor.rgb*=mix(grain,vec3(.078),.17)*tint;
   float paint=1.-smoothstep(.066,.079+fwidth(x),abs(abs(x)-6.1));
+  ${pavingGLSL}
+  paint*=1.-.78*closeUp*smoothstep(.55,.74,chips.a)*smoothstep(.07,.14,repair);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.85,.82)*(.52+3.*grain.r),paint*clamp(.49+2.8*cloudy+striping,0.,1.));
   `,
     );
@@ -358,6 +367,8 @@ export function ocean(root, id, sky) {
 
 // Large, alpha-tested foliage cards keep fill cost down in both split-screen views.
 export function landscaping(scene, assets, point, id, route) {
+  const palms = [];
+  const clock = (scene.userData.gust ??= { value: 0 });
   const layers = new Map(),
     trees = [];
   function plant(type, p, h, ratio, tint = 0xffffff) {
@@ -373,8 +384,16 @@ export function landscaping(scene, assets, point, id, route) {
     const plot = frontage(d, id);
     const at = (x, y = 0) => point(d, side * x, y);
     if (id === 0) {
-      if (d % 24 === 0) trees.push([d, -9.85, 9, 3.8]);
-      if (d % 24 === 0) plant("palm", at(9.85), 10.6 + n * 2, 0.69);
+      if (d % 24 === 0) {
+        const size = 10.6 + n * 2;
+        trees.push([d, side * 9.85, size * 0.81, 3.8, "palm"]);
+        palms.push([
+          at(9.85, -0.25),
+          size,
+          d * 0.87,
+          new T.Color(0xe9f7dc).multiplyScalar(0.95 + 0.14 * f),
+        ]);
+      }
 
       if (f > -0.63)
         plant(
@@ -454,7 +473,11 @@ export function landscaping(scene, assets, point, id, route) {
       side: T.DoubleSide,
       alphaToCoverage: true,
     });
-    const group = new T.InstancedMesh(new T.PlaneGeometry(), mat, items.length);
+    const group = new T.InstancedMesh(
+      new T.PlaneGeometry(1, 1, 3, 3),
+      mat,
+      items.length,
+    );
     const obj = new T.Object3D();
     items.forEach(([p, h, w, colour], i) => {
       obj.position.copy(p);
@@ -467,6 +490,7 @@ export function landscaping(scene, assets, point, id, route) {
       group.setColorAt(i, new T.Color(colour).multiplyScalar(tint));
     });
     group.material.onBeforeCompile = (shader) => {
+      leafLight(shader, scene);
       shader.vertexShader = shader.vertexShader.replace(
         "#include <project_vertex>",
         `
@@ -482,6 +506,7 @@ export function landscaping(scene, assets, point, id, route) {
     group.frustumCulled = false;
     scene.add(group);
   }
+  plantGroups(scene, palms, id, clock, true);
   grove(scene, assets, point, id, trees, route);
   return trees;
 }

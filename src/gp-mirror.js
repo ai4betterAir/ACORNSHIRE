@@ -81,10 +81,10 @@ export function mirrorShader(shader, material) {
       `
     if(mirrorGain>0. && mirrorCoord.w>.1){
      vec2 q=mirrorCoord.xy/mirrorCoord.w*.5+.5;
-     q+=vec2(grain.r-.075,grain.g-.075)*vec2(.009,.041);
+     q+=((grain.rg-.075)*vec2(.012,.052)+(mineral.xy-.5)*vec2(.009,.035))*(1.-filmDepth*.81);
      vec2 bounds=smoothstep(vec2(.0),vec2(.026),min(q,1.-q));
      vec4 echo=texture2D(mirrorFrame,q);
-     float weight=mirrorGain*bounds.x*bounds.y*clamp(.48+3.*(grain.r-.061)+1.4*cloudy,.18,1.);
+     float weight=mirrorGain*bounds.x*bounds.y*clamp(.37+3.*(grain.r-.061)+1.4*cloudy+.61*filmDepth,.18,1.);
      outgoingLight=outgoingLight*(1.-echo.a*weight)+echo.rgb*weight;
     }
     #include <opaque_fragment>`,

@@ -262,6 +262,12 @@ Select **Settings → Time of day → Day to night** in quick races. The sun mov
 
 Wheel camber responds to suspension travel. The dampers resist rebound more than compression and the bump stops stiffen near the end of travel. Brake rotors glow as they heat up. The cockpit shows throttle and brake bars, compound where available, and warnings for water, high brake temperatures and body damage. Vehicle contacts move the centre of the crease according to the impact offset. The pit rig lowers four wheel guns and retracts them before release.
 
+### Bodywork and road materials
+
+All 12 cars have rounded shoulder sections, individual bonnet louvres and curved splitters and sills. The camera in **Replay & photo** hides a rival only if its body blocks the line of sight to the selected car. Select **Photo** and use Orbit, Height and Distance to inspect the surfaces up close.
+
+The sun, body highlights, shadows and backlit foliage share a direction. The cars reflect a simplified strip of trees and rails along the road, so the reflections move with track position. The asphalt uses four regional aggregate mixes. Dry patches scatter light, worn tyre lines are smoother and collected water flattens the small surface bumps. Rain changes the strength of reflections from cars and lamps. **Economy** omits the extra ground plants and the projected car reflections. **Auto** also drops the ground plants if rendering slows.
+
 ### Camera, sound and graphics
 
 Use **Settings** in the garage or pause a local race and choose **Settings**. The camera button or **C** cycles through Chase, Cinematic, Bonnet and Cockpit. Both split-screen drivers share the selected view, with independent steering, gauges and engine sound. **M** toggles sound. The volume starts at 35% and zero mutes it.
