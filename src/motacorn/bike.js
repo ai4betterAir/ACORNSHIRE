@@ -170,11 +170,51 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     screen = metal(0x101923, 0.65, 0.105),
     lamp = solid(0xff2921),
     seat = metal(0x222328, 0.05, 0.7);
-  const exposed = [1, 4, 5].includes(id),
-    handle = exposed ? 0.986 : 0.917,
+  // Paint wear follows the mesh. Local coordinates keep it on the panel as the rider leans.
+  const wear = { value: new T.Vector4() };
+  paint.onBeforeCompile = (shader) => {
+    shader.uniforms.abrasion = wear;
+    shader.vertexShader =
+      "varying vec3 panelCoord;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\npanelCoord=position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 panelCoord; uniform vec4 abrasion;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+ #include <color_fragment>
+ vec3 pt=panelCoord;
+ float side=pt.x<0.?abrasion.x:abrasion.y;
+ float edge=smoothstep(.105,.175,abs(pt.x))*(1.-smoothstep(.26,.5,abs(pt.z+.34)));
+ float amt=max(edge*side,max(abrasion.z*smoothstep(.55,.82,-pt.z),abrasion.w*smoothstep(.34,.7,pt.z)));
+ float groove=pt.y+.29*pt.z;
+ float grit=fract(sin(dot(floor(vec2(groove*470.,pt.z*190.)),vec2(12.98,44.31)))*44123.);
+ float fleck=step(.77,grit)*step(.4,fract(groove*28.));
+ float crack=1.-smoothstep(.001,.003,abs(pt.z+.32+.13*(pt.y-.65)+.006*sin(pt.y*95.)+.015*cos(pt.y*52.)));
+ float leading=1.-smoothstep(.018,.078,abs(groove-.55+.012*sin(17.*pt.z)));
+ float trailing=1.-smoothstep(.01,.043,abs(groove-.33-.014*cos(22.*pt.z)));
+ float rub=smoothstep(.05,.78,amt)*(.24+.42*fleck+.34*grit)*(.11+.76*leading+.67*trailing+.49*max(abrasion.z,abrasion.w));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.57,.51),rub);
+ diffuseColor.rgb*=1.-.88*crack*smoothstep(.35,.8,amt);
+ `,
+      );
+  };
+  const exposed = [1, 4, 5, 9].includes(id),
+    handle = id === 9 ? 1.074 : id === 11 ? 0.888 : exposed ? 0.986 : 0.917,
     pegDrop = id === 7 ? 0.028 : 0,
-    short = id === 6 || id === 0 || id === 3;
+    short = id === 11 || id === 9 || id === 6 || id === 0 || id === 3;
   let wheels = [];
+  const bars = group(body, 0, 0, -0.435),
+    lowerFork = group(lean),
+    swing = group(lean),
+    steerHead = group(lean, 0, 0, -wheelbase);
+  steerHead.add(lowerFork);
+  lowerFork.position.z = wheelbase;
+  const grips = group(bars, 0, 0, 0.435);
+
   for (let s of [-1, 1]) {
     const rear = s === 1,
       z = s * wheelbase,
@@ -199,7 +239,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
           0.0035,
         );
       if (detail) ring(w, rubber, sign * half * 0.946, 0, 0, 0.269, 0.0025);
-      if (sign === 1 && (rear || id === 0)) continue;
+      if (sign === 1 && (rear || id === 0 || id === 9)) continue;
       let radius = rear ? 0.117 : 0.155,
         offset = sign * (rear ? 0.096 : 0.061);
       ring(w, alloy, offset, 0, 0, radius - 0.016, 0.016).scale.z = 0.18;
@@ -252,18 +292,35 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
   }
   for (let s of [-1, 1]) {
     const x = s * 0.116;
-    rod(body, alloy, [x, 0.3, wheelbase], [x, 0.444, 0.115], 0.035, 0.067, 6);
-    rod(body, steel, [x, 0.319, wheelbase], [x, 0.442, 0.117], 0.014, 0.039, 6);
-    rod(body, alloy, [x, 0.306, -wheelbase], [x, 0.75, -0.53], 0.019);
+    rod(swing, alloy, [x, 0.3, wheelbase], [x, 0.444, 0.115], 0.035, 0.067, 6);
+    rod(
+      swing,
+      steel,
+      [x, 0.319, wheelbase],
+      [x, 0.442, 0.117],
+      0.014,
+      0.039,
+      6,
+    );
+    rod(lowerFork, alloy, [x, 0.306, -wheelbase], [x, 0.75, -0.53], 0.019);
     rod(body, gold, [x, 0.55, -wheelbase + 0.095], [x, 0.961, -0.428], 0.028);
     rod(
-      body,
+      lowerFork,
       black,
       [x, 0.31, -wheelbase],
       [x, 0.415, -wheelbase + 0.036],
       0.033,
     );
-    oval(body, gold, s * 0.075, 0.342, -wheelbase + 0.133, 0.023, 0.065, 0.032);
+    oval(
+      lowerFork,
+      id === 11 ? trim : gold,
+      s * 0.075,
+      0.342,
+      -wheelbase + 0.133,
+      0.023,
+      0.065,
+      0.032,
+    );
     hose(
       body,
       black,
@@ -311,21 +368,21 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     oval(body, black, s * 0.159, 0.412, 0, 0.047, 0.119, 0.13);
     ring(body, steel, s * 0.2, 0.412, 0, 0.078, 0.008);
     rod(
-      body,
+      grips,
       black,
       [s * 0.07, 0.918, -0.46],
       [s * 0.25, handle, -0.354],
       0.016,
     );
     rod(
-      body,
+      grips,
       rubber,
       [s * 0.224, handle, -0.37],
       [s * 0.343, handle, -0.343],
       0.021,
     );
     rod(
-      body,
+      grips,
       alloy,
       [s * 0.216, handle, -0.408],
       [s * 0.343, handle - 0.01, -0.411],
@@ -344,23 +401,23 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       );
   }
   rod(
-    body,
+    lowerFork,
     steel,
     [-0.103, 0.306, -wheelbase],
     [0.103, 0.306, -wheelbase],
     0.018,
   );
   rod(
-    body,
+    swing,
     steel,
     [-0.107, 0.306, wheelbase],
     [0.107, 0.306, wheelbase],
     0.019,
   );
-  ring(body, steel, -0.115, 0.306, wheelbase, 0.102, 0.008);
+  ring(swing, steel, -0.115, 0.306, wheelbase, 0.102, 0.008);
   for (let h of [-1, 1])
     rod(
-      body,
+      swing,
       black,
       [-0.115, 0.306 + 0.1 * h, wheelbase],
       [-0.115, 0.423 + h * 0.045, 0.08],
@@ -426,7 +483,11 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       0.047,
     );
   };
-  can(id === 3 || id === 6 ? 0.405 : 0.249, id === 5 ? 0.42 : 0.565);
+  if (id !== 11)
+    can(
+      id === 10 ? 0.199 : id === 3 || id === 6 ? 0.405 : 0.249,
+      id === 5 ? 0.42 : 0.565,
+    );
   if (id === 2 || id === 8) {
     rod(body, steel, [-0.134, 0.2, -0.056], [-0.22, 0.32, 0.396], 0.026, 0.064);
     rod(
@@ -449,12 +510,17 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
   }
   if (id === 4) can(0.406, 0.633);
   shell(
-    body,
+    id === 9 ? body : lowerFork,
     paint,
     [
-      [-0.956, 0.51, 0.529, 0.015],
-      [-0.838, 0.594, 0.647, 0.072],
-      [-wheelbase, 0.617, 0.661, 0.084],
+      [
+        id === 9 ? -0.972 : -0.956,
+        id === 9 ? 0.728 : 0.51,
+        id === 9 ? 0.756 : 0.529,
+        0.015,
+      ],
+      [-0.838, id === 9 ? 0.741 : 0.594, id === 9 ? 0.784 : 0.647, 0.072],
+      [-wheelbase, id === 9 ? 0.727 : 0.617, id === 9 ? 0.768 : 0.661, 0.084],
       [-0.52, 0.52, 0.591, 0.088],
       [-0.463, 0.436, 0.49, 0.072],
     ],
@@ -477,7 +543,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
   shell(body, seat, [
     [0.024, 0.765, 0.808, 0.069],
     [0.14, 0.758, 0.808, 0.154],
-    [0.317, 0.774, 0.826, 0.164],
+    [0.317, 0.774, id === 9 ? 0.875 : 0.826, id === 9 ? 0.111 : 0.164],
     [0.48, 0.821, 0.907, 0.131],
     [0.59, 0.89, 0.91, 0.045],
   ]);
@@ -701,6 +767,32 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         0.013,
       );
     }
+  } else if (id === 9) {
+    shell(body, trim, [
+      [-0.4, 0.323, 0.356, 0.091],
+      [-0.213, 0.18, 0.295, 0.196],
+      [0.102, 0.19, 0.251, 0.149],
+    ]);
+    for (let side of [-1, 1]) {
+      stripe(body, paint, side, [
+        [0.201, 0.826, -0.457],
+        [0.197, 0.701, -0.457],
+        [0.221, 0.91, -0.285],
+        [0.214, 0.568, -0.285],
+        [0.224, 0.935, -0.124],
+        [0.221, 0.731, -0.124],
+        [0.165, 0.844, 0.012],
+        [0.165, 0.781, 0.012],
+      ]);
+      stripe(body, trim, side, [
+        [0.212, 0.785, -0.451],
+        [0.207, 0.734, -0.451],
+        [0.233, 0.837, -0.286],
+        [0.229, 0.712, -0.286],
+        [0.23, 0.791, -0.125],
+        [0.23, 0.773, -0.125],
+      ]);
+    }
   } else {
     shell(body, paint, [
       [-0.733, 0.689, 0.732, 0.067],
@@ -907,6 +999,183 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       );
     }
   }
+  // Model-specific chassis, bodywork, exhausts and brake hardware.
+  if (id === 9) {
+    shell(
+      body,
+      paint,
+      [
+        [-0.68, 0.804, 0.987, 0.098],
+        [-0.644, 0.769, 1.093, 0.153],
+        [-0.542, 0.781, 1.064, 0.161],
+        [-0.496, 0.8, 0.961, 0.112],
+      ],
+      0.42,
+    );
+    box(body, black, 0, 0.927, -0.673, 0.19, 0.112, 0.024);
+    box(body, solid(0xffffda), 0, 0.934, -0.687, 0.144, 0.044, 0.008);
+  }
+  if (id === 10) {
+    box(body, carbon, 0, 0.885, 0.851, 0.231, 0.083, 0.085);
+    for (let n = -4; n <= 4; n++)
+      box(body, steel, n * 0.022, 0.887, 0.896, 0.005, 0.054, 0.012);
+  }
+  for (let side of [-1, 1]) {
+    const x = side * 0.128;
+    if (id === 9) {
+      rod(
+        lowerFork,
+        trim,
+        [x, 0.309, -wheelbase],
+        [x, 0.648, -0.602],
+        0.034,
+        0.042,
+        8,
+      );
+      rod(
+        body,
+        trim,
+        [side * 0.159, 0.431, 0.125],
+        [side * 0.151, 0.795, -0.361],
+        0.03,
+      );
+      rod(
+        body,
+        trim,
+        [side * 0.159, 0.431, 0.125],
+        [side * 0.155, 0.772, 0.034],
+        0.023,
+      );
+      rod(swing, black, [x, 0.317, wheelbase], [x, 0.503, 0.164], 0.025);
+      box(grips, trim, side * 0.302, handle, -0.43, 0.161, 0.064, 0.031);
+    }
+    if (id === 10) {
+      for (let h of [0.697, 0.751])
+        stripe(body, carbon, side, [
+          [0.202, h, -0.786],
+          [0.212, h - 0.018, -0.782],
+          [0.377, h - 0.042, -0.65],
+          [0.371, h - 0.063, -0.656],
+          [0.365, h - 0.047, -0.58],
+          [0.338, h - 0.064, -0.58],
+          [0.233, h, -0.472],
+          [0.235, h - 0.011, -0.47],
+        ]);
+      rod(
+        swing,
+        alloy,
+        [x, 0.314, wheelbase],
+        [x, 0.57, 0.143],
+        0.027,
+        0.046,
+        8,
+      );
+      rod(swing, alloy, [x, 0.394, 0.463], [x, 0.491, 0.385], 0.021);
+      hose(
+        body,
+        steel,
+        0.038,
+        [side * 0.145, 0.54, 0.224],
+        [side * 0.197, 0.721, -0.08],
+        [side * 0.163, 0.853, -0.361],
+      );
+    }
+    if (id === 11) {
+      stripe(body, carbon, side, [
+        [0.246, 0.868, -0.681],
+        [0.244, 0.812, -0.685],
+        [0.275, 0.841, -0.576],
+        [0.272, 0.682, -0.572],
+        [0.279, 0.763, -0.405],
+        [0.269, 0.581, -0.414],
+        [0.236, 0.65, -0.292],
+        [0.227, 0.587, -0.302],
+      ]);
+      for (let j = 0; j < 4; j++)
+        rod(
+          body,
+          steel,
+          [side * 0.274, 0.718 + j * 0.029, -0.571],
+          [side * 0.28, 0.671 + j * 0.024, -0.451],
+          0.005,
+        );
+      rod(
+        swing,
+        carbon,
+        [x, 0.307, wheelbase],
+        [x, 0.414, 0.108],
+        0.042,
+        0.082,
+        7,
+      );
+      rod(body, carbon, [x, 0.447, 0.28], [x, 0.755, 0.5], 0.038);
+      hose(
+        body,
+        steel,
+        0.032,
+        [x, 0.226, 0.138],
+        [x, 0.383, 0.293],
+        [x, 0.655, 0.407],
+        [side * 0.069, 0.726, 0.589],
+      );
+      rod(
+        body,
+        alloy,
+        [side * 0.073, 0.724, 0.493],
+        [side * 0.075, 0.806, 0.808],
+        0.049,
+        0.063,
+      );
+      rod(
+        body,
+        black,
+        [side * 0.075, 0.807, 0.809],
+        [side * 0.075, 0.81, 0.823],
+        0.052,
+      );
+      for (let j = 0; j < 6; j++)
+        rod(
+          body,
+          gold,
+          [side * 0.075, 0.749 + j * 0.008, 0.609 + j * 0.03],
+          [side * 0.075, 0.75 + j * 0.008, 0.616 + j * 0.03],
+          0.059,
+        );
+    }
+    if (id >= 9)
+      for (let j = 0; j < 3; j++)
+        oval(
+          lowerFork,
+          id === 9 ? steel : id === 10 ? trim : gold,
+          side * 0.093,
+          0.315 + j * 0.026,
+          -wheelbase + 0.136,
+          0.018,
+          0.019,
+          0.022,
+        );
+    if (detail) {
+      for (let j = 0; j < 6; j++)
+        rod(
+          body,
+          alloy,
+          [side * 0.186, 0.421 + j * 0.027, 0.148],
+          [side * 0.193, 0.424 + j * 0.027, 0.199],
+          0.004,
+        );
+      hose(
+        body,
+        trim,
+        0.005,
+        [side * 0.151, 0.821, 0.357],
+        [side * 0.164, 0.915, 0.558],
+        [side * 0.11, 0.96, tail - 0.088],
+      );
+    }
+  }
+  batch(grips);
+  batch(swing);
+  batch(lowerFork);
   batch(body);
   let torso,
     helmet,
@@ -1011,10 +1280,11 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
           0.028,
         );
       batch(elbow);
+      const shoe = group(joint);
       const ankle = V(s * 0.222, 0.476 - pegDrop, 0.205);
-      oval(joint, boot, s * 0.225, 0.456 - pegDrop, 0.149, 0.068, 0.059, 0.133);
+      oval(shoe, boot, s * 0.225, 0.456 - pegDrop, 0.149, 0.068, 0.059, 0.133);
       oval(
-        joint,
+        shoe,
         carbon,
         s * 0.228,
         0.419 - pegDrop,
@@ -1023,7 +1293,8 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         0.022,
         0.131,
       );
-      oval(joint, trim, s * 0.268, 0.473 - pegDrop, 0.192, 0.018, 0.033, 0.055);
+      oval(shoe, trim, s * 0.268, 0.473 - pegDrop, 0.192, 0.018, 0.033, 0.055);
+      batch(shoe);
       const limb = (mat, a, b) =>
         rod(joint, mat, [0, 0, 0], [0, 1, 0], a, b, 14);
       const upper = limb(suit, 0.09, 0.069),
@@ -1039,6 +1310,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
         thigh,
         shin,
         ankle,
+        shoe,
         knee,
         elbow,
         hand,
@@ -1159,6 +1431,26 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
       oval(helmet, alloy, side * 0.144, 0, 0.006, 0.009, 0.014, 0.014);
     }
     oval(helmet, carbon, 0, 0.032, 0.164, 0.083, 0.015, 0.026);
+    // Ribbed leather, shoulder edge binding and a flexible spine protector.
+    for (let side of [-1, 1]) {
+      for (let j = 0; j < 6; j++)
+        hose(
+          torso,
+          black,
+          0.005,
+          [side * 0.081, 0.095 + j * 0.014, 0.109 - j * 0.012],
+          [side * 0.134, 0.119 + j * 0.014, 0.048 - j * 0.012],
+          [side * 0.159, 0.12 + j * 0.014, 0.008 - j * 0.012],
+        );
+      hose(
+        torso,
+        alloy,
+        0.004,
+        [side * 0.077, 0.316, -0.062],
+        [side * 0.086, 0.39, -0.16],
+        [side * 0.099, 0.434, -0.237],
+      );
+    }
     batch(torso);
     batch(helmet);
   }
@@ -1175,23 +1467,56 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
     lean,
     body,
     wheels,
+    wear,
+    bars,
+    grips,
     torso,
     arms,
     lamp,
     update(p, roll) {
       lean.rotation.z = -p.lean;
-      body.position.y = -p.fork * 0.54 - (p.compression || 0) * 0.012;
-      body.rotation.x = -p.fork * 0.68 + (p.compression || 0) * 0.016;
-      // Small front lift as the Gale loads its rear suspension out of a slow bend.
-      const lift =
-        id === 8
-          ? Math.max(0, (p.compression || 0) - 0.72) *
-            Math.min(1, (p.v || 0) / 6) *
-            0.125
-          : 0;
-      wheels[0].position.y = 0.306 + lift;
-      body.position.y += lift * 0.5;
-      body.rotation.x += lift / b.base;
+      const lift = p.lift || 0,
+        front = (p.frontHeight || 0) + lift,
+        rear = p.rearHeight || 0,
+        shock = p.shock || 0;
+      // Tyre centre displacement compensates for the rounded tyre leaning across the contact patch.
+      const footprint =
+        Math.hypot(
+          0.047 * Math.cos(p.lean),
+          b.rear * 0.0005 * Math.sin(p.lean),
+        ) -
+        0.047 * Math.cos(p.lean);
+      lean.position.y = footprint;
+      body.position.y = (front + rear - p.fork - shock) * 0.5;
+      body.rotation.x = (front - rear - p.fork + shock) / b.base;
+      const steering = -(p.steering || 0);
+      bars.rotation.y = steering;
+      steerHead.rotation.y = steering;
+      steerHead.position.y = front;
+      swing.rotation.x = shock / (wheelbase - 0.115);
+      swing.position.y = rear + swing.rotation.x * wheelbase;
+      wheels[0].position.y =
+        0.306 +
+        front +
+        (Math.hypot(
+          0.047 * Math.cos(p.lean),
+          b.front * 0.0005 * Math.sin(p.lean),
+        ) -
+          Math.hypot(
+            0.047 * Math.cos(p.lean),
+            b.rear * 0.0005 * Math.sin(p.lean),
+          )) /
+          Math.cos(p.lean);
+      wheels[1].position.y = 0.306 + rear;
+      wheels[0].rotation.order = "YXZ";
+      wheels[0].rotation.y = steering;
+      if (p.impact)
+        wear.value.set(
+          p.impact.left,
+          p.impact.right,
+          p.impact.nose,
+          p.impact.tail,
+        );
       for (let w of wheels) w.rotation.x = -roll;
       lamp.color.set(p.brake ? 0xff7452 : 0xed1514);
       if (torso) {
@@ -1199,20 +1524,36 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
           bank = p.lean,
           load = p.compression || 0;
         torso.rotation.x =
-          (exposed ? -0.21 : id === 7 ? -0.115 : -0.046) +
-          tuck * 0.284 -
-          p.fork * 2.3;
+          (id === 9
+            ? 0.305
+            : id === 11
+              ? -0.067
+              : exposed
+                ? 0.19
+                : id === 7
+                  ? 0.09
+                  : 0.022) +
+          -tuck * (id === 9 ? 0.24 : 0.167) +
+          p.fork * 1.3;
         torso.rotation.z = -bank * 0.105;
         torso.position.set(
           bank * 0.084,
           0.898 + body.position.y,
-          0.246 - tuck * 0.044,
+          0.246 - tuck * 0.044 - p.fork * 0.65 + load * 0.019,
         );
-        helmet.rotation.x = -torso.rotation.x * 0.88;
+        helmet.rotation.x =
+          -torso.rotation.x * 0.88 +
+          (p.calm ? 0 : Math.sin(roll * 0.32) * 0.012 + shock * 0.44);
         helmet.rotation.z = bank * 0.53;
         helmet.rotation.y = -bank * 0.36;
         torso.updateMatrix();
         body.updateMatrix();
+        bars.updateMatrix();
+        grips.updateMatrix();
+        const gripTransform = body.matrix
+          .clone()
+          .multiply(bars.matrix)
+          .multiply(grips.matrix);
         for (const a of arms) {
           const s = a.s,
             inside = Math.max(0, s * bank);
@@ -1220,7 +1561,7 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
             torso.matrix,
           );
           const palm = V(s * 0.281, handle + 0.016, -0.35).applyMatrix4(
-            body.matrix,
+            gripTransform,
           );
           const joint = shoulder
             .clone()
@@ -1253,7 +1594,9 @@ export function motorcycle(id, kit = {}, withRider = true, detail = true) {
           );
           a.knee.position.copy(knee);
           connect(a.thigh, hip, knee);
-          connect(a.shin, a.ankle, knee);
+          a.shoe.position.copy(body.position);
+          a.shoe.rotation.x = body.rotation.x;
+          connect(a.shin, a.ankle.clone().applyMatrix4(body.matrix), knee);
           connect(
             a.stripe,
             hip.clone().add(V(s * 0.103, 0.012, 0.014)),

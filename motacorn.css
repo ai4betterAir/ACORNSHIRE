@@ -952,3 +952,215 @@ nav button {
     padding: 4px;
   }
 }
+#angles,
+#spec,
+#return,
+.gallery header,
+.gallery #entry,
+.gallery #tools [data-action="walk"],
+.inspecting #tools,
+.inspecting #prev,
+.inspecting #next {
+  display: none;
+}
+#home.gallery {
+  display: block;
+  padding: 0;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    #53696b 0%,
+    #172d35 44%,
+    #061018 83%
+  );
+  min-height: 100dvh;
+}
+.gallery #display {
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+}
+.gallery #title {
+  top: 4%;
+  left: 4%;
+}
+.gallery #bikeTag {
+  letter-spacing: 2px;
+}
+.gallery #spec {
+  display: block;
+  color: #c5dadd;
+  font-size: 14px;
+  margin-top: 8px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.gallery #turn {
+  inset: 10% 0 14%;
+}
+.gallery #return {
+  display: block;
+  position: absolute;
+  right: 4%;
+  top: 4%;
+  z-index: 3;
+  background: #183037;
+  color: var(--mint);
+}
+.gallery #angles {
+  display: flex;
+  gap: 5px;
+  position: absolute;
+  justify-content: center;
+  left: 0;
+  right: 0;
+  bottom: max(9%, 68px);
+  z-index: 2;
+}
+.gallery #angles button {
+  background: #07171ecc;
+  min-width: 44px;
+}
+.gallery #tools {
+  bottom: max(2%, 12px);
+}
+.gallery #prev {
+  left: 4%;
+}
+.gallery #next {
+  right: 4%;
+}
+#beads {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#beads i {
+  position: absolute;
+  border-radius: 52% 42% 48% 42%;
+  box-shadow:
+    inset 1px 1.5px 1px #fff9,
+    inset -1px -2px 2px #001022aa,
+    0 1px 2px #00101f55;
+  background: radial-gradient(ellipse at 45% 80%, #ffe6cbbb, transparent 42%);
+  backdrop-filter: blur(1.6px);
+}
+#damage,
+#data,
+#cluster {
+  padding: 6px 10px;
+  left: var(--gap);
+  top: 124px;
+  background: #03171fde;
+  color: #edf7fd;
+  border-radius: 9px;
+  pointer-events: none;
+  font:
+    700 12px/1.45 Nunito,
+    sans-serif;
+}
+#damage {
+  background:
+    linear-gradient(90deg, #c64920 var(--wear), transparent var(--wear))
+      bottom/100% 3px no-repeat,
+    #041522d9;
+}
+#data {
+  top: 161px;
+  white-space: pre-line;
+}
+#fade {
+  pointer-events: none;
+  inset: 0;
+  opacity: 0;
+  background: #031019;
+  transition: opacity 0.15s;
+}
+#cluster {
+  position: absolute;
+  top: auto;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  border-bottom: 3px solid var(--trim);
+  font: 700 12px monospace;
+  white-space: nowrap;
+}
+#cluster.cluster9 {
+  background: #ffa64e;
+  color: #182329;
+  border-radius: 3px;
+}
+#cluster.cluster10 {
+  background: #152855;
+  letter-spacing: 1px;
+}
+#cluster.cluster11 {
+  border-radius: 0;
+  background: #47091c;
+  box-shadow: inset 3px 0 var(--trim);
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #damage {
+    top: 129px;
+    font-size: 10px;
+  }
+  #data {
+    top: 165px;
+    font-size: 10px;
+  }
+  #cluster {
+    bottom: clamp(90px, 15%, 145px);
+    font-size: 10px;
+    padding: 4px;
+  }
+  .gallery #angles button {
+    min-width: 35px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .gallery #bikeTag {
+    font-size: 10px;
+    letter-spacing: 0.7px;
+  }
+  .gallery #spec {
+    font-size: 11px;
+    max-width: 90vw;
+  }
+  .gallery #return {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .gallery #bikeName {
+    font-size: clamp(26px, 8vw, 38px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .gallery #angles {
+    left: auto;
+    right: 3%;
+    bottom: 4%;
+  }
+  .gallery #tools {
+    right: auto;
+    left: 3%;
+    bottom: 4%;
+  }
+  .gallery #turn {
+    inset: 7% 0 12%;
+  }
+  .gallery #spec {
+    font-size: 9px;
+    max-width: 175px;
+  }
+  #damage {
+    top: 85px;
+    left: auto;
+    right: calc(var(--gap) + 95px);
+  }
+  #data {
+    top: 121px;
+  }
+  #cluster {
+    bottom: 76px;
+  }
+}

@@ -1,3 +1,5 @@
+import { landscapeDetails } from "./surroundings.js";
+import { optics, distantBike } from "./optics.js";
 import * as T from "three";
 import {
   V,
@@ -13,8 +15,11 @@ import {
 } from "./bike.js";
 import { bikes } from "./model.js";
 export function dispose(scene) {
+  scene.userData.release?.();
   const set = new Set([scene.environment]);
   scene.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.isLight) o.shadow?.dispose();
     if (o.material) {
       set.add(o.material.map);
       set.add(o.material);
@@ -40,6 +45,7 @@ function light(s, power = 1) {
   const rim = new T.DirectionalLight(0xc7ecff, 1.35 * power);
   rim.position.set(4, 3, 5);
   s.add(rim);
+  return key;
 }
 function shadow(parent) {
   let map = canvas(128, 128, (c) => {
@@ -106,25 +112,25 @@ export function studio() {
   let bike;
   return {
     s,
-    set(id, kit, rider = false) {
+    set(id, kit, rider = false, impact = null) {
       if (bike) {
         s.remove(bike.root);
         dispose(bike.root);
       }
       bike = motorcycle(id, kit, rider);
-      if (rider) bike.update({ lean: 0, fork: 0, posture: 0 }, 0);
+      bike.update({ lean: 0, fork: 0, posture: 0, impact }, 0);
       s.add(bike.root);
     },
-    view(cam, angle) {
+    view(cam, angle, zoom = 1, tilt = 0.202) {
       cam.fov = 30;
       cam.updateProjectionMatrix();
-      let r = Math.max(bike.torso ? 3.62 : 2.96, 5.18 / cam.aspect);
+      let r = Math.max(bike.torso ? 3.76 : 2.96, 5.18 / cam.aspect) / zoom;
       cam.position.set(
         r * Math.sin(angle),
-        0.59 + r * 0.202,
+        0.59 + r * tilt,
         -r * Math.cos(angle),
       );
-      cam.lookAt(0, bike.torso ? 0.755 : 0.56, 0);
+      cam.lookAt(0, bike.torso ? 0.797 : 0.56, 0);
     },
   };
 }
@@ -160,7 +166,7 @@ export async function landscape(g, kit) {
     ["villa", "lodge", "workshop", "warehouse"][id],
   ];
   let loader = new T.TextureLoader();
-  const [sky, road, stone, grass, tree, bush, building] = await Promise.all(
+  const loaded = await Promise.allSettled(
     keys.map(async (name) => {
       let tex = await loader.loadAsync("art/gp-" + name + ".webp");
       tex.colorSpace = T.SRGBColorSpace;
@@ -169,7 +175,16 @@ export async function landscape(g, kit) {
       return tex;
     }),
   );
-  const panorama = canvas(3072, 1536, (c) => {
+  if (loaded.some((a) => a.status === "rejected")) {
+    for (let a of loaded) a.value?.dispose();
+    throw Error("Missing circuit artwork");
+  }
+  const [sky, road, stone, grass, tree, bush, building] = loaded.map(
+    (a) => a.value,
+  );
+  const factor = g.config.quality === "Low" ? 0.5 : 1;
+  const panorama = canvas(3072 * factor, 1536 * factor, (c) => {
+    c.scale(factor, factor);
     const grad = c.createLinearGradient(0, 300, 0, 1000);
     grad.addColorStop(0, night ? "#030615" : dusk ? "#473553" : "#207cc8");
     grad.addColorStop(0.71, night ? "#233252" : dusk ? "#ffa056" : "#8acbe3");
@@ -181,7 +196,9 @@ export async function landscape(g, kit) {
         768 -
         h *
           (route >= 4
-            ? [0.847, 0.89, 0.88, 0.812][id]
+            ? (route >= 8
+                ? [0.774, 0.88, 0.845, 0.779]
+                : [0.847, 0.89, 0.88, 0.812])[id]
             : [0.625, 0.7, 0.705, 0.64][id]);
     for (let i = 0; i < 2; i++) {
       c.save();
@@ -191,7 +208,9 @@ export async function landscape(g, kit) {
       }
       if (night && id !== 3) c.filter = "brightness(35%) saturate(80%)";
       if (dusk && id !== 2) c.filter = "sepia(46%) brightness(89%)";
-      if (route >= 4)
+      if (route === 10)
+        c.drawImage(sky.image, 0, 630, sky.image.width, 269, 0, y, 1536, h);
+      else if (route >= 4)
         c.drawImage(
           sky.image,
           0,
@@ -233,35 +252,28 @@ export async function landscape(g, kit) {
   });
   scene.environment.mapping = T.EquirectangularReflectionMapping;
   scene.environmentIntensity = night ? 1.38 : 1;
-  light(scene, night ? 0.62 : dusk ? 0.82 : 1);
+  const keyLight = light(scene, night ? 0.62 : dusk ? 0.82 : 1);
+  const quality = g.config.quality || "Balanced",
+    realShadow = quality === "High" && !g.config.twin;
+  if (realShadow) {
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    Object.assign(keyLight.shadow.camera, {
+      left: -13,
+      right: 13,
+      top: 13,
+      bottom: -13,
+      near: 0.5,
+      far: 72,
+    });
+    keyLight.shadow.camera.updateProjectionMatrix();
+    keyLight.shadow.bias = -0.00043;
+    keyLight.shadow.normalBias = 0.019;
+    scene.add(keyLight.target);
+  }
   const scenery = group(scene);
   const asphalt = metal(0xffffff, 0.03, 0.84);
   asphalt.map = road;
-  // Perturb the reflected skyline with the same grain that appears on the asphalt.
-  const wetness = { value: 0 };
-  asphalt.onBeforeCompile = (shader) => {
-    shader.uniforms.coatWet = wetness;
-    shader.uniforms.coastSky = { value: panorama };
-    shader.fragmentShader =
-      "uniform sampler2D coastSky; uniform float coatWet;\n" +
-      shader.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        `
- if(coatWet>0.0){
-  vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-  vec2 uv=equirectUv(ray);
-  float grain=texture2D(map,vMapUv*vec2(.8,3.1)).r;
-  uv+=vec2(.03,.08)*(grain-.21);
-  vec3 env=texture2D(coastSky,uv).rgb;
-  float fresnel=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.);
-  float streak=pow(max(0.,1.-abs(abs(vMapUv.x-1.)-.84)*5.),4.);
-  float pools=pow(max(0.,cos(vMapUv.y*1.178)),6.);
-  outgoingLight=mix(outgoingLight*.71,env,.12+.51*fresnel)+vec3(1.,.72,.39)*streak*pools*(.11+grain);
- }
- #include <opaque_fragment>`,
-      );
-  };
-
   const ground = new T.MeshBasicMaterial({
     color: [0x8d9976, 0x5d873d, 0xdf955d, 0x484850][id],
     side: T.DoubleSide,
@@ -292,9 +304,10 @@ export async function landscape(g, kit) {
     geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    mesh(scene, geo, m);
+    return mesh(scene, geo, m);
   }
-  band(-w, w, 0, 0, asphalt, 2, 6);
+  const surface = band(-w, w, 0, 0, asphalt, 2, 6);
+  surface.receiveShadow = realShadow;
   let white = metal(0xfffbef, 0),
     red = metal(0xe2482a, 0.1),
     iron = metal(0x4a5055),
@@ -375,6 +388,14 @@ export async function landscape(g, kit) {
         let o = sign(d, s * (w + 0.945), 0.34, 3.12, 0.56, panel);
         o.rotateY((-s * PI) / 2);
       }
+      if (t.service && Math.abs(t.service - d) < 44) continue;
+      if (
+        (route === 11 && (s < 0 || d < 248)) ||
+        (route === 10 && d < 560) ||
+        (route === 8 && d < 380) ||
+        (route === 9 && d < 295)
+      )
+        continue;
       if (route === 4 && d < 345) continue;
       if (id === 0 && s < 0 && d < L * 0.48) {
         if (d % 16 === 0) sign(d, -w - 3, 0.47, 2.1, 1.57, trees[1]);
@@ -383,7 +404,7 @@ export async function landscape(g, kit) {
       if ((id === 3 || d % 112 === 0) && d % 24 === 0) {
         let h = (id === 3 ? 8 : 5) + rand(n) * 5;
         block(d, s * (w + 14), h / 2 - 1, 9, h, 16, facade);
-      } else {
+      } else if (d % 24 === 0) {
         const low = rand(n) > 0.58,
           h = low ? 1.45 + rand(n + 4) : 4 + rand(n + 4) * 6,
           x = s * (w + (low ? 2.8 : 5) + rand(n + 9) * 4);
@@ -642,6 +663,30 @@ export async function landscape(g, kit) {
         textMat("HAIRPIN", "#ffda4b", "#0b1728"),
       );
   }
+  const environment = landscapeDetails({
+    scene,
+    scenery,
+    t,
+    night,
+    dusk,
+    block,
+    span,
+    place,
+    sign,
+    textMat,
+    trees,
+    rand,
+    iron,
+    pearl,
+    wall,
+    amber,
+    navy,
+    warm,
+    cyan,
+    led,
+    canvas,
+    quality,
+  });
   batch(scenery);
   const cockpit = group(scene),
     chrome = metal(0x9ca6a9, 0.85, 0.24),
@@ -717,6 +762,29 @@ export async function landscape(g, kit) {
   rod(cockpit, dash, [0.296, 0.21, -0.071], [0.296, 0.223, -0.073], 0.043);
   box(cockpit, dash, 0, 0.044, -0.094, 0.344, 0.211, 0.081).rotation.x = -0.32;
   box(cockpit, iron, 0, 0.152, -0.141, 0.339, 0.014, 0.044);
+  if (g.config.rearCamera && realShadow) {
+    box(cockpit, dash, 0, 0.208, -0.096, 0.257, 0.093, 0.022);
+    for (const s of [-1, 1])
+      rod(
+        cockpit,
+        iron,
+        [s * 0.088, 0.168, -0.099],
+        [s * 0.106, 0.152, -0.133],
+        0.008,
+      );
+  }
+  const trimDash = metal(bikes[g.p.b].accent);
+  for (let i of [-1, 1]) {
+    box(cockpit, trimDash, i * 0.162, 0.068, -0.061, 0.008, 0.106, 0.012);
+    for (let j = 0; j < 4; j++)
+      rod(
+        cockpit,
+        iron,
+        [i * (0.35 + 0.021 * j), 0.122, 0.084],
+        [i * (0.35 + 0.021 * j), 0.149, 0.074],
+        0.009,
+      );
+  }
   const lamps = Array.from({ length: 13 }, (_, j) =>
     box(scene, (j < 9 ? cyan : warm).clone(), 0, 0, 0, 0.017, 0.006, 0.005),
   );
@@ -730,8 +798,19 @@ export async function landscape(g, kit) {
           ? { paint: ["", "#d76218", "#205dde", "#c63140"][i] }
           : kit,
       true,
-      !i || g.config.twin,
+      (i === 0 || g.config.twin) && quality !== "Low",
     );
+    if (realShadow)
+      model.root.traverse((o) => {
+        if (o.isMesh) o.castShadow = true;
+      });
+    if (i && !g.config.twin) {
+      model.simple = distantBike(
+        model.root,
+        ["", 0xd76218, 0x205dde, 0xc63140][i],
+      );
+      model.simple.visible = false;
+    }
     shadow(model.root);
     scene.add(model.root);
     return model;
@@ -754,6 +833,15 @@ export async function landscape(g, kit) {
     }),
   );
   scene.add(rain);
+  const opticsPass = optics(scene, g, surface, asphalt, panorama, {
+    cockpit,
+    lamps,
+    racers,
+    dome,
+    rain,
+  });
+  scene.userData.release = opticsPass.dispose;
+  const wetness = opticsPass.coatWet;
   function weather(mode) {
     let wet = mode === "Rain",
       fog = mode === "Fog",
@@ -777,7 +865,16 @@ export async function landscape(g, kit) {
   return {
     scene,
     weather,
+    prepass: opticsPass.prepass,
+    plants: environment.plants,
     draw(cam, view, alpha, stable, player = 0) {
+      environment.update(g.ticks / 60, stable);
+      const focus = g.riders[player];
+      if (realShadow) {
+        const p = t.sample(focus.d + 4).p;
+        keyLight.target.position.copy(p);
+        keyLight.position.copy(p).add(V(-14, dusk ? 10 : 24, 11));
+      }
       for (let [i, o] of racers.entries()) {
         const a = g.riders[i],
           d = T.MathUtils.lerp(a.prevD, a.d, alpha),
@@ -785,12 +882,23 @@ export async function landscape(g, kit) {
           x = T.MathUtils.lerp(a.prevX, a.x, alpha);
         o.root.position.copy(loc.p).addScaledVector(loc.x, x);
         o.root.quaternion.copy(loc.q);
-        o.root.rotateY(-a.lat * 0.019);
-        o.update(
-          { ...a, lean: T.MathUtils.lerp(a.prevLean, a.lean, alpha) },
-          a.roll,
-        );
-        o.root.visible = i !== player ? !a.done : view < 2;
+        o.root.rotateY(-a.lat * 0.019 - Math.sign(a.lean) * a.slip * 0.32);
+        if (o.simple) {
+          o.simple.visible =
+            Math.abs(a.d - focus.d) > (quality === "Low" ? 24 : 52);
+          o.lean.visible = !o.simple.visible;
+          o.simple.rotation.z = -a.lean;
+        }
+        if (o.lean.visible)
+          o.update(
+            {
+              ...a,
+              calm: stable,
+              lean: T.MathUtils.lerp(a.prevLean, a.lean, alpha),
+            },
+            a.roll,
+          );
+        o.root.visible = i !== player ? !a.done && !a.fade : view < 2;
         if (i !== player) continue;
         const portrait = cam.aspect < 0.86,
           near = view > 1;
@@ -800,8 +908,8 @@ export async function landscape(g, kit) {
               : -0.78
             : view === 0
               ? portrait
-                ? 4.65
-                : 4.19
+                ? 4.37
+                : 3.91
               : 5.15,
           height = near
             ? view === 3
@@ -810,13 +918,22 @@ export async function landscape(g, kit) {
             : view === 0
               ? 1.62
               : 2.15;
+        if (view === 3)
+          height +=
+            a.shock * 0.49 -
+            a.fork * 0.34 -
+            a.posture * 0.117 +
+            (stable ? 0 : Math.sin(a.roll * 0.5) * 0.006);
         cam.fov = (portrait ? 74 : 60) + (stable ? 0 : a.v * 0.1);
         cam.updateProjectionMatrix();
         cam.position
           .copy(o.root.position)
           .addScaledVector(loc.f, -back)
           .addScaledVector(loc.y, height)
-          .addScaledVector(loc.x, view === 1 ? 1.65 : near ? a.lean * 0.52 : 0);
+          .addScaledVector(
+            loc.x,
+            view === 1 ? (x > w - 2 ? -1.65 : 1.65) : near ? a.lean * 0.52 : 0,
+          );
         let look = t
           .at(d + (near ? 10 : 8))
           .p.addScaledVector(loc.x, x * 0.85)
@@ -833,7 +950,8 @@ export async function landscape(g, kit) {
           cockpit.translateZ(-0.78);
           cockpit.translateY(-0.78 * half + 0.039);
           cockpit.scale.setScalar(Math.min(1.16, cam.aspect * half * 1.23));
-          cockpit.rotateZ(-a.lean * 0.08);
+          cockpit.rotateZ(stable ? 0 : -a.lean * 0.08);
+          cockpit.rotateY(-a.steering * 0.51);
           cockpit.updateMatrixWorld();
           lamps.forEach((o, j) => {
             o.position
@@ -853,7 +971,7 @@ export async function landscape(g, kit) {
         dome.position.copy(cam.position);
         rain.position.copy(cam.position);
         rain.quaternion.copy(cam.quaternion);
-        rain.translateY(1 - (g.ticks % 10) * 0.21);
+        rain.translateY(stable ? 0 : 1 - (g.ticks % 10) * 0.21);
       }
     },
   };

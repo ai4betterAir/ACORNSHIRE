@@ -8,8 +8,8 @@
     />
     <meta name="theme-color" content="#081419" />
     <title>Motacorn • Acorn Shire</title>
-    <link rel="stylesheet" href="motacorn.css?v=8" />
-    <script defer src="motacorn.js?v=8"></script>
+    <link rel="stylesheet" href="motacorn.css?v=13" />
+    <script defer src="motacorn.js?v=13"></script>
   </head>
   <body>
     <canvas id="world" aria-label="3D motorcycle preview and race"></canvas>
@@ -36,12 +36,23 @@
         <div id="title">
           <small id="bikeTag"></small>
           <h1 id="bikeName"></h1>
+          <p id="spec"></p>
         </div>
         <div id="turn" aria-label="Drag to rotate motorcycle"></div>
         <button id="prev" aria-label="Previous motorcycle">‹</button
         ><button id="next" aria-label="Next motorcycle">›</button>
+        <button id="return" data-action="walk">Paddock</button>
+        <div id="angles">
+          <button data-action="side0">Front</button
+          ><button data-action="side1">Left</button
+          ><button data-action="side2">Rear</button
+          ><button data-action="side3">Right</button
+          ><button data-action="side4">¾</button
+          ><button data-action="wider" aria-label="Zoom out">−</button
+          ><button data-action="closer" aria-label="Zoom in">+</button>
+        </div>
         <div id="tools">
-          <button data-action="rotate">↻ Rotate</button
+          <button data-action="walk">Walkaround</button
           ><button id="riderToggle">Rider</button
           ><button data-action="kit">Fit Kit</button
           ><button data-action="bikes">Bike Bench</button>
@@ -75,7 +86,10 @@
       </div>
       <canvas id="map" width="240" height="160"></canvas>
       <div id="signal"></div>
-      <div id="visor" hidden></div>
+      <div id="visor" hidden><span id="beads"></span><b id="cluster"></b></div>
+      <div id="damage"></div>
+      <div id="data" hidden></div>
+      <div id="fade"></div>
       <div id="dial">
         <i id="rev"></i><span id="speed"></span><small>KM/H</small
         ><em id="gear"></em>

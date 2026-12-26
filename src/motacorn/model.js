@@ -117,6 +117,45 @@ export const bikes = [
     "#d8a658",
     "Strong corner exits",
   ],
+  [
+    "Flint 690",
+    "Single",
+    154,
+    1430,
+    55,
+    8500,
+    120,
+    160,
+    "#ebece5",
+    "#fc5819",
+    "Long travel • quick steering",
+  ],
+  [
+    "Ravel 1000",
+    "Inline four",
+    198,
+    1465,
+    149,
+    13500,
+    120,
+    200,
+    "#12245c",
+    "#47bada",
+    "Stable at speed",
+  ],
+  [
+    "Diadem V4",
+    "V4",
+    190,
+    1440,
+    157,
+    14200,
+    120,
+    200,
+    "#94182b",
+    "#ffc369",
+    "Close ratios • rapid drive",
+  ],
 ].map(
   (
     [name, engine, mass, base, kw, rpm, front, rear, paint, accent, trait],
@@ -133,8 +172,10 @@ export const bikes = [
     paint,
     accent,
     trait,
-    max: [47, 54, 72, 59, 61, 66, 71, 74, 76][i],
-    cyl: [1, 2, 3, 4, 2, 2, 4, 3, 2][i],
+    id: "B" + String(i + 1).padStart(2, "0"),
+    rearCamera: [2, 6, 7, 8, 10, 11].includes(i),
+    max: [47, 54, 72, 59, 61, 66, 71, 74, 76, 56, 86, 89][i],
+    cyl: [1, 2, 3, 4, 2, 2, 4, 3, 2, 1, 4, 4][i],
   }),
 );
 export const routes = [
@@ -349,7 +390,129 @@ export const routes = [
       [0, 0, 46],
     ],
   ],
-].map(([name, length, width, time, tag, sky, points]) => ({
+  [
+    "Pearlcut Cove",
+    1950,
+    11.8,
+    "Day",
+    "Limestone tunnel",
+    "expanse",
+    [
+      [0, 0, 0],
+      [0, 1, -110],
+      [25, 6, -176],
+      [130, 9, -239],
+      [142, 7, -317],
+      [85, 4, -372],
+      [119, 3, -462],
+      [261, 2, -474],
+      [352, 10, -396],
+      [314, 16, -299],
+      [227, 17, -209],
+      [266, 11, -117],
+      [393, 8, -96],
+      [410, 5, -4],
+      [318, 4, 22],
+      [227, 3, -55],
+      [115, 3, -23],
+      [109, 1, 93],
+      [27, 0, 98],
+      [0, 0, 42],
+    ],
+  ],
+  [
+    "Maple Kilns",
+    2160,
+    11.6,
+    "Day",
+    "Pottery village",
+    "expanse",
+    [
+      [0, 0, 0],
+      [0, 3, -95],
+      [-67, 10, -179],
+      [0, 18, -275],
+      [82, 25, -240],
+      [170, 30, -336],
+      [291, 35, -348],
+      [323, 37, -257],
+      [192, 34, -169],
+      [166, 29, -93],
+      [245, 19, -38],
+      [360, 14, -104],
+      [443, 11, -35],
+      [397, 6, 112],
+      [273, 5, 155],
+      [228, 2, 68],
+      [139, 2, 23],
+      [94, 0, 139],
+      [15, 0, 111],
+      [0, 0, 40],
+    ],
+  ],
+  [
+    "Solar Basin",
+    2290,
+    13.6,
+    "Dusk",
+    "Solar straight",
+    "expanse",
+    [
+      [0, 0, 0],
+      [0, 0, -210],
+      [0, 0, -445],
+      [0, 0, -560],
+      [0, 0, -605],
+      [14, 0, -642],
+      [38, 0, -661],
+      [144, 2, -683],
+      [213, 4, -604],
+      [200, 9, -446],
+      [311, 12, -343],
+      [312, 9, -211],
+      [234, 6, -149],
+      [146, 5, -202],
+      [92, 4, -127],
+      [188, 3, -32],
+      [255, 0, 78],
+      [178, 0, 146],
+      [34, 0, 103],
+      [0, 0, 38],
+    ],
+  ],
+  [
+    "Stormglass Port",
+    2460,
+    12.4,
+    "Night",
+    "Ferry terminal",
+    "expanse",
+    [
+      [0, 0, 0],
+      [0, 0, -116],
+      [74, 1, -238],
+      [226, 1, -291],
+      [270, 3, -411],
+      [186, 2, -473],
+      [69, 0, -417],
+      [-33, 0, -510],
+      [-142, 0, -435],
+      [-106, 2, -309],
+      [-207, 4, -200],
+      [-331, 1, -229],
+      [-383, 0, -104],
+      [-279, 0, -35],
+      [-133, 1, -92],
+      [-83, 2, 9],
+      [-167, 3, 133],
+      [-92, 0, 229],
+      [19, 0, 162],
+      [0, 0, 66],
+    ],
+  ],
+].map(([name, length, width, time, tag, sky, points], i) => ({
+  code: "T" + String(i + 1).padStart(2, "0"),
+  service: [486, 218, 1680, 336][i - 8],
   name,
   length,
   width,
@@ -628,7 +791,7 @@ export function circuit(id) {
       q = new Quaternion().setFromRotationMatrix(
         new Matrix4().makeBasis(x, y, f.clone().negate()),
       );
-    return { p, f, x, y, q, k };
+    return { p, f, x, y, q, k, bank };
   });
   function at(d) {
     const a = wrap(d),
@@ -641,8 +804,8 @@ export function circuit(id) {
   const sample = (d) => samples[Math.floor(wrap(d))];
   // Select one run-out per quarter after the local curvature peak.
   const zones = Array.from({ length: 4 }, (_, i) => {
-    const from = Math.round((L * (i + 0.1)) / 4),
-      end = Math.round((L * (i + 0.96)) / 4);
+    const from = id === 10 && i === 0 ? 566 : Math.round((L * (i + 0.1)) / 4),
+      end = id === 10 && i === 0 ? 800 : Math.round((L * (i + 0.96)) / 4);
     let apex = from;
     for (let n = from; n < end - 26; n++)
       if (Math.abs(sample(n).k) > Math.abs(sample(apex).k)) apex = n;
@@ -654,7 +817,14 @@ export function circuit(id) {
       out++;
     return { entry: apex - 22, apex, out };
   });
-  const trap = id === 2 ? [215, 317] : id === 4 ? [195, 277] : null;
+  const trap =
+    id === 10
+      ? [405, 525]
+      : id === 2
+        ? [215, 317]
+        : id === 4
+          ? [195, 277]
+          : null;
   return { ...r, id, at, sample, zones, samples, trap };
 }
 export function score(e, p) {
@@ -731,6 +901,21 @@ export function race(track, config) {
     rail: false,
     turn: 0,
     fork: 0,
+    shock: 0,
+    forkRate: 0,
+    shockRate: 0,
+    lift: 0,
+    slip: 0,
+    steering: 0,
+    impact: { left: 0, right: 0, nose: 0, tail: 0 },
+    damage: 0,
+    checkpoint: 0,
+    fade: 0,
+    warning: 0,
+    frontHeight: 0,
+    rearHeight: 0,
+    frontUse: 0,
+    rearUse: 0,
   }));
   const practice = config.practice,
     zone = track.zones[config.zone || 0];
@@ -793,6 +978,7 @@ export function progress(g, p, old) {
   const mark = ((p.sectors + 1) * L) / 4;
   if (old < mark && p.d >= mark) {
     p.sectors++;
+    p.checkpoint = mark;
     if (p.sectors % 4 === 0) {
       p.lap++;
       p.gates?.clear();
@@ -847,23 +1033,41 @@ export function passingLine(p, front, riders, edge, bend) {
   }
   return null;
 }
-// Return to a clear position at the same course station. No extra distance or gate credit.
-export function recover(g) {
-  const p = g.p;
-  if (p.done || g.config.twin || g.config.practice) return false;
+// Only an ordered timing checkpoint may become a restart location.
+export function recover(g, p = g.p) {
+  if (p.done || g.config.practice) return false;
+  const at = Math.min(p.checkpoint, p.d);
+
   const line = [0, -1.4, 1.4, -2.8, 2.8].find(
     (x) =>
       !g.riders.some(
         (o) =>
           o !== p &&
           !o.done &&
-          Math.abs(o.d - p.d) < 2.2 &&
+          Math.abs(o.d - at) < 6 &&
           Math.abs(o.x - x) < 1.04,
       ),
   );
   if (line === undefined) return false;
   p.penalty += 3000;
+  p.recoveryTime = g.ticks + 140;
   Object.assign(p, {
+    d: at,
+    prevD: at,
+    slip: 0,
+    fork: 0,
+    shock: 0,
+    forkRate: 0,
+    shockRate: 0,
+    lift: 0,
+    steering: 0,
+    warning: 0,
+    fade: 0,
+    frontHeight: 0,
+    rearHeight: 0,
+    off: false,
+    brake: false,
+    posture: 0,
     x: line,
     prevX: line,
     line,
@@ -881,6 +1085,31 @@ export function recover(g) {
   });
   return true;
 }
+export function impact(p, side, severity) {
+  p.impact[side] = clamp(p.impact[side] + severity, 0, 1);
+  p.damage = Math.min(
+    1,
+    Object.values(p.impact).reduce((sum, d) => sum + d, 0) * 0.65,
+  );
+}
+function spring(p, name, target, rate, capacity) {
+  const key = name + "Rate";
+  p[key] += dt * ((target - p[name]) * rate * rate - 1.64 * rate * p[key]);
+  p[name] = clamp(p[name] + dt * p[key], -0.026, capacity);
+}
+// Height at each tyre relative to the road plane at the bike centre.
+function height(t, s, u, offset) {
+  const h = t.sample(u),
+    dx = h.p.x - s.p.x,
+    dy = h.p.y - s.p.y,
+    dz = h.p.z - s.p.z;
+  return (
+    dx * s.y.x +
+    dy * s.y.y +
+    dz * s.y.z +
+    clamp((Math.abs(offset) - t.width / 2) * 0.105, 0, 0.052)
+  );
+}
 export function complete(g) {
   return g.config.twin ? g.riders.every((p) => p.done) : g.p.done;
 }
@@ -891,6 +1120,10 @@ export function step(g, first = {}, second = {}) {
     baseGrip = { Rain: 0.74, Dust: 0.82, Fog: 0.93, Dry: 1 }[c.weather] || 1;
   for (let p of riders) {
     if (p.done) continue;
+    if (p.fade > 0) {
+      if (--p.fade === 0) recover(g, p);
+      continue;
+    }
     const { i, d, x, v } = p,
       b = bikes[p.b],
       s = t.sample(d),
@@ -963,31 +1196,89 @@ export function step(g, first = {}, second = {}) {
       v > 12 &&
       Math.abs(p.lean) < 0.5;
     p.posture = approach(p.posture, p.tuck ? 1 : 0, dt * 4);
+    const load = clamp(brake * 0.23 - gas * 0.12, -0.13, 0.25);
+    // Friction ellipse, calculated separately at the fork and swingarm.
+    const lateral = s.k * v * v,
+      corner = Math.abs(lateral - 9.81 * Math.sin(s.bank));
+    const utilisation = (n, drive) =>
+      Math.hypot(corner / (16.7 * grip), drive / (16.7 * grip * n));
+    const output = (6.9 + b.kw / 30) * gas * Math.max(0, 1 - (v / b.max) ** 2);
+    p.frontUse = utilisation(0.51 + load, brake * 9.8);
+    p.rearUse = utilisation(0.49 - load, brake ? brake * 3.2 : output * 0.74);
+    const demand = brake
+      ? 0
+      : Math.max(0, p.rearUse - 0.94) *
+        Math.min(1, Math.abs(p.lean) * 1.7) *
+        gas;
+    const tc = c.traction !== false;
+    p.slip = approach(
+      p.slip,
+      clamp(demand * (tc ? 0.33 : 1), 0, 0.76),
+      dt * (demand > p.slip ? 1.86 : 1.29),
+    );
+    if (p.slip > 0.081) p.warning = g.ticks + 33;
+    const brakeFactor = Math.min(1, 1 / Math.max(p.frontUse, p.rearUse, 1));
+    const torque = 1 - Math.min(0.44, (tc ? 0.72 : 0.42) * p.slip);
     const engineBrake =
-      [2.8, 2, 1.8, 1.6, 3.3, 2.6, 1.75, 2.2, 3.25][p.b] *
+      [2.8, 2, 1.8, 1.6, 3.3, 2.6, 1.75, 2.2, 3.25, 3.4, 2.2, 2.7][p.b] *
       (0.68 + (0.44 * p.rpm) / b.rpm);
 
     const acc = brake
-      ? -13 * grip * brake * (1 - 0.28 * Math.abs(Math.sin(p.lean)))
+      ? -13 *
+        grip *
+        brake *
+        brakeFactor *
+        (1 - 0.28 * Math.abs(Math.sin(p.lean)))
       : gas *
+          torque *
+          (p.b === 11 && p.shift > g.ticks ? 0.26 : 1) *
           ((6.9 + b.kw / 30) *
             (256 / (b.mass + 75)) ** 0.3 *
             (p.b === 6 ? 0.86 + (0.2 * p.rpm) / b.rpm : 1)) *
           (1 - (v / (b.max * (1 + p.posture * 0.055 + p.draft * 0.035))) ** 2) -
         (gas ? 0.26 : engineBrake) -
-        s.f.y * 8;
+        s.f.y * 8 -
+        p.damage * 0.52 * Math.min(1, v / 40);
     p.v = clamp(v + acc * dt, 0, b.max * 1.07);
-    p.fork = approach(p.fork, brake * 0.043 - gas * 0.009, 0.002);
+    const long = p.b === 9,
+      halfBase = b.base * 0.5;
+    p.frontHeight = height(t, s, d + halfBase, contact[0]);
+    p.rearHeight = height(t, s, d - halfBase, contact[1]);
+    spring(
+      p,
+      "fork",
+      p.frontHeight - acc * (long ? 0.006 : 0.0038),
+      long ? 15 : 21,
+      long ? 0.098 : 0.075,
+    );
+    spring(p, "shock", p.rearHeight + acc * 0.0026, 17, 0.068);
+    p.steering = approach(
+      p.steering,
+      clamp(
+        Math.atan(b.base * s.k) + (steer * 0.16) / (1 + v * 0.16),
+        -0.21,
+        0.21,
+      ),
+      dt * 1.8,
+    );
+    p.lift = approach(
+      p.lift,
+      Math.max(0, acc - 9.2) *
+        Math.min(1, v / 6) *
+        Math.max(0, 1 - v / 33) *
+        (tc ? 0.009 : 0.023),
+      dt * 0.18,
+    );
     p.turn = approach(p.turn, steer, 0.062 * grip);
     p.compression = approach(p.compression, clamp(acc / 10, 0, 1), dt * 5);
-    const lateral = s.k * v * v,
-      excess =
-        Math.sign(lateral) * Math.max(0, Math.abs(lateral) - 15.4 * grip);
+    const excess =
+      Math.sign(lateral) * Math.max(0, Math.abs(lateral) - 15.4 * grip);
     // With assist the rider can pick a line for an overtake and hold it.
     if (steer) p.line = clamp(x + p.lat * 0.16, -half + 0.65, half - 0.65);
     const target =
       p.turn * Math.min(6.8, v * 0.49) * Math.sqrt(grip) -
       clamp(excess * 0.52, -9, 9) -
+      Math.sign(p.lean) * p.slip * 1.72 -
       (!p.human || !(c.assists?.[i] ?? c.assist) || steer
         ? 0
         : (x - (p.line ?? (c.twin ? (i ? 1.6 : -1.6) : 0))) * 0.38);
@@ -996,15 +1287,43 @@ export function step(g, first = {}, second = {}) {
     p.lean = approach(
       p.lean,
       clamp(
-        Math.atan2(lateral + 6.5 * p.turn * Math.min(v / 10, 1), 10),
+        (Math.atan2(lateral + 6.5 * p.turn * Math.min(v / 10, 1), 9.81) -
+          s.bank) *
+          Math.min(1, v / 4),
         -1.03,
         1.03,
       ),
-      dt * (p.b === 7 ? 2.49 : p.b === 6 ? 3.08 : 2.85) * Math.sqrt(grip),
+      dt *
+        (p.b === 9
+          ? 3.4
+          : p.b === 10
+            ? 2.36
+            : p.b === 7
+              ? 2.49
+              : p.b === 6
+                ? 3.08
+                : 2.85) *
+        Math.sqrt(grip),
     );
     if (Math.abs(p.x) >= edge) {
       if (!p.rail) {
         p.hits++;
+        impact(
+          p,
+          p.x < 0 ? "left" : "right",
+          0.21 + Math.abs(p.lat) * 0.067 + v * 0.005,
+        );
+        if (
+          !c.practice &&
+          p.human &&
+          ((v > 25 && Math.abs(p.lat) > 4.25) || v > 49)
+        ) {
+          p.fade = 33;
+          p.v = 0;
+          p.clean = false;
+          p.prevD = p.d;
+          continue;
+        }
         p.v *= 0.68;
       }
       p.rail = true;
@@ -1013,8 +1332,11 @@ export function step(g, first = {}, second = {}) {
       p.v = Math.max(0, p.v - 0.18);
     } else if (Math.abs(p.x) < edge - 0.22) p.rail = false;
     p.d += (p.v * dt) / (1 - clamp(p.x * s.k, -0.17, 0.17));
-    p.roll += (p.v * dt) / 0.306;
-    const ratio = [2.82, 2.08, 1.66, 1.36, 1.15, 1];
+    p.roll += (Math.hypot(p.v, p.lat) * dt) / 0.306;
+    const ratio =
+      p.b === 11
+        ? [2.69, 1.94, 1.52, 1.29, 1.12, 1]
+        : [2.82, 2.08, 1.66, 1.36, 1.15, 1];
     // Combined primary and final reduction, calibrated in sixth at peak power.
     const wheelRpm = (p.v * 60) / (2 * Math.PI * 0.306),
       finalDrive = (b.rpm * 2 * Math.PI * 0.306) / (60 * b.max);
@@ -1034,11 +1356,26 @@ export function step(g, first = {}, second = {}) {
     for (let b of riders)
       if (
         a.i < b.i &&
+        !a.fade &&
+        !b.fade &&
         !a.done &&
         !b.done &&
         Math.abs(a.d - b.d) < 1.9 &&
         Math.abs(a.x - b.x) < 0.92
       ) {
+        if (!a.touching?.has(b.i)) {
+          const closing = Math.abs(a.v - b.v);
+          if (Math.abs(a.d - b.d) > 1.12 && closing > 3) {
+            const front = a.d > b.d ? a : b,
+              rear = front === a ? b : a;
+            impact(rear, "nose", 0.18 + closing * 0.016);
+            impact(front, "tail", 0.11 + closing * 0.012);
+          } else if (Math.abs(a.lat - b.lat) > 1.8) {
+            impact(a, a.x < b.x ? "right" : "left", 0.12);
+            impact(b, b.x < a.x ? "right" : "left", 0.12);
+          }
+        }
+        (a.nextTouch ??= new Set()).add(b.i);
         a.contact = b.contact = true;
         const sign = a.x > b.x ? 1 : -1,
           delta = (0.93 - Math.abs(a.x - b.x)) * 0.5 * sign;
@@ -1048,7 +1385,11 @@ export function step(g, first = {}, second = {}) {
           front = rear === a ? b : a;
         rear.v = Math.min(rear.v, front.v * 0.98);
       }
-  for (let p of riders) progress(g, p, p.prevD);
+  for (let p of riders) {
+    p.touching = p.nextTouch;
+    p.nextTouch = null;
+    if (!p.fade) progress(g, p, p.prevD);
+  }
   for (let p of riders)
     p.place =
       1 +

@@ -72,19 +72,29 @@ export function twinGrid(saved, views, save, pause) {
         Math.round(p.v * 3.6) + " km/h   G" + p.gear;
       $("bar" + i).style.width =
         Math.min(100, (p.rpm / bikes[p.b].rpm) * 100) + "%";
-      $("cue" + i).textContent = p.done
-        ? "Finished  •  P" + p.place
-        : countdown > 0
-          ? "🔴 ".repeat(Math.ceil(countdown))
-          : game.ticks < 45
-            ? "GO"
-            : p.contact
-              ? "Contact"
-              : p.warn && game.config.guide
-                ? "BRAKE"
-                : p.draft > 0.8
-                  ? "Slipstream"
-                  : "";
+      root.children[i].style.background =
+        "rgba(0,0,0," + (p.fade ? Math.min(0.96, (34 - p.fade) / 14) : 0) + ")";
+      $("velocity" + i).textContent +=
+        "  •  " + Math.round(p.damage * 100) + "% wear";
+      $("cue" + i).textContent = p.fade
+        ? "Recovering"
+        : p.recoveryTime > game.ticks
+          ? "Checkpoint +3 s"
+          : p.warning > game.ticks
+            ? "Grip"
+            : p.done
+              ? "Finished  •  P" + p.place
+              : countdown > 0
+                ? "🔴 ".repeat(Math.ceil(countdown))
+                : game.ticks < 45
+                  ? "GO"
+                  : p.contact
+                    ? "Contact"
+                    : p.warn && game.config.guide
+                      ? "BRAKE"
+                      : p.draft > 0.8
+                        ? "Slipstream"
+                        : "";
     });
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, innerWidth, innerHeight);

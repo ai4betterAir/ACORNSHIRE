@@ -40,7 +40,11 @@ const profile = {
   best: { ...raw.best },
   looks: { ...raw.looks },
 };
+const qualities = ["Low", "Balanced", "High"];
 const defaults = {
+  quality: innerWidth >= 1200 ? "High" : "Balanced",
+  traction: true,
+  telemetry: false,
   view: "Follow",
   weather: "Dry",
   time: "Circuit",
@@ -56,6 +60,7 @@ let opts = { ...defaults };
 for (let [k, v] of Object.entries(defaults)) {
   const choices = {
     view: views,
+    quality: qualities,
     weather,
     time: ["Circuit", ...times],
     skill: skills,
@@ -74,7 +79,12 @@ let bike = Number.isInteger(raw.bike) && bikes[raw.bike] ? raw.bike : 2,
   track = Number.isInteger(raw.track) && routes[raw.track] ? raw.track : 0,
   level = -1,
   who = raw.who === 2 ? 2 : 1,
-  angle = -1.029;
+  angle = -1.029,
+  zoom = 1,
+  tilt = 0.202,
+  dragY = 0,
+  walk = false,
+  inspecting = false;
 let twin = false,
   showRider = false,
   keys2 = {},
@@ -240,6 +250,7 @@ function setup() {
   let paused = mode === "pause",
     fields = [
       ["view", "Camera", views],
+      ["quality", "Graphics", qualities],
       ["weather", "Weather", weather],
       ["time", "Light", ["Circuit", ...times]],
       ["skill", "Rivals", skills],
@@ -260,10 +271,12 @@ function setup() {
         assist: "Corner assist",
         guide: "Brake Guide",
         cruise: "Automatic cruise",
-        stable: "Stable horizon",
+        stable: "Calm motion",
+        traction: "Traction control",
+        telemetry: "Show suspension and grip",
         left: "Left-handed controls",
       })
-        .filter(([k]) => !twin || ["guide", "stable"].includes(k))
+        .filter(([k]) => !twin || ["guide", "stable", "traction"].includes(k))
         .map(
           ([k, v]) =>
             "<label>" +
@@ -275,6 +288,9 @@ function setup() {
             "></label>",
         )
         .join("") +
+      (paused
+        ? ""
+        : "<p>High adds local wet reflections and a rear display in Visor on equipped bikes for solo rides. Calm motion locks camera roll and scenery.</p>") +
       (level >= 0
         ? "<p>Crown Series sets its own weather, light and rival skill.</p>"
         : paused
@@ -285,7 +301,15 @@ function setup() {
   );
   on("apply", () => {
     for (let [k, , arr] of fields) opts[k] = arr[$("set" + k).value];
-    for (let k of ["assist", "guide", "cruise", "stable", "left"])
+    for (let k of [
+      "assist",
+      "guide",
+      "cruise",
+      "stable",
+      "left",
+      "traction",
+      "telemetry",
+    ])
       if ($("set" + k)) opts[k] = $("set" + k).checked;
     opts.volume = Number($("volume").value);
     if (paused) {
@@ -298,6 +322,8 @@ function setup() {
         assist: opts.assist,
         cruise: !twin && opts.cruise,
         guide: opts.guide,
+        traction: opts.traction,
+        stable: opts.stable,
       });
       $("pad").classList.toggle("flip", opts.left);
       pause();
@@ -329,8 +355,9 @@ function home(rebuild = true) {
     id = e?.track ?? track,
     t = routes[id];
   $("bikeName").textContent = b.name;
+  $("spec").textContent = specs(b);
   $("bikeTag").textContent =
-    "B0" + (bike + 1) + "   /   " + b.engine + "   /   " + b.kw + " kW";
+    b.id + "   /   " + b.engine + "   /   " + b.kw + " kW";
   $("open").classList.toggle("active", !e && !twin);
   $("twin").classList.toggle("active", twin);
   $("practice").hidden = twin;
@@ -347,7 +374,7 @@ function home(rebuild = true) {
       )
     : routeCard(
         id,
-        "Route Atlas  /  0" + (id + 1),
+        "Route Atlas  /  " + number(id),
         t.name,
         t.tag + "  •  " + (t.length / 1000).toFixed(2) + " km",
         "tracks",
@@ -510,7 +537,77 @@ function instructions() {
       btn("close", "Got it"),
   );
 }
+function specs(b) {
+  return (
+    b.mass +
+    " kg  •  " +
+    Math.round(b.base * 1000) +
+    " mm  •  " +
+    b.rpm.toLocaleString("en-AU") +
+    " rpm" +
+    (b.rearCamera ? "  •  Rear camera" : "")
+  );
+}
+function gallery(check = false) {
+  if (walk) {
+    walk = false;
+    $("home").classList.remove("gallery", "inspecting");
+    zoom = 1;
+    tilt = 0.202;
+    angle = -1.029;
+    if (inspecting) {
+      inspecting = false;
+      mode = "pause";
+      $("play").hidden = false;
+      $("home").hidden = true;
+      size();
+      paint(1);
+      pause();
+    } else home();
+    return;
+  }
+  walk = true;
+  inspecting = check;
+  mode = "home";
+  panel.close();
+  $("home").classList.add("gallery");
+  $("home").classList.toggle("inspecting", check);
+  $("home").hidden = false;
+  $("play").hidden = true;
+  scrollTo(0, 0);
+  $("return").textContent = check ? "Back to race" : "Paddock";
+  angle = -1.17;
+  zoom = 1.03;
+  tilt = 0.13;
+  if (check) {
+    const o = game.p,
+      b = bikes[o.b];
+    $("bikeTag").textContent = "RACE INSPECTION   /   " + b.id;
+    $("bikeName").textContent = b.name;
+    $("spec").textContent = Object.entries(o.impact)
+      .map(([k, v]) => k + " " + Math.round(v * 100) + "%")
+      .join("   •   ");
+    showroom.set(o.b, kit(who, o.b), false, o.impact);
+    angle = o.impact.right > o.impact.left ? Math.PI / 2 : -Math.PI / 2;
+    zoom = 1.28;
+  }
+  size();
+}
 function action(a) {
+  if (a === "inspect") return gallery(true);
+  if (a === "walk") return gallery();
+  if (a.startsWith("side")) {
+    angle = [0, -Math.PI / 2, Math.PI, Math.PI / 2, -0.89][+a.slice(4)];
+    tilt = 0.108;
+    zoom = 1;
+    dirty = true;
+    return;
+  }
+  if (a === "closer" || a === "wider") {
+    zoom = clamp(zoom + (a === "closer" ? 0.22 : -0.22), 0.73, 1.95);
+    dirty = true;
+    return;
+  }
   if (a === "close") return mode === "pause" ? pause() : panel.close();
   if (a === "help") return instructions();
   if (a === "setup") return setup();
@@ -604,6 +701,12 @@ function pause() {
         : bikes[game.p.b].name) +
       '</p><button data-action="resume" class="primary">Resume</button>' +
       btn("setup", "Ride Setup") +
+      (!twin
+        ? btn(
+            "inspect",
+            "Inspect bike • " + Math.round(game.p.damage * 100) + "% wear",
+          )
+        : "") +
       (!twin && !game.config.practice && game.ticks
         ? btn("recover", "Recover bike • +3 s • Lap invalid")
         : "") +
@@ -662,15 +765,25 @@ function rev(p) {
       (p.b === 7 ? 0.84 : p.b === 8 ? 0.89 : 1);
   voices.forEach((o, i) =>
     o.frequency.setTargetAtTime(
-      hz * [1, [2, 1.48, 2, 2.5, 1.52, 1.44, 2.05, 1.62, 1.32][p.b], 3.02][i],
+      hz *
+        [
+          1,
+          [2, 1.48, 2, 2.5, 1.52, 1.44, 2.05, 1.62, 1.32, 1.16, 2.22, 1.53][
+            p.b
+          ],
+          3.02,
+        ][i],
       n,
       0.034,
     ),
   );
-  filter.frequency.value = 220 + p.b * 49 + hz * 2;
+  filter.frequency.value =
+    220 + p.b * 49 + hz * 2 + (p.b === 10 ? p.posture * 470 : 0);
   wind.gain.value = 0.0016 * p.v + (game.config.weather === "Rain" ? 0.045 : 0);
   mix.gain.value =
-    opts.volume * (p.shift > game.ticks ? 0.00045 : keys.go ? 0.0028 : 0.00165);
+    (p.b === 11 ? 0.86 + 0.14 * Math.sin(n * hz * 1.57) : 1) *
+    opts.volume *
+    (p.shift > game.ticks ? 0.00045 : keys.go ? 0.0028 : 0.00165);
 }
 async function start(args = {}) {
   retry = args;
@@ -710,11 +823,12 @@ async function start(args = {}) {
           }
         : {}),
     };
+  config.rearCamera = bikes[config.bike].rearCamera;
   game = race(t, config);
   try {
     stage = await landscape(game, kit(twin ? 1 : who, config.bike));
   } catch (error) {
-    console.error(error);
+    console.warn(error);
     paddock();
     modal(
       "Could not load the circuit",
@@ -725,6 +839,8 @@ async function start(args = {}) {
   panel.close();
   scrollTo(0, 0);
   $("home").hidden = true;
+  renderer.shadowMap.enabled = opts.quality === "High" && !twin;
+  renderer.shadowMap.type = T.PCFShadowMap;
   $("play").classList.toggle("dual", twin);
   $("play").hidden = false;
   mode = "race";
@@ -895,6 +1011,7 @@ function paint(alpha) {
       countdown,
     );
   stage.draw(cam, v, alpha, opts.stable);
+  stage.prepass(renderer, cam);
   renderer.render(stage.scene, cam);
   $("rank").textContent = "P" + p.place + " / 4";
   $("lap").textContent = "LAP " + Math.min(c.laps, p.lap + 1) + "/" + c.laps;
@@ -957,10 +1074,60 @@ function paint(alpha) {
                 : p.warn && opts.guide
                   ? "BRAKE"
                   : note;
+  $("fade").style.opacity = p.fade
+    ? String(Math.min(0.98, (34 - p.fade) / 14))
+    : 0;
+  if (p.fade) $("signal").textContent = "Recovering";
+  else if (p.recoveryTime > ticks)
+    $("signal").textContent = "Checkpoint  •  +3 s";
+  else if (p.warning > ticks && !p.rail)
+    $("signal").textContent = c.traction ? "Grip • TC" : "Rear slip";
+  $("damage").textContent = "Wear " + Math.round(p.damage * 100) + "%";
+  $("damage").style.setProperty("--wear", Math.round(p.damage * 100) + "%");
+  $("data").hidden = !opts.telemetry;
+  if (opts.telemetry)
+    $("data").textContent =
+      "Lean " +
+      Math.round((p.lean * 180) / Math.PI) +
+      "°  •  Slip " +
+      Math.round(p.slip * 100) +
+      "%\nFork " +
+      Math.round(p.fork * 1000) +
+      " mm  •  Rear " +
+      Math.round(p.shock * 1000) +
+      " mm";
   $("speed").textContent = Math.round(p.v * 3.6);
   $("gear").textContent = "G" + p.gear;
   $("rev").style.width = Math.min(100, (p.rpm / bikes[p.b].rpm) * 100) + "%";
   $("visor").hidden = v !== 3;
+  if (v === 3) {
+    const b = bikes[p.b];
+    $("cluster").className = "cluster" + p.b;
+    $("cluster").textContent =
+      b.id +
+      "   /   " +
+      p.gear +
+      "   •   " +
+      Math.round(p.rpm / 100) * 100 +
+      " RPM";
+    $("cluster").style.setProperty("--trim", b.accent);
+    $("beads").hidden = c.weather !== "Rain";
+    if (!$("beads").hidden)
+      for (const [i, o] of [...$("beads").children].entries()) {
+        const phase = opts.stable
+          ? 0
+          : (p.roll * (0.0004 + 0.00009 * (i % 7))) % 1;
+        o.style.transform =
+          "translate(" +
+          (i % 2 ? 1 : -1) * phase * 41 +
+          "px," +
+          -phase * 89 +
+          "px)";
+        o.style.opacity = String(
+          (1 - phase) * (opts.stable ? 0.66 : 1 - Math.min(0.54, p.v * 0.009)),
+        );
+      }
+  }
   const m = $("map").getContext("2d");
   m.clearRect(0, 0, 240, 160);
   m.strokeStyle = "#cbdfe3";
@@ -976,7 +1143,7 @@ function paint(alpha) {
 function loop(time) {
   requestAnimationFrame(loop);
   if (mode === "home" && dirty) {
-    showroom.view(cam, angle);
+    showroom.view(cam, angle, zoom, tilt);
     renderer.render(showroom.s, cam);
     dirty = false;
   }
@@ -1036,6 +1203,22 @@ function init() {
   });
   cam = new T.PerspectiveCamera(40, 1, 0.035, 850);
   showroom = studio();
+  for (let i = 0; i < 67; i++) {
+    const o = document.createElement("i");
+    const x = (i * 37.7) % 100,
+      y = (i * 23.84) % 99;
+    o.style.cssText =
+      "left:" +
+      x +
+      "%;top:" +
+      y +
+      "%;width:" +
+      (3 + (i % 8)) +
+      "px;height:" +
+      (4 + (i % 9)) +
+      "px";
+    $("beads").append(o);
+  }
   $("fallback").hidden = true;
   $("home").hidden = false;
   document.addEventListener("click", (e) => {
@@ -1083,11 +1266,16 @@ function init() {
   };
   on("view", view);
   $("turn").onpointerdown = (e) => {
+    dragY = e.clientY;
     drag = e.clientX;
     e.target.setPointerCapture(e.pointerId);
   };
   $("turn").onpointermove = (e) => {
     if (drag !== null && drag !== undefined) {
+      if (walk) {
+        tilt = clamp(tilt + (e.clientY - dragY) * 0.002, -0.08, 0.68);
+        dragY = e.clientY;
+      }
       angle += (e.clientX - drag) * 0.013;
       drag = e.clientX;
       dirty = true;
@@ -1128,6 +1316,7 @@ function init() {
     KeyF: "tuck",
   };
   window.onkeydown = (e) => {
+    if (walk && e.code === "Escape" && !panel.open) return gallery();
     if (e.code === "KeyP" && !e.repeat && ["pause", "race"].includes(mode)) {
       if (mode === "pause") action("resume");
       else pause();

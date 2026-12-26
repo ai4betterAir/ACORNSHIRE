@@ -6,7 +6,7 @@ url=os.getenv('SHIRE_URL','http://127.0.0.1:4197/')
 out=Path(os.getenv('CAPTURES','../captures'))
 out.mkdir(exist_ok=True,parents=True)
 device=sys.argv[1] if len(sys.argv)>1 else 'Desktop'
-width,height,route,weather={'Desktop':(1366,768,4,0),'Mobile':(390,844,5,0),'Tablet':(1024,768,7,1),'Flats':(844,390,6,3)}[device]
+width,height,route,weather={'Desktop':(1366,768,11,1),'Mobile':(390,844,9,0),'Tablet':(1024,768,8,0),'Flats':(844,390,10,0)}[device]
 mobile=device!='Desktop'
 # Step the existing frame callback and skip intermediate draw calls for software
 # rendering. Screenshots always run the full renderer, with no game-state injection.
@@ -15,7 +15,7 @@ clock="""(()=>{
  const native=window.requestAnimationFrame.bind(window)
  window.requestAnimationFrame=f=>{if(!f.name||f.length!==1)return native(f); if(!cb||f===cb){cb=f;return 1}return native(f)}
  const gl=WebGL2RenderingContext.prototype
- for(let name of ['drawElements','drawArrays','clear','clearBufferfv']){
+ for(let name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','clear','clearBufferfv']){
    const orig=gl[name];gl[name]=function(...args){if(run)return orig.apply(this,args)}
  }
  window.framesForTest=n=>{
@@ -28,10 +28,10 @@ with sync_playwright() as pw:
  args=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage']
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=args)
  p=browser.new_page(viewport={'width':width,'height':height},is_mobile=mobile,has_touch=mobile,device_scale_factor=1)
- p.set_default_timeout(65000)
+ p.set_default_timeout(120000)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.on('console',lambda m:errors.append(m.text[:300]) if m.type=='error' else None)
+ p.on('console',lambda m:errors.append(m.text[:1700]) if m.type=='error' else None)
  p.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
  p.add_init_script(clock)
  def go(selector):
@@ -47,8 +47,9 @@ with sync_playwright() as pw:
  p.goto(url+'motacorn.html')
  p.wait_for_selector('#home');frames()
  snap('Paddock')
- go('[data-action=bikes]');assert p.locator('.pick').count()==9
- go('[data-action=bike'+str(min(8,route+2))+']');go('#riderToggle');frames();snap('Rider')
+ go('[data-action=bikes]');assert p.locator('.pick').count()==12
+ go('[data-action=bike'+str(max(9,route))+']');go('#riderToggle');frames();snap('Rider')
+ go('#tools [data-action=walk]');frames();snap("Walkaround");go("#return");frames()
  go('#series');go('[data-action=levels]');assert p.locator('.pick:disabled').count()==23
  go('[data-action=close]');go('#open');go('[data-action=tracks]');go('[data-action=track'+str(route)+']')
  go('header [data-action=setup]');p.select_option('#setweather',str(weather));go('#apply')
@@ -77,13 +78,13 @@ with sync_playwright() as pw:
  assert p.locator('#home').is_visible() and not errors,errors
  print('PASS',device,url,flush=True)
  go('#twin')
- p.select_option('#mount0','6');p.select_option('#mount1','8')
+ p.select_option('#mount0','10');p.select_option('#mount1','11')
  p.locator('#hand1').check()
  p.locator('#leather1').evaluate('el=>el.value="#b93811"')
  go('#ready')
  def profile():
   return p.evaluate("JSON.parse(localStorage.getItem('motacorn.profile.v1'))")
- assert profile()['looks']['1-6']['suit']=='#19242e' and profile()['looks']['2-8']['suit']=='#b93811'
+ assert profile()['looks']['1-10']['suit']=='#19242e' and profile()['looks']['2-11']['suit']=='#b93811'
  go('[data-action=tracks]');go('[data-action=track'+str(route)+']');frames()
  go('#launch');p.wait_for_selector('#duo');frames(12)
  def speeds():
@@ -115,7 +116,7 @@ with sync_playwright() as pw:
  assert p.locator('.held').count()==0
  both(True,['go','go']);frames(12);snap('SplitViews')
  if device=='Desktop':
-  frames(630);assert 'Solo times unchanged' in p.locator('#panel').inner_text()
+  frames(760);assert 'Solo times unchanged' in p.locator('#panel').inner_text()
   snap('TwinResult')
   assert all(r["last"] for r in p.evaluate("JSON.parse(localStorage.getItem('motacorn.twin.v1'))"))
  else:

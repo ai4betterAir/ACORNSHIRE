@@ -126,7 +126,7 @@ test("Rider and bike geometry, steering, suspension and idle recovery", () => {
 });
 for (let i = 0; i < bikes.length; i++)
   test(
-    bikes[i].name + " finishes a two-lap Open Ride on all eight routes",
+    bikes[i].name + " finishes a two-lap Open Ride on all twelve routes",
     () => {
       for (let j = 0; j < tracks.length; j++) {
         const p = ride(
@@ -190,7 +190,8 @@ test("Trap boundaries, recovered laps and strict lap goals", () => {
     }
   }
   const g = race(tracks[1], { ...events[9], bike: 2 });
-  g.p.d = 114;
+  g.p.d = 124;
+  g.p.checkpoint = 114;
   g.p.sectors = 3;
   g.ticks = 3000;
   assert.ok(recover(g));
@@ -216,7 +217,7 @@ test("L16 and L24 reject a single missing goal. L21 counts exits per lap", () =>
   assert.equal(score(e, { ...p, byLap: [2, 2, 2] }), "");
   assert.ok(score(e, { ...p, byLap: [3, 1, 2] }));
 });
-test("Twin Grid separates steering, braking, finishes and records on T05–T08", () => {
+test("Twin Grid separates steering, braking, finishes and records on T05–T12", () => {
   for (const t of tracks.slice(4)) {
     const g = race(t, {
       twin: true,
@@ -248,5 +249,129 @@ test("Both wet practice sectors end after the first gate without rewards", () =>
     assert.equal(record(profile, level, "L" + level, g.p), false);
     assert.equal(profile.won, level);
     assert.deepEqual(profile.best, {});
+  }
+});
+
+test("All twelve bikes and venues have separate codes and the service reserves clear the exit markers", () => {
+  for (const [table, key] of [
+    [bikes, "id"],
+    [routes, "code"],
+  ]) {
+    assert.equal(table.length, 12);
+    assert.equal(new Set(table.map((x) => x[key])).size, 12);
+  }
+  for (const t of tracks.slice(8)) {
+    assert.ok(t.service > 32 && t.service < t.length - 32);
+    assert.ok(
+      t.zones.every(
+        (z, i) =>
+          z.out < t.length - 32 && (!i || z.entry > t.zones[i - 1].out + 32),
+      ),
+    );
+  }
+  const solar = tracks[10];
+  for (let d = 0; d <= 550; d++) assert.ok(Math.abs(solar.sample(d).p.x) < 0.1);
+  assert.ok(solar.trap[1] < solar.zones[0].entry - 90);
+});
+test("Recovered riders keep earned gates, damage and strike history without free distance", () => {
+  const t = tracks[10],
+    g = race(t, {
+      bike: 11,
+      weather: "Dry",
+      laps: 2,
+      skill: "Novice",
+      assist: true,
+    }),
+    p = g.p;
+  for (let i = 0; i < 272; i++) step(g, { go: true, left: i >= 180 });
+  assert.ok(p.fade > 0 && p.hits === 1 && p.damage > 0);
+  assert.equal(p.impact.right + p.impact.nose + p.impact.tail, 0);
+  const damage = p.damage;
+  for (let n = 0; n < 40; n++) step(g);
+  assert.equal(p.penalty, 3000);
+  assert.ok(p.invalid && p.hits === 1);
+  assert.equal(p.damage, damage);
+  assert.equal(p.d, 0);
+  assert.ok(
+    g.riders
+      .slice(1)
+      .every((o) => Math.abs(o.d - p.d) >= 6 || Math.abs(o.x - p.x) > 1),
+  );
+  const zone = t.zones[0];
+  p.d = t.length / 4 + 1;
+  progress(g, p, p.d - 2);
+  p.d = zone.out + 0.1;
+  p.v = 17;
+  p.clean = true;
+  progress(g, p, p.d - 0.2);
+  const earned = p.exits;
+  assert.ok(earned > 0);
+  recover(g);
+  assert.equal(p.d, t.length / 4);
+  p.d = zone.out + 0.1;
+  p.v = 17;
+  p.clean = true;
+  progress(g, p, p.d - 0.2);
+  assert.equal(p.exits, earned);
+  assert.equal(p.sectors, 1);
+  assert.equal(race(t, g.config).p.damage, 0);
+});
+test("Independent front and rear travel, wheel roll and limited lift after throttle and braking", () => {
+  const t = tracks[10],
+    g = race(t, { bike: 11, weather: "Dry", laps: 1, traction: false }),
+    p = g.p;
+  g.riders = [p];
+  for (let i = 0; i < 38; i++) step(g, { go: true });
+  assert.ok(p.shock > 0 && p.fork < 0 && p.lift > 0 && p.lift < 0.07);
+  assert.ok(Math.abs(p.roll * 0.306 - p.d) < 0.01);
+  for (let i = 0; i < 18; i++) step(g, { brake: true });
+  assert.ok(p.fork > 0.028 && p.shock < 0 && p.lift === 0);
+});
+test("Wet rear slip responds progressively to traction control and engine output", () => {
+  const t = tracks[10];
+  function slip(bike, weather, traction) {
+    const g = race(t, { bike, weather, traction, laps: 1 });
+    g.riders = [g.p];
+    Object.assign(g.p, { v: 35, lean: 0.78, d: 593, x: 0 });
+    for (let i = 0; i < 14; i++) step(g, { go: true, right: true });
+    return g.p.slip;
+  }
+  const wet = slip(11, "Rain", false);
+  assert.ok(wet > slip(11, "Rain", true) && wet > slip(11, "Dry", false));
+  for (const assist of [false, true]) assert.ok(wet > slip(0, "Rain", assist));
+});
+test("Hands track the rotating grips and feet stay on their pegs across the new motorcycles", () => {
+  for (let id of [9, 10, 11]) {
+    const bike = motorcycle(id);
+    for (const bank of [-1, 0, 1]) {
+      const p = {
+        lean: bank,
+        steering: 0.06 * bank,
+        fork: 0.052,
+        shock: -0.018,
+        posture: 0.8,
+      };
+      bike.update(p, 3);
+      bike.root.updateMatrixWorld(true);
+      for (const a of bike.arms) {
+        const hand = a.hand.position
+          .clone()
+          .set(
+            a.s * 0.281,
+            (id === 9 ? 1.074 : id === 11 ? 0.888 : 0.917) + 0.016,
+            -0.35,
+          );
+        assert.ok(
+          bike.grips
+            .localToWorld(hand)
+            .distanceTo(a.hand.getWorldPosition(hand.clone())) < 1e-6,
+        );
+        assert.ok(
+          bike.body
+            .localToWorld(a.ankle.clone())
+            .distanceTo(a.shoe.localToWorld(a.ankle.clone())) < 1e-6,
+        );
+      }
+    }
   }
 });
